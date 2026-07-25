@@ -11,6 +11,34 @@
 - 対戦前の脅威分析 / 最適技候補 / 交代候補を返す分析 API
 - Jest によるユニットテスト
 
+## Tech Stack
+
+| カテゴリ | 技術 |
+|---------|------|
+| フロントエンド | HTML / CSS / Vanilla JS |
+| バックエンド | Node.js |
+| テスト | Jest |
+| API | REST (JSON) |
+| 実行環境 | ローカル HTTP サーバー (server.js) |
+
+## Quick Start
+
+### 必要環境
+
+- Node.js 16+
+- npm
+
+### セットアップ
+
+```bash
+git clone https://github.com/toukanno/pokemon-custom-battle-simulator.git
+cd pokemon-custom-battle-simulator
+npm install
+npm start
+```
+
+起動後、`http://localhost:3000` を開いてください。
+
 ## ディレクトリ構成
 
 ```text
@@ -28,15 +56,6 @@
 ├─ tests/                    # Jest テスト
 └─ illustrations/            # SVG アセット
 ```
-
-## セットアップ
-
-```bash
-npm install
-npm start
-```
-
-起動後、`http://localhost:3000` を開いてください。
 
 ## API
 
@@ -71,8 +90,8 @@ npm start
 ## 開発コマンド
 
 ```bash
-npm test
-npm start
+npm test    # Jest テストを実行
+npm start   # 開発サーバーを起動
 ```
 
 ## 今後の改善候補
@@ -81,3 +100,18 @@ npm start
 - UI を React + TypeScript に移行して表示ロジックとゲームロジックを明確に分離する
 - ポケモン・技・特性・アイテムのデータを外部 JSON 化する
 - AI 難易度設定とリプレイ保存機能を追加する
+
+## Contributing
+
+バグ報告・機能提案・プルリクエストは歓迎です！
+
+1. このリポジトリを Fork する
+2. フィーチャーブランチを作成する (`git checkout -b feature/your-feature`)
+3. テストが通ることを確認する (`npm test`)
+4. 変更をコミットする (`git commit -m 'feat: add your feature'`)
+5. ブランチをプッシュする (`git push origin feature/your-feature`)
+6. Pull Request を作成する
+
+## License
+
+このプロジェクトは [MIT License](LICENSE) のもとで公開されています。
