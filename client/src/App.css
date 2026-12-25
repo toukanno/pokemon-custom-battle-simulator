@@ -777,3 +777,21 @@
   margin-bottom: 16px;
   font-size: 0.9rem;
 }
+
+.pokemon-art {
+  object-fit: contain;
+  image-rendering: pixelated;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.pokemon-card > .pokemon-art,
+.battle-pokemon > .pokemon-art {
+  display: block;
+  margin: 0 auto 4px;
+}
+
+.slot-name > .pokemon-art,
+.switch-btn > .pokemon-art {
+  margin-right: 4px;
+}

@@ -1,4 +1,5 @@
 import TypeBadge from './TypeBadge';
+import PokemonSprite from './PokemonSprite';
 
 const STAT_LABELS = {
   hp: 'HP',
@@ -30,6 +31,7 @@ export default function PokemonCard({ pokemon, isSelected, isDisabled, onClick }
   return (
     <div className={cls} onClick={isDisabled ? undefined : onClick}>
       {isSelected && <div className="check-mark">&#10003;</div>}
+      <PokemonSprite species={pokemon.id} />
       <div className="pokemon-name">{pokemon.name}</div>
       <div className="type-badges">
         {pokemon.types.map((t) => (

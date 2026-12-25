@@ -1,4 +1,5 @@
 import TypeBadge from './TypeBadge';
+import PokemonSprite from './PokemonSprite';
 import { getTypeCoverage } from '../utils/moveScoring';
 import TYPE_COLORS from '../utils/typeColors';
 
@@ -33,7 +34,7 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
         return (
           <div key={member.id} className="sidebar-slot">
             <div className="slot-header">
-              <span className="slot-name">{member.name}</span>
+              <span className="slot-name"><PokemonSprite species={member.id} size={32} />{member.name}</span>
               <button className="remove-btn" onClick={() => onRemove(member.id)}>
                 Remove
               </button>

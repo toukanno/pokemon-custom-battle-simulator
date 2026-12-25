@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import TypeBadge from './TypeBadge';
+import PokemonSprite from './PokemonSprite';
 import TYPE_COLORS from '../utils/typeColors';
 import { simulateTurn } from '../utils/api';
 
@@ -100,12 +101,14 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
         <PokemonDisplay
           label="Your Pokemon"
           pokemon={activePokemon}
+          species={playerTeamConfig[player.activePokemonIndex]?.species}
           className="player"
           getHpClass={getHpClass}
         />
         <PokemonDisplay
           label="Opponent"
           pokemon={opponentPokemon}
+          species={opponentTeamConfig[opponent.activePokemonIndex]?.species}
           className="opponent"
           getHpClass={getHpClass}
         />
@@ -149,6 +152,7 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
                   }
                   onClick={() => handleSwitch(i)}
                 >
+                  <PokemonSprite species={playerTeamConfig[i]?.species} size={32} />
                   {p.name}
                   <span className="switch-hp">
                     {p.currentHp}/{p.stats?.hp || '?'}
@@ -178,7 +182,7 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
   );
 }
 
-function PokemonDisplay({ label, pokemon, className, getHpClass }) {
+function PokemonDisplay({ label, pokemon, species, className, getHpClass }) {
   const maxHp = pokemon.stats?.hp || pokemon.currentHp || 1;
   const currentHp = Math.max(0, pokemon.currentHp || 0);
   const hpPct = Math.max(0, Math.min(100, (currentHp / maxHp) * 100));
@@ -186,6 +190,7 @@ function PokemonDisplay({ label, pokemon, className, getHpClass }) {
   return (
     <div className={`battle-pokemon ${className}`}>
       <div className="pokemon-label">{label}</div>
+      <PokemonSprite species={species} size={88} />
       <div className="pokemon-battle-name">{pokemon.name}</div>
       <div className="type-badges" style={{ marginBottom: 8 }}>
         {pokemon.types?.map((t) => (
