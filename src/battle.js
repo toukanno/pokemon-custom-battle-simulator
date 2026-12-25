@@ -340,9 +340,22 @@ class Battle {
   }
 
   getBattleState() {
+    const describeTeam = (player) => ({
+      activePokemonIndex: player.team.indexOf(player.active),
+      team: player.team.map((pokemon) => ({
+        name: pokemon.name,
+        types: pokemon.types,
+        currentHp: pokemon.currentHp,
+        stats: { hp: pokemon.stats.hp },
+        status: pokemon.status,
+        isAlive: pokemon.isAlive,
+      })),
+    });
+
     return {
       turn: this.turn,
       player1: {
+        ...describeTeam(this.player1),
         active: this.player1.active.name,
         hp: this.player1.active.currentHp,
         maxHp: this.player1.active.stats.hp,
@@ -350,6 +363,7 @@ class Battle {
         teamAlive: this.player1.team.filter(p => p.isAlive).length,
       },
       player2: {
+        ...describeTeam(this.player2),
         active: this.player2.active.name,
         hp: this.player2.active.currentHp,
         maxHp: this.player2.active.stats.hp,
