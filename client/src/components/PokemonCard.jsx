@@ -1,13 +1,14 @@
+import { nameJa } from '../utils/ja';
 import TypeBadge from './TypeBadge';
 import PokemonSprite from './PokemonSprite';
 
 const STAT_LABELS = {
   hp: 'HP',
-  attack: 'Atk',
-  defense: 'Def',
-  specialAttack: 'SpA',
-  specialDefense: 'SpD',
-  speed: 'Spe',
+  attack: '攻撃',
+  defense: '防御',
+  specialAttack: '特攻',
+  specialDefense: '特防',
+  speed: '素早さ',
 };
 
 const STAT_COLORS = {
@@ -32,14 +33,14 @@ export default function PokemonCard({ pokemon, isSelected, isDisabled, onClick }
     <div className={cls} onClick={isDisabled ? undefined : onClick}>
       {isSelected && <div className="check-mark">&#10003;</div>}
       <PokemonSprite species={pokemon.id} />
-      <div className="pokemon-name">{pokemon.name}</div>
+      <div className="pokemon-name">{nameJa(pokemon.name)}</div>
       <div className="type-badges">
         {pokemon.types.map((t) => (
           <TypeBadge key={t} type={t} />
         ))}
       </div>
       <div className="stat-total">
-        BST: <strong>{pokemon.baseStatTotal}</strong>
+        種族値合計 <strong>{pokemon.baseStatTotal}</strong>
       </div>
       <div className="mini-stats">
         {Object.entries(pokemon.baseStats).map(([key, val]) => (

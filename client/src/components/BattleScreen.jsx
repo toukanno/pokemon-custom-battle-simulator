@@ -1,10 +1,11 @@
+import { nameJa, categoryJa, statusJa, logJa } from '../utils/ja';
 import { useState, useRef, useEffect } from 'react';
 import TypeBadge from './TypeBadge';
 import PokemonSprite from './PokemonSprite';
 import TYPE_COLORS from '../utils/typeColors';
 import { simulateTurn } from '../utils/api';
 
-export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, initialState, onBattleEnd }) {
+export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, initialState, allMoves, onBattleEnd }) {
   const [battleState, setBattleState] = useState(initialState.battleState);
   const [log, setLog] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -69,8 +70,8 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
       setBattleState(result.battleState);
       setLog((prev) => [...prev, ...result.log]);
       setTurnCount((c) => c + 1);
-    } catch (err) {
-      setError(err.message);
+    } catch {
+      setError("対戦データの取得に失敗しました。もう一度お試しください。");
     } finally {
       setLoading(false);
     }
@@ -99,14 +100,14 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
 
       <div className="battle-field">
         <PokemonDisplay
-          label="Your Pokemon"
+          label="自分のポケモン"
           pokemon={activePokemon}
           species={playerTeamConfig[player.activePokemonIndex]?.species}
           className="player"
           getHpClass={getHpClass}
         />
         <PokemonDisplay
-          label="Opponent"
+          label="相手のポケモン"
           pokemon={opponentPokemon}
           species={opponentTeamConfig[opponent.activePokemonIndex]?.species}
           className="opponent"
@@ -118,7 +119,7 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
         <>
           <div className="battle-actions">
             {playerMoves.map((moveId) => {
-              const move = initialState.intel?.moveAnalysis?.[moveId] || {};
+              const move = allMoves[moveId] || {};
               const bgColor = TYPE_COLORS[move.type] || '#555';
               return (
                 <button
@@ -128,10 +129,10 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
                   onClick={() => handleMove(moveId)}
                   disabled={loading || !activePokemon.isAlive}
                 >
-                  <div>{move.name || moveId}</div>
+                  <div>{nameJa(move.name ?? moveId)}</div>
                   <div className="move-btn-details">
-                    {move.power > 0 && `Pow: ${move.power} `}
-                    {move.category}
+                    {move.power > 0 && `威力 ${move.power} `}
+                    {categoryJa(move.category)}
                   </div>
                 </button>
               );
@@ -139,7 +140,7 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
           </div>
 
           <div className="switch-panel">
-            <h3>Switch Pokemon</h3>
+            <h3>ポケモンを交代</h3>
             <div className="switch-options">
               {player.team.map((p, i) => (
                 <button
@@ -153,7 +154,7 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
                   onClick={() => handleSwitch(i)}
                 >
                   <PokemonSprite species={playerTeamConfig[i]?.species} size={32} />
-                  {p.name}
+                  {nameJa(p.name)}
                   <span className="switch-hp">
                     {p.currentHp}/{p.stats?.hp || '?'}
                   </span>
@@ -165,15 +166,15 @@ export default function BattleScreen({ playerTeamConfig, opponentTeamConfig, ini
       )}
 
       <div className="battle-log" ref={logRef}>
-        <h3>Battle Log</h3>
+        <h3>対戦ログ</h3>
         {log.length === 0 && (
-          <div className="log-entry info">Battle started! Choose your move.</div>
+          <div className="log-entry info">対戦開始！ 技を選んでください。</div>
         )}
         {log.map((entry, i) => {
           const cls = classifyLogEntry(entry);
           return (
             <div key={i} className={`log-entry ${cls}`}>
-              {entry}
+              {logJa(entry)}
             </div>
           );
         })}
@@ -191,7 +192,7 @@ function PokemonDisplay({ label, pokemon, species, className, getHpClass }) {
     <div className={`battle-pokemon ${className}`}>
       <div className="pokemon-label">{label}</div>
       <PokemonSprite species={species} size={88} />
-      <div className="pokemon-battle-name">{pokemon.name}</div>
+      <div className="pokemon-battle-name">{nameJa(pokemon.name)}</div>
       <div className="type-badges" style={{ marginBottom: 8 }}>
         {pokemon.types?.map((t) => (
           <TypeBadge key={t} type={t} />
@@ -210,7 +211,7 @@ function PokemonDisplay({ label, pokemon, species, className, getHpClass }) {
         </div>
       </div>
       {pokemon.status && (
-        <span className="status-badge">{pokemon.status}</span>
+        <span className="status-badge">{statusJa(pokemon.status)}</span>
       )}
     </div>
   );

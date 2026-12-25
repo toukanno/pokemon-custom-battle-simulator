@@ -34,8 +34,8 @@ function App() {
         setPokedex(pokemonData);
         setAllMoves(movesData);
         setScreen(SCREENS.TEAM_BUILDER);
-      } catch (err) {
-        setError(err.message);
+      } catch {
+        setError("通信に失敗しました。ページを再読み込みしてお試しください。");
         setScreen(SCREENS.TEAM_BUILDER); // show error on screen
       }
     }
@@ -50,8 +50,8 @@ function App() {
       const preview = await startBattle(playerTeam, opponentTeam);
       setBattleInitialState(preview);
       setScreen(SCREENS.BATTLE);
-    } catch (err) {
-      setError(err.message);
+    } catch {
+      setError("通信に失敗しました。ページを再読み込みしてお試しください。");
     }
   }
 
@@ -71,7 +71,7 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Pokemon Battle <span>Simulator</span></h1>
+        <h1>ポケモン <span>対戦シミュレーター</span></h1>
       </header>
 
       {error && <div className="error-message" style={{ margin: '12px 20px' }}>{error}</div>}
@@ -79,7 +79,7 @@ function App() {
       {screen === SCREENS.LOADING && (
         <div className="loading">
           <div className="loading-spinner" />
-          Loading Pokemon data...
+          ポケモンのデータを読み込み中…
         </div>
       )}
 
@@ -96,6 +96,7 @@ function App() {
           playerTeamConfig={playerTeamConfig}
           opponentTeamConfig={opponentTeamConfig}
           initialState={battleInitialState}
+          allMoves={allMoves}
           onBattleEnd={handleBattleEnd}
         />
       )}

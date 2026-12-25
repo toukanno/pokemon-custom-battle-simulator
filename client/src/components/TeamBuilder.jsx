@@ -1,3 +1,4 @@
+import { nameJa, typeJa } from '../utils/ja';
 import { useState, useMemo } from 'react';
 import PokemonCard from './PokemonCard';
 import MoveSelector from './MoveSelector';
@@ -25,8 +26,8 @@ export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
     let list = [...pokedex];
 
     if (search) {
-      const q = search.toLowerCase();
-      list = list.filter((p) => p.name.toLowerCase().includes(q));
+      const q = search.trim().toLowerCase().replace(/[ぁ-ゖ]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 96));
+      list = list.filter((p) => p.name.toLowerCase().includes(q) || nameJa(p.name).includes(q));
     }
 
     if (typeFilter) {
@@ -35,7 +36,7 @@ export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
 
     switch (sortBy) {
       case 'name':
-        list.sort((a, b) => a.name.localeCompare(b.name));
+        list.sort((a, b) => nameJa(a.name).localeCompare(nameJa(b.name), "ja"));
         break;
       case 'bst':
         list.sort((a, b) => b.baseStatTotal - a.baseStatTotal);
@@ -116,20 +117,20 @@ export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
         <div className="filter-bar">
           <input
             type="text"
-            placeholder="Search Pokemon..."
+            placeholder="ポケモン名で検索"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-            <option value="">All Types</option>
+            <option value="">すべてのタイプ</option>
             {allTypes.map((t) => (
-              <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>
+              <option key={t} value={t}>{typeJa(t)}</option>
             ))}
           </select>
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-            <option value="name">Sort: Name</option>
-            <option value="bst">Sort: Base Stat Total</option>
-            <option value="type">Sort: Type</option>
+            <option value="name">名前順</option>
+            <option value="bst">種族値合計順</option>
+            <option value="type">タイプ順</option>
           </select>
         </div>
 

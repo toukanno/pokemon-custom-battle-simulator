@@ -1,3 +1,4 @@
+import { nameJa, categoryJa } from '../utils/ja';
 import { useState, useMemo } from 'react';
 import TypeBadge from './TypeBadge';
 import { autoSelectMoves } from '../utils/moveScoring';
@@ -37,7 +38,7 @@ export default function MoveSelector({ pokemon, allMoves, initialMoves, onConfir
     <div className="move-selector-overlay" onClick={onClose}>
       <div className="move-selector" onClick={(e) => e.stopPropagation()}>
         <div className="move-selector-header">
-          <h3>Select moves for {pokemon.name} ({selected.length}/{MAX_MOVES})</h3>
+          <h3>{nameJa(pokemon.name)}の技を選択 ({selected.length}/{MAX_MOVES})</h3>
           <button className="close-btn" onClick={onClose}>&times;</button>
         </div>
         <div className="move-selector-body">
@@ -51,12 +52,12 @@ export default function MoveSelector({ pokemon, allMoves, initialMoves, onConfir
                   className={`move-item ${isSel ? 'selected' : ''} ${isFull ? 'disabled' : ''}`}
                   onClick={() => !isFull && toggleMove(move.id)}
                 >
-                  <div className="move-name">{move.name}</div>
+                  <div className="move-name">{nameJa(move.name)}</div>
                   <div className="move-details">
                     <TypeBadge type={move.type} />
-                    <span className="move-category">{move.category}</span>
-                    {move.power > 0 && <span>Pow: {move.power}</span>}
-                    <span>Acc: {move.accuracy}</span>
+                    <span className="move-category">{categoryJa(move.category)}</span>
+                    {move.power > 0 && <span>威力 {move.power}</span>}
+                    <span>命中 {move.accuracy ?? "—"}</span>
                   </div>
                 </div>
               );
@@ -66,8 +67,8 @@ export default function MoveSelector({ pokemon, allMoves, initialMoves, onConfir
         <div className="move-selector-footer">
           <span className="selected-moves-summary">
             {selected.length === 0
-              ? 'No moves selected'
-              : selected.map((id) => allMoves[id]?.name || id).join(', ')}
+              ? '技を選択してください'
+              : selected.map((id) => nameJa(allMoves[id]?.name ?? id)).join(', ')}
           </span>
           <button
             className="play-again-btn"
@@ -75,7 +76,7 @@ export default function MoveSelector({ pokemon, allMoves, initialMoves, onConfir
             onClick={() => onConfirm(selected)}
             disabled={selected.length === 0}
           >
-            Confirm
+            決定
           </button>
         </div>
       </div>

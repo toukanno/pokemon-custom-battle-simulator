@@ -1,3 +1,4 @@
+import { nameJa } from '../utils/ja';
 import TypeBadge from './TypeBadge';
 import PokemonSprite from './PokemonSprite';
 import { getTypeCoverage } from '../utils/moveScoring';
@@ -20,23 +21,23 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
 
   return (
     <div className="sidebar">
-      <h2>Your Team ({team.length}/{MAX_TEAM})</h2>
+      <h2>自分のチーム ({team.length}/{MAX_TEAM})</h2>
 
       {Array.from({ length: MAX_TEAM }).map((_, i) => {
         const member = team[i];
         if (!member) {
           return (
             <div key={i} className="sidebar-slot empty">
-              Slot {i + 1} -- Select a Pokemon
+              枠 {i + 1}：ポケモンを選択
             </div>
           );
         }
         return (
           <div key={member.id} className="sidebar-slot">
             <div className="slot-header">
-              <span className="slot-name"><PokemonSprite species={member.id} size={32} />{member.name}</span>
+              <span className="slot-name"><PokemonSprite species={member.id} size={32} />{nameJa(member.name)}</span>
               <button className="remove-btn" onClick={() => onRemove(member.id)}>
-                Remove
+                外す
               </button>
             </div>
             <div className="type-badges" style={{ marginBottom: 4 }}>
@@ -46,7 +47,7 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
             </div>
             <div className="slot-moves">
               {member.moves.length === 0 ? (
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>No moves</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>技なし</span>
               ) : (
                 member.moves.map((moveId) => {
                   const move = allMoves[moveId];
@@ -57,7 +58,7 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
               )}
             </div>
             <button className="edit-moves-btn" onClick={() => onEditMoves(member.id)}>
-              Edit Moves ({member.moves.length}/4)
+              技を変更 ({member.moves.length}/4)
             </button>
           </div>
         );
@@ -65,7 +66,7 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
 
       {team.length > 0 && (
         <div className="coverage-section">
-          <h3>Type Coverage</h3>
+          <h3>攻撃範囲</h3>
           <div className="coverage-types">
             {allTypes.map((type) => (
               <TypeBadge
@@ -76,14 +77,14 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
             ))}
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6 }}>
-            {coverage.covered.length}/{coverage.total} types covered
+            {coverage.covered.length}/{coverage.total}タイプに効果ばつぐん
           </div>
         </div>
       )}
 
       <div className="start-battle-btn">
         <button disabled={!isReady} onClick={onStartBattle}>
-          Start Battle
+          対戦開始
         </button>
       </div>
     </div>

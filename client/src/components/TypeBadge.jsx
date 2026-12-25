@@ -1,3 +1,4 @@
+import { typeJa } from '../utils/ja';
 import TYPE_COLORS from '../utils/typeColors';
 
 export default function TypeBadge({ type, className = '' }) {
@@ -7,7 +8,7 @@ export default function TypeBadge({ type, className = '' }) {
       className={`type-badge ${className}`}
       style={{ backgroundColor: bg }}
     >
-      {type}
+      {typeJa(type)}
     </span>
   );
 }
