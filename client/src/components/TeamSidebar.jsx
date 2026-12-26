@@ -6,7 +6,7 @@ import TYPE_COLORS from '../utils/typeColors';
 
 const MAX_TEAM = 3;
 
-export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onStartBattle }) {
+export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onStartBattle, loadingMatch }) {
   // Gather all move types across the team for coverage
   const allMoveTypes = [];
   for (const member of team) {
@@ -83,8 +83,8 @@ export default function TeamSidebar({ team, allMoves, onRemove, onEditMoves, onS
       )}
 
       <div className="start-battle-btn">
-        <button disabled={!isReady} onClick={onStartBattle}>
-          対戦開始
+        <button type="button" disabled={!isReady || loadingMatch} onClick={onStartBattle}>
+          {loadingMatch ? '対戦を準備中…' : '対戦開始'}
         </button>
       </div>
     </div>

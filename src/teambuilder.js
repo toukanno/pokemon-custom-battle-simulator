@@ -674,7 +674,7 @@ const POKEDEX = {
 };
 
 function buildPokemon(speciesId, config = {}) {
-  const species = POKEDEX[speciesId];
+  const species = typeof speciesId === 'string' && Object.hasOwn(POKEDEX, speciesId) ? POKEDEX[speciesId] : null;
   if (!species) return null;
 
   const moves = config.moves || [];
@@ -682,16 +682,17 @@ function buildPokemon(speciesId, config = {}) {
 
   // Validate moves exist
   for (const moveId of moves) {
-    if (!MOVES[moveId]) return null;
+    if (typeof moveId !== 'string' || !Object.hasOwn(MOVES, moveId)) return null;
   }
 
   return new Pokemon({
     name: species.name,
+    speciesId,
     types: species.types,
     baseStats: species.baseStats,
     level: config.level ?? 50,
     moves: moves,
-    nature: config.nature || 'hardy',
+    nature: typeof config.nature === 'string' ? config.nature : 'hardy',
     evs: config.evs || {},
     ivs: config.ivs || {},
     generation: species.generation,
@@ -705,6 +706,7 @@ function buildTeam(teamConfig) {
 
   const team = [];
   for (const config of teamConfig) {
+    if (!config || typeof config !== 'object') return null;
     const pokemon = buildPokemon(config.species, config);
     if (!pokemon) return null;
     team.push(pokemon);
@@ -740,20 +742,20 @@ function validateTeam(team) {
 
     // Validate individual EVs
     for (const [stat, value] of Object.entries(pokemon.evs || {})) {
-      if (value < 0 || value > 252) {
+      if (!Number.isInteger(value) || value < 0 || value > 252) {
         errors.push(`${pokemon.name} has invalid EV in ${stat} (${value})`);
       }
     }
 
     // Validate IVs
     for (const [stat, value] of Object.entries(pokemon.ivs || {})) {
-      if (value < 0 || value > 31) {
+      if (!Number.isInteger(value) || value < 0 || value > 31) {
         errors.push(`${pokemon.name} has invalid IV in ${stat} (${value})`);
       }
     }
 
     // Validate level
-    if (pokemon.level < 1 || pokemon.level > 100) {
+    if (!Number.isInteger(pokemon.level) || pokemon.level < 1 || pokemon.level > 100) {
       errors.push(`${pokemon.name} has invalid level (${pokemon.level})`);
     }
   }

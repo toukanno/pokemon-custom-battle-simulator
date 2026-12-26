@@ -1,24 +1,26 @@
-export default function ResultScreen({ result, onPlayAgain }) {
-  const isWin = result.winner === 'You';
+const RESULTS = {
+  player1: { title: '勝利！', style: 'win' },
+  player2: { title: '敗北…', style: 'lose' },
+  draw: { title: '引き分け', style: 'draw' },
+};
+
+export default function ResultScreen({ result, onRematch, onReturnToSetup, loadingMatch }) {
+  const outcome = RESULTS[result.winner];
 
   return (
-    <div className="result-screen">
-      <h2 className={isWin ? 'win' : 'lose'}>
-        {isWin ? '勝利！' : '敗北…'}
-      </h2>
-      <p style={{ fontSize: '1.2rem', color: 'var(--text-secondary)' }}>
-        {isWin ? '相手に勝ちました。' : '相手に負けました。'}
-      </p>
-
+    <main className="result-screen">
+      <h2 className={outcome.style}>{outcome.title}</h2>
       <div className="result-stats">
         <p>ターン数 <strong>{result.turns}</strong></p>
-        <p>自分の残り <strong>{result.playerRemaining}</strong></p>
-        <p>相手の残り <strong>{result.opponentRemaining}</strong></p>
+        <p>自分の残り <strong>{result.playerRemaining} 体</strong></p>
+        <p>相手の残り <strong>{result.opponentRemaining} 体</strong></p>
       </div>
-
-      <button className="play-again-btn" onClick={onPlayAgain}>
-        もう一度対戦
+      <button type="button" className="play-again-btn" disabled={loadingMatch} onClick={onRematch}>
+        {loadingMatch ? '対戦を準備中…' : '同じチームで再戦'}
       </button>
-    </div>
+      <button type="button" className="result-return" disabled={loadingMatch} onClick={onReturnToSetup}>
+        チーム編成に戻る
+      </button>
+    </main>
   );
 }

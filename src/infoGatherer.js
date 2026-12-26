@@ -7,7 +7,7 @@ class InfoGatherer {
     this.battle = battle;
   }
 
-  getThreatAssessment(playerKey) {
+  getThreatAssessment(playerKey, { availableOnly = false } = {}) {
     const player = this.battle[playerKey];
     const opponentKey = playerKey === 'player1' ? 'player2' : 'player1';
     const opponent = this.battle[opponentKey];
@@ -19,12 +19,13 @@ class InfoGatherer {
     const opportunities = [];
 
     // Assess each of opponent's moves against our active
-    for (const moveId of theirActive.moves) {
+    const theirMoves = availableOnly ? theirActive.getAvailableMoves() : theirActive.moves;
+    for (const moveId of theirMoves) {
       const move = getMoveById(moveId);
       if (!move || move.category === MOVE_CATEGORIES.STATUS) continue;
 
-      const effectiveness = getEffectiveness(move.type, myActive.types);
       const result = calculateDamage(theirActive, myActive, move, { noCrit: true, fixedRandom: 1.0 });
+      const { effectiveness } = result;
       const hpPercent = (result.damage / myActive.stats.hp) * 100;
 
       if (effectiveness > 1 || hpPercent > 40) {
@@ -41,12 +42,13 @@ class InfoGatherer {
     }
 
     // Assess our moves against their active
-    for (const moveId of myActive.moves) {
+    const myMoves = availableOnly ? myActive.getAvailableMoves() : myActive.moves;
+    for (const moveId of myMoves) {
       const move = getMoveById(moveId);
       if (!move || move.category === MOVE_CATEGORIES.STATUS) continue;
 
-      const effectiveness = getEffectiveness(move.type, theirActive.types);
       const result = calculateDamage(myActive, theirActive, move, { noCrit: true, fixedRandom: 1.0 });
+      const { effectiveness } = result;
       const hpPercent = (result.damage / theirActive.stats.hp) * 100;
 
       if (effectiveness > 1 || hpPercent > 30) {
@@ -78,7 +80,7 @@ class InfoGatherer {
     return 'low';
   }
 
-  getBestMove(playerKey) {
+  getBestMove(playerKey, { availableOnly = false } = {}) {
     const player = this.battle[playerKey];
     const opponentKey = playerKey === 'player1' ? 'player2' : 'player1';
     const opponent = this.battle[opponentKey];
@@ -88,7 +90,8 @@ class InfoGatherer {
 
     const moveScores = [];
 
-    for (const moveId of myActive.moves) {
+    const moveIds = availableOnly ? myActive.getAvailableMoves() : myActive.moves;
+    for (const moveId of moveIds) {
       const move = getMoveById(moveId);
       if (!move) continue;
 
@@ -96,7 +99,7 @@ class InfoGatherer {
 
       if (move.category !== MOVE_CATEGORIES.STATUS) {
         const result = calculateDamage(myActive, theirActive, move, { noCrit: true, fixedRandom: 0.925 });
-        const effectiveness = getEffectiveness(move.type, theirActive.types);
+        const effectiveness = result.effectiveness;
 
         score += result.damage;
 
@@ -127,20 +130,26 @@ class InfoGatherer {
             else if (effect.status === 'sleep') score += 100;
           }
           if (effect.type === 'stat' && effect.target === 'self' && effect.stages > 0) {
-            score += effect.stages * 40;
+            const usefulStages = Math.min(6 - myActive.statModifiers[effect.stat], effect.stages);
+            const hasPhysicalMove = myActive.getAvailableMoves().some(id => getMoveById(id)?.category === MOVE_CATEGORIES.PHYSICAL);
+            if (effect.stat !== 'attack' || hasPhysicalMove) {
+              score += usefulStages * (myActive.statModifiers[effect.stat] === 0 ? 30 : 10);
+            }
           }
           if (effect.type === 'heal') {
             const missingHp = myActive.stats.hp - myActive.currentHp;
             const healAmount = Math.floor(myActive.stats.hp * effect.amount);
             score += Math.min(missingHp, healAmount) * 0.5;
           }
-          if (effect.type === 'hazard') score += 60;
-          if (effect.type === 'protect') score += 30;
-        }
-
-        // Lower score for status if already applied
-        if (theirActive.status) {
-          score *= 0.3;
+          if (effect.type === 'hazard') {
+            const layers = opponent.hazards[effect.hazard] || 0;
+            const maxLayers = effect.hazard === 'toxicSpikes' ? 2 : 1;
+            const reserve = opponent.team.filter(pokemon => pokemon.isAlive).length - 1;
+            if (layers < maxLayers && reserve > 0) score += 30 + reserve * 10;
+          }
+          if (effect.type === 'protect' && player.protectStreak === 0) {
+            if (['burn', 'poison', 'toxic'].includes(theirActive.status)) score += 20;
+          }
         }
 
         // Accuracy factor
@@ -222,10 +231,10 @@ class InfoGatherer {
     return recommendations;
   }
 
-  getFullIntel(playerKey) {
+  getFullIntel(playerKey, options) {
     return {
-      threat: this.getThreatAssessment(playerKey),
-      bestMoves: this.getBestMove(playerKey),
+      threat: this.getThreatAssessment(playerKey, options),
+      bestMoves: this.getBestMove(playerKey, options),
       switchOptions: this.getSwitchRecommendations(playerKey),
       fieldState: {
         weather: this.battle.weather,

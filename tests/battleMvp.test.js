@@ -8,7 +8,7 @@ function createPokemon(species, moves) {
 describe('Battle MVP flow', () => {
   test('battle ends immediately when the last opposing Pokemon faints before end-of-turn effects', () => {
     const player1 = [createPokemon('pikachu', ['quickAttack'])];
-    const player2 = [createPokemon('gengar', ['shadowBall'])];
+    const player2 = [createPokemon('venusaur', ['shadowBall'])];
 
     player1[0].status = 'burn';
     player2[0].currentHp = 1;
