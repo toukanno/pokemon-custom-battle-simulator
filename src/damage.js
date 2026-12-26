@@ -27,15 +27,17 @@ function calculateDamage(attacker, defender, move, options = {}) {
   const stab = attacker.types.includes(move.type) ? 1.5 : 1;
 
   // Type effectiveness
-  const effectiveness = getEffectiveness(move.type, defender.types);
+  const effectiveness = move.type === null ? 1 : getEffectiveness(move.type, defender.types);
+  if (effectiveness === 0) return { damage: 0, effectiveness, isCrit: false, stab: stab > 1 };
 
   // Critical hit
   const critChance = getCriticalHitChance(move.critRatio || 0);
-  const isCrit = options.forceCrit || (!options.noCrit && Math.random() < critChance);
+  const randomNumber = options.random || Math.random;
+  const isCrit = options.forceCrit || (!options.noCrit && randomNumber() < critChance);
   const critMultiplier = isCrit ? 1.5 : 1;
 
   // Random factor (0.85 - 1.0)
-  const random = options.fixedRandom || (0.85 + Math.random() * 0.15);
+  const random = options.fixedRandom ?? (0.85 + randomNumber() * 0.15);
 
   const damage = Math.floor(baseDamage * stab * effectiveness * critMultiplier * random);
 

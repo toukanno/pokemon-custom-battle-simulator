@@ -7,7 +7,18 @@ import { autoSelectMoves } from '../utils/moveScoring';
 
 const MAX_TEAM = 3;
 
-export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
+function sampleOpponents(pokedex, selectedIds) {
+  const unselected = pokedex.filter((pokemon) => !selectedIds.includes(pokemon.id));
+  const pool = [...unselected, ...pokedex.filter((pokemon) => selectedIds.includes(pokemon.id))];
+  const length = Math.min(unselected.length, MAX_TEAM);
+  for (let i = 0; i < length; i += 1) {
+    const index = i + Math.floor(Math.random() * (unselected.length - i));
+    [pool[i], pool[index]] = [pool[index], pool[i]];
+  }
+  return pool.slice(0, MAX_TEAM);
+}
+
+export default function TeamBuilder({ pokedex, allMoves, onStartBattle, loadingMatch }) {
   const [team, setTeam] = useState([]);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -89,18 +100,9 @@ export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
       moves: m.moves,
     }));
 
-    // Random opponent team
-    const available = pokedex.filter((p) => !selectedIds.includes(p.id));
-    const shuffled = [...available].sort(() => Math.random() - 0.5);
-    const opponentPicks = shuffled.slice(0, 3);
-    // If not enough unique, allow duplicates from full pokedex
-    while (opponentPicks.length < 3) {
-      opponentPicks.push(pokedex[Math.floor(Math.random() * pokedex.length)]);
-    }
-
-    const opponentTeam = opponentPicks.map((p) => ({
-      species: p.id,
-      moves: autoSelectMoves(allMoves, p.types),
+    const opponentTeam = sampleOpponents(pokedex, selectedIds).map((pokemon) => ({
+      species: pokemon.id,
+      moves: autoSelectMoves(allMoves, pokemon.types),
     }));
 
     onStartBattle(playerTeam, opponentTeam);
@@ -117,17 +119,18 @@ export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
         <div className="filter-bar">
           <input
             type="text"
+            aria-label="ポケモン名で検索"
             placeholder="ポケモン名で検索"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+          <select aria-label="タイプで絞り込む" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
             <option value="">すべてのタイプ</option>
             {allTypes.map((t) => (
               <option key={t} value={t}>{typeJa(t)}</option>
             ))}
           </select>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <select aria-label="並び順" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
             <option value="name">名前順</option>
             <option value="bst">種族値合計順</option>
             <option value="type">タイプ順</option>
@@ -153,6 +156,7 @@ export default function TeamBuilder({ pokedex, allMoves, onStartBattle }) {
         onRemove={handleRemove}
         onEditMoves={handleEditMoves}
         onStartBattle={handleStartBattle}
+        loadingMatch={loadingMatch}
       />
 
       {editingPokemon && (

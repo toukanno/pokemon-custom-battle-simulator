@@ -30,24 +30,24 @@ export default function PokemonCard({ pokemon, isSelected, isDisabled, onClick }
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={cls} onClick={isDisabled ? undefined : onClick}>
-      {isSelected && <div className="check-mark">&#10003;</div>}
+    <button type="button" className={cls} aria-pressed={isSelected} disabled={isDisabled} onClick={onClick}>
+      {isSelected && <span className="check-mark">&#10003;</span>}
       <PokemonSprite species={pokemon.id} />
-      <div className="pokemon-name">{nameJa(pokemon.name)}</div>
-      <div className="type-badges">
+      <span className="pokemon-name">{nameJa(pokemon.name)}</span>
+      <span className="type-badges">
         {pokemon.types.map((t) => (
           <TypeBadge key={t} type={t} />
         ))}
-      </div>
-      <div className="stat-total">
+      </span>
+      <span className="stat-total">
         種族値合計 <strong>{pokemon.baseStatTotal}</strong>
-      </div>
-      <div className="mini-stats">
+      </span>
+      <span className="mini-stats">
         {Object.entries(pokemon.baseStats).map(([key, val]) => (
           <StatRow key={key} label={STAT_LABELS[key]} value={val} color={STAT_COLORS[key]} />
         ))}
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }
 
@@ -56,12 +56,12 @@ function StatRow({ label, value, color }) {
   return (
     <>
       <span className="stat-label">{label}</span>
-      <div className="stat-bar">
-        <div
+      <span className="stat-bar">
+        <span
           className="stat-bar-fill"
           style={{ width: `${pct}%`, backgroundColor: color }}
         />
-      </div>
+      </span>
       <span className="stat-value">{value}</span>
     </>
   );

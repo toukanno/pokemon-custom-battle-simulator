@@ -6,6 +6,7 @@
   "scripts": {
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "build": "npm --prefix client run build",
     "start": "node server.js",
     "start:dev": "PORT=3000 node server.js"
   },

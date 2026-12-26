@@ -1,4 +1,5 @@
 const { TYPES } = require('./types');
+const { getMoveById } = require('./moves');
 
 const NATURES = {
   hardy: {},
@@ -29,12 +30,14 @@ const NATURES = {
 };
 
 class Pokemon {
-  constructor({ name, types, baseStats, level = 50, moves = [], nature = 'hardy', evs = {}, ivs = {}, generation = null }) {
+  constructor({ name, speciesId = null, types, baseStats, level = 50, moves = [], nature = 'hardy', evs = {}, ivs = {}, generation = null }) {
     this.name = name;
+    this.speciesId = speciesId;
     this.types = types;
     this.baseStats = baseStats;
     this.level = level;
     this.moves = moves;
+    this.movePp = new Map(moves.map(id => [id, getMoveById(id)?.pp ?? 0]));
     this.nature = nature;
     this.generation = generation;
 
@@ -107,7 +110,8 @@ class Pokemon {
     } else {
       multiplier = stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage);
     }
-    return Math.floor(this.stats[stat] * multiplier);
+    if (stat === 'speed' && this.status === 'paralysis') multiplier *= 0.5;
+    return Math.max(1, Math.floor(this.stats[stat] * multiplier));
   }
 
   modifyStat(stat, stages) {
@@ -168,28 +172,33 @@ class Pokemon {
     return (this.currentHp / this.stats.hp) * 100;
   }
 
-  canMove() {
+  getAvailableMoves() {
+    const available = this.moves.filter(id => this.movePp.get(id) > 0);
+    return available.length > 0 ? available : ['struggle'];
+  }
+
+  canMove(random = Math.random) {
     if (!this.isAlive) return { able: false, reason: 'fainted' };
     if (this.volatileStatus.has('flinch')) {
       this.volatileStatus.delete('flinch');
       return { able: false, reason: 'flinch' };
     }
-    if (this.status === 'paralysis' && Math.random() < 0.25) return { able: false, reason: 'paralysis' };
+    if (this.status === 'paralysis' && random() < 0.25) return { able: false, reason: 'paralysis' };
     if (this.status === 'freeze') {
-      if (Math.random() < 0.2) {
+      if (random() < 0.2) {
         this.clearStatus();
         return { able: true };
       }
       return { able: false, reason: 'freeze' };
     }
     if (this.status === 'sleep') {
-      if (Math.random() < 0.33) {
+      if (random() < 0.33) {
         this.clearStatus();
         return { able: true };
       }
       return { able: false, reason: 'sleep' };
     }
-    if (this.volatileStatus.has('confusion') && Math.random() < 0.33) return { able: false, reason: 'confusion' };
+    if (this.volatileStatus.has('confusion') && random() < 0.33) return { able: false, reason: 'confusion' };
     return { able: true };
   }
 }

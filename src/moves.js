@@ -190,8 +190,20 @@ const MOVES = {
   },
 };
 
+const STRUGGLE = {
+  name: 'Struggle',
+  type: null,
+  category: MOVE_CATEGORIES.PHYSICAL,
+  power: 50,
+  accuracy: null,
+  pp: null,
+  priority: 0,
+  effects: [{ type: 'recoil', amount: 0.25, target: 'self' }],
+};
+
 function getMoveById(id) {
-  return MOVES[id] || null;
+  if (id === 'struggle') return STRUGGLE;
+  return Object.hasOwn(MOVES, id) ? MOVES[id] : null;
 }
 
 function validateMoveset(moves) {

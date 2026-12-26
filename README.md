@@ -1,21 +1,22 @@
 # Pokemon Custom Battle Simulator
 
-ブラウザ UI・対戦エンジン・分析 API を同梱した、ローカル実行向けのポケモン風カスタムバトルシミュレーターです。
+ブラウザでチームを編成し、CPUとシングルバトルを遊べるカスタム対戦シミュレーターです。
 
 ## 主な機能
 
-- 1vs1 のターン制バトルシミュレーション
-- 状態異常 / ステルスロック / どくびし / Protect / 急所 / タイプ相性対応
-- シンプルな GBA 風 Web UI
-- チーム妥当性チェック API
-- 対戦前の脅威分析 / 最適技候補 / 交代候補を返す分析 API
-- Jest によるユニットテスト
+- 3体のチームを選ぶか、おまかせで始めるシングルバトル
+- オリジナルのドット絵アリーナ、タイプ別の前面・背面スプライト、HP表示
+- 技のPP、交代、状態異常、設置技、急所、タイプ相性
+- 攻撃・被弾・回復・交代・ひんしの演出、対戦ログ、結果と再戦
+- 対戦中のタイプ・技候補・設置技の確認
 
 ## ディレクトリ構成
 
 ```text
 .
-├─ index.html                # フロントエンド UI
+├─ client/                   # React / Vite のバトル画面
+├─ index.html                # ビルド前に使える従来の簡易画面
+├─ api/index.js              # Vercel 用 API 入口
 ├─ server.js                 # HTTP サーバー / API / 静的ファイル配信
 ├─ src/
 │  ├─ battle.js              # 対戦進行ロジック
@@ -32,11 +33,14 @@
 ## セットアップ
 
 ```bash
-npm install
+npm ci
+npm ci --prefix client
+npm run build
 npm start
 ```
 
-起動後、`http://localhost:3000` を開いてください。
+Node.js 22.12 以上でセットアップし、起動後に `http://localhost:3000` を開いてください。
+画面を開発する場合は、別ターミナルで `npm --prefix client run dev` を実行するとローカルAPIにつながります。
 
 ## API
 
@@ -62,6 +66,12 @@ npm start
 }
 ```
 
+### `POST /api/battle/start`
+`playerTeam` と `opponentTeam` を渡すと、初期盤面と `battleId` が返ります。
+
+### `POST /api/battle/turn`
+最新の `battleId` と `playerAction` を渡します。行動は `{ "type": "move", "moveId": "flamethrower" }`、`{ "type": "switch", "pokemonIndex": 1 }`、`{ "type": "forfeit" }` のいずれかです。戻り値に次の `battleId`、盤面、演出イベントが含まれます。
+
 ### `POST /api/battle/preview`
 対戦開始前の分析情報（危険度、最適技、交代候補）を返します。
 
@@ -71,13 +81,12 @@ npm start
 ## 開発コマンド
 
 ```bash
-npm test
-npm start
+npm test -- --runInBand
+npm --prefix client run lint
+npm run build
 ```
 
 ## 今後の改善候補
 
-- Battle セッションをサーバー側に保持し、複数ターン対戦 API を提供する
-- UI を React + TypeScript に移行して表示ロジックとゲームロジックを明確に分離する
 - ポケモン・技・特性・アイテムのデータを外部 JSON 化する
 - AI 難易度設定とリプレイ保存機能を追加する
