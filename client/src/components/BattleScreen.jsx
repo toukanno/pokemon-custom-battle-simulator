@@ -2,18 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { advanceBattle } from '../utils/api';
 import { categoryJa, logJa, nameJa, statusJa, typeJa } from '../utils/ja';
 import TYPE_COLORS from '../utils/typeColors';
+import PokemonSprite from './PokemonSprite';
 import './BattleScreen.css';
 
 const SIDES = { player1: 'player', player2: 'opponent' };
-const ART_BY_TYPE = {
-  fire: 'ember', dragon: 'ember', fighting: 'ember',
-  water: 'tide', ice: 'tide',
-  grass: 'grove', bug: 'grove', poison: 'grove',
-  electric: 'volt', flying: 'volt',
-  psychic: 'veil', ghost: 'veil', dark: 'veil', fairy: 'veil',
-  rock: 'stone', ground: 'stone', steel: 'stone', normal: 'stone',
-};
-
 const DAMAGE_REASONS = {
   burn: 'やけど', poison: 'どく', toxic: 'もうどく', recoil: '反動',
   confusion: '混乱', stealthRock: 'ステルスロック',
@@ -255,7 +247,7 @@ export default function BattleScreen({ initialState, allMoves, onBattleEnd }) {
                     return (
                       <button type="button" key={index} disabled={active || !member.isAlive}
                         onClick={() => handleAction({ type: 'switch', pokemonIndex: index })}>
-                        <span>{nameJa(member.name)}</span>
+                        <span className="arena-reserve"><PokemonSprite species={member.speciesId} size={36} />{nameJa(member.name)}</span>
                         <small>{active ? '参加中' : member.isAlive ? '交代する' : 'ひんし'} ・ {member.currentHp}/{member.stats.hp} HP</small>
                       </button>
                     );
@@ -299,7 +291,6 @@ function Combatant({ trainer, side, effect }) {
   const hpPercent = Math.max(0, Math.min(100, (member.currentHp / maxHp) * 100));
   const health = hpPercent > 50 ? 'high' : hpPercent > 20 ? 'mid' : 'low';
   const isPlayer = side === 'player';
-  const sprite = '/battle/' + (ART_BY_TYPE[member.types[0]] || 'stone') + (isPlayer ? '-back.webp' : '-front.webp');
   const currentEffect = effect?.side === side ? effect : null;
 
   return (
@@ -309,7 +300,7 @@ function Combatant({ trainer, side, effect }) {
         <div key={currentEffect?.key || member.speciesId || member.name}
           className={'arena-figure ' + (currentEffect?.kind || '')}
           data-fainted={!member.isAlive && currentEffect?.kind !== 'damage'}>
-          <img src={sprite} alt="" draggable="false" />
+          <PokemonSprite species={member.speciesId} size={128} />
         </div>
         {currentEffect && (
           <i key={'fx-' + currentEffect.key} className={'arena-fx ' + currentEffect.kind} style={{ '--fx-color': currentEffect.color }} />

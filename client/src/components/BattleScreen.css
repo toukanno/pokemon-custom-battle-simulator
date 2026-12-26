@@ -442,3 +442,6 @@
   .arena-figure, .arena-fx { animation: none !important; }
   .arena-hp-fill { transition: none; }
 }
+
+.arena-reserve { display: inline-flex; align-items: center; gap: .3em; }
+.arena-figure .pokemon-art { user-select: none; }
