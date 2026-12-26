@@ -4,7 +4,7 @@
   "description": "A custom Pokemon battle simulator",
   "main": "src/index.js",
   "scripts": {
-    "test": "jest",
+    "test": "jest --runInBand && npm ci --prefix client && npm run build && npm install --prefix e2e --ignore-scripts --no-audit --no-fund && node e2e/verify-live.cjs",
     "test:coverage": "jest --coverage",
     "build": "npm --prefix client run build",
     "start": "node server.js",
