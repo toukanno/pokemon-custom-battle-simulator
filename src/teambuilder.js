@@ -176,7 +176,7 @@ const POKEDEX = {
   hypno: {
     name: 'Hypno',
     types: [TYPES.PSYCHIC],
-    baseStats: { hp: 85, attack: 73, defense: 70, specialAttack: 115, specialDefense: 115, speed: 67 },
+    baseStats: { hp: 85, attack: 73, defense: 70, specialAttack: 73, specialDefense: 115, speed: 67 },
     generation: 1,
   },
   exeggutor: {
@@ -272,7 +272,7 @@ const POKEDEX = {
   aerodactyl: {
     name: 'Aerodactyl',
     types: [TYPES.ROCK, TYPES.FLYING],
-    baseStats: { hp: 80, attack: 105, defense: 65, specialAttack: 60, specialDefense: 75, speed: 150 },
+    baseStats: { hp: 80, attack: 105, defense: 65, specialAttack: 60, specialDefense: 75, speed: 130 },
     generation: 1,
   },
   // Generation 2
