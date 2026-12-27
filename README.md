@@ -42,6 +42,20 @@ npm start
 Node.js 22.12 以上でセットアップし、起動後に `http://localhost:3000` を開いてください。
 画面を開発する場合は、別ターミナルで `npm --prefix client run dev` を実行するとローカルAPIにつながります。
 
+## 対戦オプション
+
+`playerTeam` と `opponentTeam` の各ポケモンに指定できます。対応していない値はチームごと拒否します。画面からはまだ選べません。
+
+| 項目 | 値 |
+| --- | --- |
+| `itemId` | `kodawari_scarf`（こだわりスカーフ）、`heavy_duty_boots`（あつぞこブーツ） |
+| `abilityId` | `men_eki`（めんえき）、`sunaokosu`（すなおこし）、`rough_skin`（さめはだ） |
+| `teraType` | テラタイプ。登録だけでは発動せず、行動に `tera: true` を付けると各陣営1回だけ発動 |
+| `battleRules` | `custom`（既定）、`gen9` |
+| `startTerastallized` | 最初からテラスタルした状態にする。`custom` だけで使用可能 |
+
+とんぼがえりの交代先は、行動に `switchTo`（チーム内の番号）を付けて指定します。省略すると控えの先頭に交代します。
+
 ## API
 
 ### `GET /api/health`

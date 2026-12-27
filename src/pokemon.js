@@ -1,5 +1,6 @@
 const { TYPES } = require('./types');
 const { getMoveById } = require('./moves');
+const { getItem, getBattleAbility } = require('./battleTraits');
 
 const NATURES = {
   hardy: {},
@@ -30,10 +31,20 @@ const NATURES = {
 };
 
 class Pokemon {
-  constructor({ name, speciesId = null, types, baseStats, level = 50, moves = [], nature = 'hardy', evs = {}, ivs = {}, generation = null }) {
+  constructor({ name, speciesId = null, types, baseStats, level = 50, moves = [], nature = 'hardy', evs = {}, ivs = {}, generation = null,
+    itemId = null, abilityId = null, teraType = null, battleRules = 'custom', startTerastallized = false }) {
     this.name = name;
     this.speciesId = speciesId;
+    this.originalTypes = types;
     this.types = types;
+    this.itemId = itemId;
+    this.abilityId = abilityId;
+    this.teraType = teraType;
+    this.battleRules = battleRules;
+    this.startTerastallized = startTerastallized;
+    this.terastallized = false;
+    this.lockedMove = null;
+    this.moveActions = 0;
     this.baseStats = baseStats;
     this.level = level;
     this.moves = moves;
@@ -65,6 +76,25 @@ class Pokemon {
     this.statModifiers = { attack: 0, defense: 0, specialAttack: 0, specialDefense: 0, speed: 0, accuracy: 0, evasion: 0 };
     this.isAlive = true;
     this.volatileStatus = new Set();
+    if (startTerastallized) this.terastallize();
+  }
+
+  get item() { return getItem(this.itemId); }
+  get ability() { return getBattleAbility(this.abilityId); }
+
+  terastallize() {
+    if (!this.teraType || this.terastallized) return false;
+    this.terastallized = true;
+    this.types = [this.teraType];
+    return true;
+  }
+
+  leaveField() {
+    this.resetStatModifiers();
+    this.volatileStatus.clear();
+    this.toxicCounter = 0;
+    this.lockedMove = null;
+    this.moveActions = 0;
   }
 
   calculateStats() {
@@ -111,6 +141,7 @@ class Pokemon {
       multiplier = stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage);
     }
     if (stat === 'speed' && this.status === 'paralysis') multiplier *= 0.5;
+    if (stat === 'speed' && this.item?.speedMultiplier) multiplier *= this.item.speedMultiplier;
     return Math.max(1, Math.floor(this.stats[stat] * multiplier));
   }
 
@@ -149,6 +180,7 @@ class Pokemon {
 
   setStatus(status) {
     if (this.status !== null) return false;
+    if (this.ability?.immuneStatuses?.includes(status)) return false;
     if (status === 'burn' && this.types.includes(TYPES.FIRE)) return false;
     if (status === 'freeze' && this.types.includes(TYPES.ICE)) return false;
     if (status === 'paralysis' && this.types.includes(TYPES.ELECTRIC)) return false;
@@ -173,7 +205,8 @@ class Pokemon {
   }
 
   getAvailableMoves() {
-    const available = this.moves.filter(id => this.movePp.get(id) > 0);
+    const choices = this.lockedMove ? [this.lockedMove] : this.moves;
+    const available = choices.filter(id => this.movePp.get(id) > 0);
     return available.length > 0 ? available : ['struggle'];
   }
 

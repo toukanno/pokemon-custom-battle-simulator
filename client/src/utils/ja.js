@@ -126,6 +126,11 @@ const names = {
   "Iron Tail": "アイアンテール",
   "Surf": "なみのり",
   "Leaf Blade": "リーフブレード",
+  "Explosion": "だいばくはつ",
+  "U-turn": "とんぼがえり",
+  "Fake Out": "ねこだまし",
+  "Sucker Punch": "ふいうち",
+  "Rough Skin": "さめはだ",
   "Toxic": "どくどく"
 };
 const types = {
@@ -181,6 +186,13 @@ const logPatterns = [
   [/^(.+)'s HP is already full!$/, '$1のHPは満タンだ！'],
   [/^(stealthRock|toxicSpikes) is already in place!$/, '$1はすでにまかれている！'],
   [/^(.+) tried to use an unknown move!$/, '$1は未登録の技を使おうとした！'],
+  [/^(.+)'s (Fake Out|Sucker Punch) failed!$/, '$1の$2は失敗した！'],
+  [/^(.+) gave everything it had!$/, '$1は力を出し尽くした！'],
+  [/^(.+) was hurt by (.+)'s Rough Skin!$/, '$1は$2のさめはだで傷ついた！'],
+  [/^(.+) was buffeted by the sandstorm!$/, '$1は砂嵐に襲われた！'],
+  [/^The weather changed to sandstorm!$/, '砂嵐が吹き始めた！'],
+  [/^The sandstorm subsided\.$/, '砂嵐がおさまった！'],
+  [/^(.+) terastallized into the (.+) type!$/, '$1は$2タイプにテラスタルした！'],
   [/^Cannot switch to that Pokemon!$/, 'そのポケモンには交代できない！'],
   [/^Player ([12]) wins!$/, 'プレイヤー$1の勝ち！'],
   [/^The battle ended in a draw!$/, '引き分け！'],

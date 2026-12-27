@@ -52,7 +52,7 @@ export function scoreMove(move, pokemonTypes) {
  */
 export function autoSelectMoves(allMoves, pokemonTypes) {
   const moveEntries = Object.entries(allMoves)
-    .filter(([, m]) => m.power > 0 || m.category === 'status')
+    .filter(([, m]) => m.autoSelect !== false && (m.power > 0 || m.category === 'status'))
     .map(([id, m]) => ({ id, ...m, score: scoreMove(m, pokemonTypes) }));
 
   // Sort by score descending, take top 4

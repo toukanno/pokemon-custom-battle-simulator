@@ -7,7 +7,7 @@ import './BattleScreen.css';
 
 const SIDES = { player1: 'player', player2: 'opponent' };
 const DAMAGE_REASONS = {
-  burn: 'やけど', poison: 'どく', toxic: 'もうどく', recoil: '反動',
+  burn: 'やけど', poison: 'どく', toxic: 'もうどく', recoil: '反動', sandstorm: 'すなあらし', roughSkin: 'さめはだ', selfFaint: 'だいばくはつ',
   confusion: '混乱', stealthRock: 'ステルスロック',
 };
 const STAT_LABELS = {
@@ -232,7 +232,7 @@ export default function BattleScreen({ initialState, allMoves, onBattleEnd }) {
               <>
                 <div className="arena-command-grid move-grid">
                   {playerPokemon.moves.map(({ id, pp, maxPp }) => (
-                    <MoveButton key={id} move={allMoves[id] || STRUGGLE} pp={pp} maxPp={maxPp}
+                    <MoveButton key={id} move={allMoves[id] || STRUGGLE} pp={pp} maxPp={maxPp} locked={isLocked(playerPokemon, id)}
                       onClick={() => handleAction({ type: 'move', moveId: id })} />
                   ))}
                 </div>
@@ -329,10 +329,15 @@ function Combatant({ trainer, side, effect }) {
   );
 }
 
-function MoveButton({ move, pp, maxPp, onClick }) {
+// A Choice item leaves only the first move, or Struggle once its PP runs out.
+function isLocked(pokemon, moveId) {
+  return Boolean(pokemon.lockedMove) && moveId !== pokemon.lockedMove && moveId !== 'struggle';
+}
+
+function MoveButton({ move, pp, maxPp, locked, onClick }) {
   return (
     <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[move.type] }}
-      disabled={pp === 0} onClick={onClick}>
+      disabled={pp === 0 || locked} onClick={onClick}>
       <strong>{nameJa(move.name)}</strong>
       <small>{typeJa(move.type)} ・ {categoryJa(move.category)}{move.power ? ' ・ 威力 ' + move.power : ''}</small>
       {maxPp > 0 && <span className="arena-pp">PP {pp}/{maxPp}</span>}
@@ -342,7 +347,8 @@ function MoveButton({ move, pp, maxPp, onClick }) {
 
 function BattleIntel({ scene, intel }) {
   const opponent = activePlayer(scene, 'player2');
-  const viableMoves = new Set(activePlayer(scene, 'player1').moves.filter((move) => move.pp !== 0).map((move) => move.id));
+  const player = activePlayer(scene, 'player1');
+  const viableMoves = new Set(player.moves.filter((move) => move.pp !== 0 && !isLocked(player, move.id)).map((move) => move.id));
   const bestMove = intel?.bestMoves?.find((move) => viableMoves.has(move.moveId));
   const threats = intel?.threat?.threats || [];
   const fields = ['player1', 'player2'].flatMap((side) => {

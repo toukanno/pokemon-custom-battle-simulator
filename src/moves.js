@@ -15,6 +15,7 @@ const MOVES = {
     accuracy: 100,
     pp: 35,
     priority: 0,
+    contact: true,
     effects: [],
   },
   flamethrower: {
@@ -85,6 +86,7 @@ const MOVES = {
     accuracy: 100,
     pp: 30,
     priority: 1,
+    contact: true,
     effects: [],
   },
   protect: {
@@ -135,6 +137,7 @@ const MOVES = {
     accuracy: 100,
     pp: 15,
     priority: 0,
+    contact: true,
     effects: [],
   },
   shadowBall: {
@@ -155,6 +158,7 @@ const MOVES = {
     accuracy: 75,
     pp: 15,
     priority: 0,
+    contact: true,
     effects: [{ type: 'stat', stat: 'defense', stages: -1, chance: 30, target: 'opponent' }],
   },
   surf: {
@@ -175,6 +179,7 @@ const MOVES = {
     accuracy: 100,
     pp: 15,
     priority: 0,
+    contact: true,
     critRatio: 2,
     effects: [],
   },
@@ -188,6 +193,58 @@ const MOVES = {
     priority: 0,
     effects: [{ type: 'status', status: 'toxic', chance: 100, target: 'opponent' }],
   },
+  // autoSelect: false keeps a move out of generated movesets; players can still pick it.
+  explosion: {
+    name: 'Explosion',
+    type: TYPES.NORMAL,
+    category: MOVE_CATEGORIES.PHYSICAL,
+    power: 250,
+    accuracy: 100,
+    pp: 5,
+    priority: 0,
+    selfFaint: true,
+    autoSelect: false,
+    effects: [],
+  },
+  u_turn: {
+    name: 'U-turn',
+    type: TYPES.BUG,
+    category: MOVE_CATEGORIES.PHYSICAL,
+    power: 70,
+    accuracy: 100,
+    pp: 20,
+    priority: 0,
+    contact: true,
+    selfSwitch: true,
+    autoSelect: false,
+    effects: [],
+  },
+  fake_out: {
+    name: 'Fake Out',
+    type: TYPES.NORMAL,
+    category: MOVE_CATEGORIES.PHYSICAL,
+    power: 40,
+    accuracy: 100,
+    pp: 10,
+    priority: 3,
+    contact: true,
+    firstTurnOnly: true,
+    autoSelect: false,
+    effects: [{ type: 'flinch', chance: 100, target: 'opponent' }],
+  },
+  sucker_punch: {
+    name: 'Sucker Punch',
+    type: TYPES.DARK,
+    category: MOVE_CATEGORIES.PHYSICAL,
+    power: 70,
+    accuracy: 100,
+    pp: 5,
+    priority: 1,
+    contact: true,
+    requiresAttackingTarget: true,
+    autoSelect: false,
+    effects: [],
+  },
 };
 
 const STRUGGLE = {
@@ -198,6 +255,7 @@ const STRUGGLE = {
   accuracy: null,
   pp: null,
   priority: 0,
+  contact: true,
   effects: [{ type: 'recoil', amount: 0.25, target: 'self' }],
 };
 

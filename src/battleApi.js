@@ -92,6 +92,11 @@ function describePokemon(pokemon) {
     nature: pokemon.nature,
     evs: pokemon.evs,
     ivs: pokemon.ivs,
+    itemId: pokemon.itemId,
+    abilityId: pokemon.abilityId,
+    teraType: pokemon.teraType,
+    battleRules: pokemon.battleRules,
+    startTerastallized: pokemon.startTerastallized,
   };
 }
 
@@ -154,7 +159,17 @@ function validateAction(battle, player, input) {
   }
 
   if (input.type === 'move' && !battle.needsSwitch(player) && player.active.getAvailableMoves().includes(input.moveId)) {
-    return { type: 'move', moveId: input.moveId };
+    const action = { type: 'move', moveId: input.moveId };
+    if (input.tera !== undefined) {
+      if (input.tera !== true || !battle.canTerastallize(player)) return null;
+      action.tera = true;
+    }
+    if (input.switchTo !== undefined) {
+      const target = Number.isInteger(input.switchTo) ? player.team[input.switchTo] : null;
+      if (!getMoveById(input.moveId).selfSwitch || !target?.isAlive || target === player.active) return null;
+      action.switchTo = input.switchTo;
+    }
+    return action;
   }
   return null;
 }
@@ -172,7 +187,13 @@ function chooseOpponentAction(battle, intel) {
     );
     if (alternative) return { type: 'switch', pokemonIndex: alternative.index };
   }
-  return { type: 'move', moveId: bestMove.moveId };
+  const action = { type: 'move', moveId: bestMove.moveId };
+  if (getMoveById(bestMove.moveId).selfSwitch) {
+    const [replacement] = intel.getSwitchRecommendations('player2');
+    if (replacement) action.switchTo = replacement.index;
+  }
+  if (battle.canTerastallize(battle.player2) && bestMove.type === battle.player2.active.teraType) action.tera = true;
+  return action;
 }
 
 function performPlayerAction(battle, action) {

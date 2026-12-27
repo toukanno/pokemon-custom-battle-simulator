@@ -2,6 +2,7 @@ const { Pokemon } = require('./pokemon');
 const { MOVES, validateMoveset } = require('./moves');
 const { TYPES } = require('./types');
 const { isGenerationValid } = require('./generation');
+const { BATTLE_RULES, getItem, getBattleAbility } = require('./battleTraits');
 
 const POKEDEX = {
   charizard: {
@@ -685,6 +686,15 @@ function buildPokemon(speciesId, config = {}) {
     if (typeof moveId !== 'string' || !Object.hasOwn(MOVES, moveId)) return null;
   }
 
+  const battleRules = config.battleRules ?? 'custom';
+  const startTerastallized = config.startTerastallized ?? false;
+  if (!BATTLE_RULES.includes(battleRules) || typeof startTerastallized !== 'boolean') return null;
+  if (config.itemId != null && !getItem(config.itemId)) return null;
+  if (config.abilityId != null && !getBattleAbility(config.abilityId)) return null;
+  if (config.teraType != null && !Object.values(TYPES).includes(config.teraType)) return null;
+  // Starting Terastallized is a custom-battle setup, never a legal SV opening.
+  if (startTerastallized && (battleRules === 'gen9' || config.teraType == null)) return null;
+
   return new Pokemon({
     name: species.name,
     speciesId,
@@ -696,6 +706,11 @@ function buildPokemon(speciesId, config = {}) {
     evs: config.evs || {},
     ivs: config.ivs || {},
     generation: species.generation,
+    itemId: config.itemId ?? null,
+    abilityId: config.abilityId ?? null,
+    teraType: config.teraType ?? null,
+    battleRules,
+    startTerastallized,
   });
 }
 
@@ -818,7 +833,7 @@ function buildStJohnsSystemTeam(options = {}) {
 
   if (teamSize < 1 || teamSize > 6) return null;
 
-  const movePool = Object.entries(MOVES).filter(([, move]) => move.power > 0);
+  const movePool = Object.entries(MOVES).filter(([, move]) => move.power > 0 && move.autoSelect !== false);
 
   const rankedSpecies = Object.entries(POKEDEX)
     .map(([speciesId, species]) => ({

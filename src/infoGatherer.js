@@ -24,7 +24,7 @@ class InfoGatherer {
       const move = getMoveById(moveId);
       if (!move || move.category === MOVE_CATEGORIES.STATUS) continue;
 
-      const result = calculateDamage(theirActive, myActive, move, { noCrit: true, fixedRandom: 1.0 });
+      const result = calculateDamage(theirActive, myActive, move, { weather: this.battle.weather, noCrit: true, fixedRandom: 1.0 });
       const { effectiveness } = result;
       const hpPercent = (result.damage / myActive.stats.hp) * 100;
 
@@ -47,7 +47,7 @@ class InfoGatherer {
       const move = getMoveById(moveId);
       if (!move || move.category === MOVE_CATEGORIES.STATUS) continue;
 
-      const result = calculateDamage(myActive, theirActive, move, { noCrit: true, fixedRandom: 1.0 });
+      const result = calculateDamage(myActive, theirActive, move, { weather: this.battle.weather, noCrit: true, fixedRandom: 1.0 });
       const { effectiveness } = result;
       const hpPercent = (result.damage / theirActive.stats.hp) * 100;
 
@@ -98,7 +98,7 @@ class InfoGatherer {
       let score = 0;
 
       if (move.category !== MOVE_CATEGORIES.STATUS) {
-        const result = calculateDamage(myActive, theirActive, move, { noCrit: true, fixedRandom: 0.925 });
+        const result = calculateDamage(myActive, theirActive, move, { weather: this.battle.weather, noCrit: true, fixedRandom: 0.925 });
         const effectiveness = result.effectiveness;
 
         score += result.damage;
@@ -120,13 +120,17 @@ class InfoGatherer {
         if (move.accuracy !== null) {
           score *= move.accuracy / 100;
         }
+        // A guaranteed failure is never worth a turn, and fainting is a last resort.
+        if (move.firstTurnOnly && myActive.moveActions > 0) score = 0;
+        if (move.selfFaint) score *= 0.3;
       } else {
         // Status move scoring
         for (const effect of move.effects) {
           if (effect.type === 'status' && !theirActive.status) {
             if (effect.status === 'burn' && !theirActive.types.includes('fire')) score += 80;
             else if (effect.status === 'paralysis' && !theirActive.types.includes('electric')) score += 70;
-            else if (effect.status === 'toxic' && !theirActive.types.includes('poison') && !theirActive.types.includes('steel')) score += 90;
+            else if (effect.status === 'toxic' && !theirActive.types.includes('poison') && !theirActive.types.includes('steel') &&
+              !theirActive.ability?.immuneStatuses?.includes('toxic')) score += 90;
             else if (effect.status === 'sleep') score += 100;
           }
           if (effect.type === 'stat' && effect.target === 'self' && effect.stages > 0) {
@@ -165,7 +169,7 @@ class InfoGatherer {
         category: move.category,
         score: Math.round(score),
         estimatedDamage: move.category !== MOVE_CATEGORIES.STATUS
-          ? calculateDamage(myActive, theirActive, move, { noCrit: true, fixedRandom: 0.925 }).damage
+          ? calculateDamage(myActive, theirActive, move, { weather: this.battle.weather, noCrit: true, fixedRandom: 0.925 }).damage
           : 0,
       });
     }
@@ -252,9 +256,9 @@ class InfoGatherer {
       return { min: 0, max: 0, avgPercent: 0, canKO: false };
     }
 
-    const minResult = calculateDamage(attacker, defender, move, { noCrit: true, fixedRandom: 0.85 });
-    const maxResult = calculateDamage(attacker, defender, move, { noCrit: true, fixedRandom: 1.0 });
-    const critResult = calculateDamage(attacker, defender, move, { forceCrit: true, fixedRandom: 1.0 });
+    const minResult = calculateDamage(attacker, defender, move, { weather: this.battle.weather, noCrit: true, fixedRandom: 0.85 });
+    const maxResult = calculateDamage(attacker, defender, move, { weather: this.battle.weather, noCrit: true, fixedRandom: 1.0 });
+    const critResult = calculateDamage(attacker, defender, move, { weather: this.battle.weather, forceCrit: true, fixedRandom: 1.0 });
 
     const avgDamage = Math.round((minResult.damage + maxResult.damage) / 2);
 

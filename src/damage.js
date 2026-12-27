@@ -16,6 +16,10 @@ function calculateDamage(attacker, defender, move, options = {}) {
     defense = defender.getEffectiveStat('specialDefense');
   }
 
+  if (options.weather === 'sandstorm' && move.category === MOVE_CATEGORIES.SPECIAL && defender.types.includes('rock')) {
+    defense = Math.floor(defense * 1.5);
+  }
+
   // Burn halves physical attack damage
   if (attacker.status === 'burn' && move.category === MOVE_CATEGORIES.PHYSICAL) {
     attack = Math.floor(attack * 0.5);
@@ -24,7 +28,9 @@ function calculateDamage(attacker, defender, move, options = {}) {
   const baseDamage = Math.floor(((2 * level / 5 + 2) * power * attack / defense) / 50) + 2;
 
   // STAB (Same Type Attack Bonus)
-  const stab = attacker.types.includes(move.type) ? 1.5 : 1;
+  const originalType = (attacker.originalTypes || attacker.types).includes(move.type);
+  const teraMatch = Boolean(attacker.terastallized) && attacker.teraType === move.type;
+  const stab = originalType && teraMatch ? 2 : originalType || teraMatch ? 1.5 : 1;
 
   // Type effectiveness
   const effectiveness = move.type === null ? 1 : getEffectiveness(move.type, defender.types);
