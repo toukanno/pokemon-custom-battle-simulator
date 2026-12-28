@@ -77,3 +77,32 @@ test('the opponent switches to an attacker when its moves are ineffective', () =
   expect(next.events[1]).toMatchObject({ type: 'switch', side: 'player2' });
   expect(next.battleState.player2.hp).toBeLessThan(next.battleState.player2.maxHp);
 });
+
+describe('standalone turn simulation validates both actions', () => {
+  const teams = {
+    playerTeam: [{ species: 'snorlax', moves: ['tackle'] }, { species: 'pikachu', moves: ['quickAttack'] }],
+    opponentTeam: [{ species: 'snorlax', moves: ['tackle'] }],
+  };
+  const simulate = (actions) => routeApi('POST', '/api/battle/simulate-turn', { ...teams, ...actions });
+
+  test.each([
+    { playerAction: { type: 'move', moveId: 'surf' } },
+    { opponentAction: { type: 'move', moveId: 'missing' } },
+    { playerAction: { type: 'switch', pokemonIndex: 999 } },
+    { opponentAction: { type: 'switch', pokemonIndex: 0 } },
+    { playerAction: { type: 'forfeit' } },
+    { opponentAction: { type: 'bogus' } },
+  ])('rejects an invalid action without simulating a turn (%j)', (actions) => {
+    expect(simulate(actions)).toEqual({ statusCode: 400, payload: { error: 'Invalid battle action.' } });
+  });
+
+  test('defaults to each active Pokémon’s first move when actions are omitted', () => {
+    expect(simulate({})).toMatchObject({ statusCode: 200, payload: { battleState: { turn: 1 } } });
+  });
+
+  test('allows a valid switch', () => {
+    expect(simulate({ playerAction: { type: 'switch', pokemonIndex: 1 } })).toMatchObject({
+      statusCode: 200, payload: { battleState: { player1: { activePokemonIndex: 1 } } },
+    });
+  });
+});
