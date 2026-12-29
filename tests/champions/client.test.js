@@ -112,3 +112,37 @@ test('saved teams keep their slots, and a team from before there were several mo
   expect(shown[1]).toEqual({ selected: 3, teams: [[{ species: 'garchomp' }], [], [], [{ species: 'gengar' }], [], []] });
   expect(shown[2]).toEqual({ selected: 0, teams: [[], [], [], [], [], []] });
 });
+
+test('a hit is shown before the remark on it, with the HP that is left', () => {
+  const events = [
+    { type: 'move', side: 'player', move: 'x', state: 'a' },
+    { type: 'effectiveness', side: 'opponent', effectiveness: 2, state: 'a' },
+    { type: 'critical', side: 'opponent', state: 'a' },
+    { type: 'damage', side: 'opponent', amount: 40, state: 'b' },
+    { type: 'faint', side: 'opponent', state: 'c' },
+    { type: 'effectiveness', side: 'player', effectiveness: 0, state: 'c' },
+  ];
+  const shown = runInClient('return client.arrange(input);', events, 'cues.js');
+  expect(shown.map(({ type, state }) => type + state)).toEqual(['movea', 'damageb', 'effectivenessb', 'criticalb', 'faintc', 'effectivenessc']);
+  expect(shown[1]).toMatchObject({ critical: true, effectiveness: 2 });
+});
+
+test('the effects know who a move is for and whether it lands', () => {
+  const cues = (events, move) => runInClient(`
+    const list = client.arrange(input.events);
+    return list.map((_, index) => client.cueFor(list, index, () => input.move));`, { events, move }, 'cues.js');
+  const attack = { type: 'fire', category: 'special', power: 120 };
+  const state = { opponent: { active: 0, team: [{ maxHp: 100 }] } };
+  const [move, hit, banner] = cues([{ type: 'move', side: 'player' }, { type: 'effectiveness', side: 'opponent', effectiveness: 4 }, { type: 'damage', side: 'opponent', amount: 80, state }], attack);
+  expect(move).toMatchObject({ kind: 'special', element: 'fire', side: 'player', target: 'opponent', lands: true, big: true });
+  expect(hit).toMatchObject({ kind: 'hit', side: 'opponent', element: 'fire' });
+  expect(hit.strength).toBeGreaterThan(2);
+  expect(banner).toMatchObject({ kind: 'banner', tone: 'great' });
+  expect(cues([{ type: 'move', side: 'opponent' }, { type: 'miss', side: 'player' }], attack)[0]).toMatchObject({ target: 'player', lands: false });
+  expect(cues([{ type: 'move', side: 'player' }, { type: 'guard', side: 'opponent' }], attack)[0].lands).toBe(false);
+  const plain = { type: 'normal', category: 'status', power: 0 };
+  expect(cues([{ type: 'move', side: 'player' }, { type: 'stat', side: 'player', stages: 2 }], plain)[0].target).toBe('player');
+  expect(cues([{ type: 'move', side: 'player' }, { type: 'status', side: 'opponent', status: 'par' }], plain).map(({ kind, target }) => target ?? kind)).toEqual(['opponent', 'ailment']);
+  // The damage of a burn isn't the move's.
+  expect(cues([{ type: 'move', side: 'player' }, { type: 'damage', side: 'opponent', amount: 6, indirect: true }], plain)[1].kind).toBe('hurt');
+});

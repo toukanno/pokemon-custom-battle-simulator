@@ -3,7 +3,9 @@ import BattleDetails, { FieldSummary } from './BattleDetails';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import { playTurn } from '../utils/api';
+import BattleFx from '../utils/battleFx';
 import { BOOST_LABELS, activeMember, effectivenessInfo, megaForms } from '../utils/champions';
+import { arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
@@ -21,7 +23,9 @@ const NOTHING_BLOCKED = { trapped: false, moves: [] };
 const MAX_PLAYBACK = 60_000;
 // A second tap this soon was meant for the button that was there before.
 const DOUBLE_TAP = 250;
-const LONG_EVENTS = new Set(['move', 'faint', 'switch', 'mega', 'form']);
+// When the light of a Mega Evolution bursts, and the new form can be seen.
+const MEGA_REVEAL = 900;
+const TERRAINS = ['electricterrain', 'grassyterrain', 'psychicterrain', 'mistyterrain'];
 
 const wait = (ms, control) => new Promise((resolve) => {
   const finish = () => {
@@ -45,15 +49,7 @@ function withoutBlocked(options, { trapped, moves }) {
   };
 }
 
-function effectOf(event, data) {
-  if (event.type === 'move') {
-    const move = moveInfo(data, event.move);
-    return { side: event.side, kind: move.category === 'status' ? 'charge' : 'attack', color: TYPE_COLORS[move.type] };
-  }
-  if (['damage', 'heal', 'switch', 'faint'].includes(event.type)) return { side: event.side, kind: event.type };
-  if (['mega', 'form', 'guard'].includes(event.type)) return { side: event.side, kind: 'charge', color: event.type === 'mega' ? '#ffd9f4' : '#d8f0ff' };
-  return null;
-}
+const prefersStillness = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 function promptFor(match) {
   if (match.result) return RESULT_LABELS[match.result.winner];
@@ -83,6 +79,8 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const moveFocus = useRef(true);
   const openedAt = useRef(0);
   const onExpire = useRef(null);
+  const canvas = useRef(null);
+  const fx = useRef(null);
 
   /** Shows a response event by event, then opens the next choice. */
   const show = useCallback(async (response) => {
@@ -93,17 +91,25 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     respondedAt.current = Date.now();
     setSkipped(false);
     setPhase('showing');
-    for (const [index, event] of response.events.entries()) {
+    const still = prefersStillness();
+    const events = arrange(response.events);
+    for (const [index, event] of events.entries()) {
       if (!fastForward.current) {
-        setScene(event.state);
-        const next = effectOf(event, data);
-        setEffect(next && { ...next, key: `${response.revision}-${index}` });
+        const cue = cueFor(events, index, (id) => moveInfo(data, id));
+        if (cue.kind !== 'mega' || still) setScene(event.state);
+        setEffect(cue.kind && { ...cue, key: `${response.revision}-${index}` });
         if (event.type !== 'turn') setMessage(event.text);
-        await wait(event.type === 'turn' ? 60 : LONG_EVENTS.has(event.type) ? 620 : 460, releaseWait);
+        if (!still) fx.current?.play(cue);
+        if (cue.kind === 'mega' && !still) {
+          await wait(MEGA_REVEAL, releaseWait);
+          if (!current()) return;
+          setScene(event.state);
+          if (!fastForward.current) await wait(cue.time - MEGA_REVEAL, releaseWait);
+        } else await wait(still ? Math.min(cue.time, 620) : cue.time, releaseWait);
         if (!current()) return;
       }
     }
-    setHistory((lines) => [...lines, ...response.events.map(({ type, side, text }) => ({ type, side, text }))]);
+    setHistory((lines) => [...lines, ...events.map(({ type, side, text }) => ({ type, side, text }))]);
     setMatch(response);
     setScene(response.view);
     setEffect(null);
@@ -118,6 +124,16 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const stop = useCallback(() => {
     playback.current += 1;
     releaseWait.current?.();
+  }, []);
+
+  useEffect(() => {
+    if (!canvas.current?.getContext) return undefined;
+    const effects = new BattleFx(canvas.current);
+    fx.current = effects;
+    return () => {
+      effects.clear();
+      fx.current = null;
+    };
   }, []);
 
   // The first response already holds the Pokémon being sent out.
@@ -183,6 +199,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   function skip() {
     fastForward.current = true;
     setSkipped(true);
+    fx.current?.clear();
     releaseWait.current?.();
   }
 
@@ -193,6 +210,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const visible = phase !== 'choosing' ? phase : result ? 'result' : panel === 'forfeit' ? 'forfeit' : expired ? 'retry'
     : options.type === 'switch' && panel !== 'details' ? 'switch' : panel;
 
+  const terrain = scene.fields.find(({ id }) => TERRAINS.includes(id));
   const own = activeMember(match.view.player);
   const megaForm = own && megaForms(data, own.species).find(({ stone }) => stone === own.item)?.form;
 
@@ -210,8 +228,11 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
       <div className="arena-frame">
         <div className="arena-landscape">
           <span className="arena-turn">TURN <b>{String(Math.max(1, scene.turn)).padStart(2, '0')}</b></span>
+          {scene.weather && <div className="arena-weather" data-weather={scene.weather.id} aria-hidden="true" />}
+          {terrain && <div className="arena-terrain" data-terrain={terrain.id} aria-hidden="true" />}
           <Combatant side={scene.opponent} position="opponent" effect={effect} />
           <Combatant side={scene.player} position="player" effect={effect} roster={match.view.player.team} />
+          <canvas ref={canvas} className="arena-canvas" aria-hidden="true" />
         </div>
         <FieldSummary state={scene} />
 
@@ -318,10 +339,11 @@ function Combatant({ side, position, effect, roster }) {
     <section className={`arena-combatant ${position}`} aria-label={isPlayer ? '自分のポケモン' : '相手のポケモン'}>
       <div className="arena-platform" aria-hidden="true" />
       <div className="arena-model" aria-hidden="true">
-        <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-fainted={member.fainted && current?.kind !== 'faint'}>
+        <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-strong={current?.big || current?.strength >= 1.7} data-fainted={member.fainted && current?.kind !== 'faint'}>
           <PokemonSprite sprite={member.sprite} size={128} back={isPlayer} />
         </div>
-        {current && <i key={`fx-${current.key}`} className={`arena-fx ${current.kind}`} style={{ '--fx-color': current.color }} />}
+        {current?.amount > 0 && <b key={`amount-${current.key}`} className={`arena-pop ${current.kind === 'heal' ? 'heal' : current.critical ? 'critical' : ''}`}>{current.kind === 'heal' ? '+' : '−'}{current.amount}{!isPlayer && '%'}</b>}
+        {current?.kind === 'banner' && <b key={`banner-${current.key}`} className={`arena-pop banner ${current.tone}`}>{current.text}</b>}
       </div>
       <div className="arena-hud">
         <div className="arena-hud-title">

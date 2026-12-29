@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ja">
+<!-- Shows the battle effects without a match. It runs as it is, unbuilt, from any static server. -->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>技の演出の見本</title>
+  <link rel="stylesheet" href="../src/components/BattleScreen.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body { background: #18211c; color: #e6f0dc; font-family: system-ui, sans-serif; }
+    .arena-landscape { background-image: url('../public/battle/coastal-arena.webp'); }
+    .buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+    .buttons button, .buttons select { min-height: 40px; padding: 0 .9em; border: 1px solid #6c8c74; border-radius: 4px; background: #334b3d; color: #f1f5de; font: inherit; font-weight: 700; }
+    h1 { padding: 14px 12px 0; font-size: 1.05rem; }
+  </style>
+</head>
+<body>
+  <main class="arena-shell">
+    <h1>技の演出の見本</h1>
+    <div class="buttons" id="settings">
+      <select id="side" aria-label="使う側"><option value="player">自分が使う</option><option value="opponent">相手が使う</option></select>
+      <select id="category" aria-label="分類"><option value="special">特殊</option><option value="physical">物理</option><option value="status">変化</option></select>
+      <select id="power" aria-label="威力"><option value="80">威力80</option><option value="120">威力120</option></select>
+      <select id="result" aria-label="結果"><option value="1">ふつう</option><option value="2">ばつぐん</option><option value="crit">急所</option><option value="miss">外れ</option></select>
+      <select id="weather" aria-label="天気"><option value="">天気なし</option><option value="sunnyday">晴れ</option><option value="raindance">雨</option><option value="sandstorm">砂あらし</option><option value="snowscape">雪</option></select>
+    </div>
+    <div class="arena-frame">
+      <div class="arena-landscape" id="arena">
+        <div class="arena-weather" id="sky" hidden></div>
+        <section class="arena-combatant opponent"><div class="arena-platform"></div><div class="arena-model"><div class="arena-figure"><img class="pokemon-art" alt="" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png"></div></div></section>
+        <section class="arena-combatant player"><div class="arena-platform"></div><div class="arena-model"><div class="arena-figure"><img class="pokemon-art" alt="" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/6.png"></div></div></section>
+        <canvas class="arena-canvas"></canvas>
+      </div>
+    </div>
+    <div class="buttons" id="types"></div>
+    <div class="buttons" id="others"></div>
+  </main>
+  <script type="module">
+    import BattleFx from '../src/utils/battleFx.js';
+    import { arrange, cueFor } from '../src/utils/cues.js';
+
+    const TYPES = { normal: 'ノーマル', fire: 'ほのお', water: 'みず', electric: 'でんき', grass: 'くさ', ice: 'こおり', fighting: 'かくとう', poison: 'どく', ground: 'じめん', flying: 'ひこう', psychic: 'エスパー', bug: 'むし', rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン', dark: 'あく', steel: 'はがね', fairy: 'フェアリー' };
+    const OTHERS = { mega: 'メガシンカ', faint: 'ひんし', switch: '交代', heal: '回復', raise: '能力アップ', lower: '能力ダウン', guard: 'まもる', brn: 'やけど', par: 'まひ', psn: 'どく', frz: 'こおり', slp: 'ねむり' };
+    const value = (id) => document.getElementById(id).value;
+    const effects = new BattleFx(document.querySelector('canvas'));
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let run = 0;
+
+    function show(cue) {
+      for (const side of ['player', 'opponent']) {
+        const model = document.querySelector(`.arena-combatant.${side} .arena-model`);
+        model.querySelectorAll('.arena-pop').forEach((entry) => entry.remove());
+        const figure = model.querySelector('.arena-figure');
+        const next = figure.cloneNode(true);
+        next.className = `arena-figure ${cue.side === side ? cue.kind ?? '' : ''}`;
+        next.dataset.strong = Boolean(cue.big || cue.strength >= 1.7);
+        figure.replaceWith(next);
+        if (cue.side !== side || !(cue.amount > 0 || cue.kind === 'banner')) continue;
+        const pop = document.createElement('b');
+        pop.className = `arena-pop ${cue.kind === 'banner' ? `banner ${cue.tone}` : cue.critical ? 'critical' : ''}`;
+        pop.textContent = cue.text ?? `−${cue.amount}`;
+        model.append(pop);
+      }
+      effects.play(cue);
+    }
+
+    async function play(events, move) {
+      run += 1;
+      const id = run;
+      effects.clear();
+      const list = arrange(events);
+      for (const index of list.keys()) {
+        const cue = cueFor(list, index, () => move);
+        show(cue);
+        await wait(cue.time);
+        if (run !== id) return;
+      }
+    }
+
+    function attack(type) {
+      const side = value('side');
+      const foe = side === 'player' ? 'opponent' : 'player';
+      const move = { type, category: value('category'), power: Number(value('power')) };
+      const state = { [foe]: { active: 0, team: [{ maxHp: 180 }] } };
+      const result = value('result');
+      if (move.category === 'status') return play([{ type: 'move', side }, { type: 'stat', side, stages: 1 }], move);
+      if (result === 'miss') return play([{ type: 'move', side }, { type: 'miss', side: foe }], move);
+      return play([
+        { type: 'move', side },
+        ...(result === '2' ? [{ type: 'effectiveness', side: foe, effectiveness: 2 }] : []),
+        ...(result === 'crit' ? [{ type: 'critical', side: foe }] : []),
+        { type: 'damage', side: foe, amount: result === '1' ? 48 : 96, state },
+      ], move);
+    }
+
+    function button(home, label, id, action) {
+      const element = document.createElement('button');
+      element.textContent = label;
+      element.id = id;
+      element.addEventListener('click', action);
+      document.getElementById(home).append(element);
+    }
+    for (const [type, label] of Object.entries(TYPES)) button('types', label, type, () => attack(type));
+    for (const [kind, label] of Object.entries(OTHERS)) {
+      button('others', label, `${kind}-only`, () => play([
+        ['brn', 'par', 'psn', 'frz', 'slp'].includes(kind) ? { type: 'status', side: value('side'), status: kind }
+          : kind === 'raise' || kind === 'lower' ? { type: 'stat', side: value('side'), stages: kind === 'raise' ? 1 : -1 } : { type: kind, side: value('side') },
+      ], {}));
+    }
+    document.getElementById('weather').addEventListener('change', () => {
+      const sky = document.getElementById('sky');
+      sky.hidden = !value('weather');
+      sky.dataset.weather = value('weather');
+    });
+    // For looking at one moment of an effect: freeze("fire", 300) stops it after 300 ms.
+    window.freeze = async (id, ms) => {
+      document.getElementById(id).click();
+      await wait(ms);
+      cancelAnimationFrame(effects.frame);
+      document.getAnimations().forEach((animation) => animation.pause());
+    };
+  </script>
+</body>
+</html>
