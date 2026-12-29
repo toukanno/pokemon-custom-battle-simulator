@@ -152,10 +152,10 @@ class Table {
 }
 
 /** The player's own Pokémon, with the details only their owner knows. */
-function describeOwnTeam(table) {
-  const { state } = table.logs.p1;
-  const { active } = table.side('p1');
-  return table.side('p1').pokemon.map((pokemon) => {
+function describeOwnTeam(table, sideId = 'p1') {
+  const { state } = table.logs[sideId];
+  const { active } = table.side(sideId);
+  return table.side(sideId).pokemon.map((pokemon) => {
     const index = Number(pokemon.name);
     // The log follows a disguised Pokémon under the name it poses as.
     const { boosts, effects } = state.player.team[state.player.actives[active.indexOf(pokemon)] ?? index] ?? state.player.team[index];
@@ -183,10 +183,10 @@ function shownEffectiveness(moveId, own, opponent, state) {
  * (well) to -2 (badly). Only what the selection screen shows is used: the
  * player's own moves, and the species of the opponent's team.
  */
-function describeMatchups(table) {
-  const { state } = table.logs.p1;
+function describeMatchups(table, sideId) {
+  const { state } = table.logs[sideId];
   const calm = { weather: null, fields: [] };
-  return table.side('p1').pokemon.map((pokemon) => {
+  return table.side(sideId).pokemon.map((pokemon) => {
     const me = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()) };
     return state.opponent.team.map((foe) => {
       const attack = Math.max(0, ...pokemon.moveSlots.map(({ id }) => effectivenessOf(id, me, { ...foe, ability: null, item: null }, calm) ?? 0));
@@ -198,14 +198,14 @@ function describeMatchups(table) {
 }
 
 /** What the player can do now. The client draws its buttons from this. */
-function describeOptions(table) {
-  const request = table.request('p1');
+function describeOptions(table, sideId = 'p1') {
+  const request = table.request(sideId);
   if (!request || table.result) return null;
-  if (request.teamPreview) return { type: 'select', count: table.picks, matchups: describeMatchups(table) };
+  if (request.teamPreview) return { type: 'select', count: table.picks, matchups: describeMatchups(table, sideId) };
 
-  if (table.style === 'doubles') return { type: request.forceSwitch ? 'switch' : 'move', slots: describeSlots(table, 'p1') };
+  if (table.style === 'doubles') return { type: request.forceSwitch ? 'switch' : 'move', slots: describeSlots(table, sideId) };
 
-  const side = table.side('p1');
+  const side = table.side(sideId);
   const reviving = request.side.pokemon.some((pokemon) => pokemon.reviving);
   const bench = side.pokemon
     .filter((pokemon) => (reviving ? pokemon.fainted : !pokemon.fainted && pokemon !== side.active[0]))
@@ -213,7 +213,7 @@ function describeOptions(table) {
   if (request.forceSwitch) return { type: 'switch', reviving, switches: bench };
 
   const [active] = request.active;
-  const { state } = table.logs.p1;
+  const { state } = table.logs[sideId];
   const opponent = state.opponent.team[state.opponent.active];
   const [pokemon] = side.active;
   const own = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()), tera: pokemon.terastallized?.toLowerCase(), effects: state.player.team[state.player.active]?.effects };
@@ -232,16 +232,17 @@ function describeOptions(table) {
   };
 }
 
-function describeResult(table) {
-  if (table.result) return table.result;
-  if (!table.battle.ended) return null;
+/** How the match ended, seen from one side: its own win is the player's. */
+function describeResult(table, sideId = 'p1') {
   const { winner } = table.battle;
-  return { winner: winner === 'player' ? 'player' : winner === 'opponent' ? 'opponent' : 'draw', reason: 'knockout' };
+  const result = table.result ?? (table.battle.ended ? { winner: ['player', 'opponent'].includes(winner) ? winner : 'draw', reason: 'knockout' } : null);
+  if (!result || sideId === 'p1') return result;
+  return { ...result, winner: { player: 'opponent', opponent: 'player' }[result.winner] ?? result.winner };
 }
 
-function respond(match, table, events = []) {
-  const state = table.logs.p1.snapshot();
-  const indexes = table.side('p1').active.map((pokemon) => (pokemon ? Number(pokemon.name) : null));
+function respond(match, table, events = [], sideId = 'p1') {
+  const state = table.logs[sideId].snapshot();
+  const indexes = table.side(sideId).active.map((pokemon) => (pokemon ? Number(pokemon.name) : null));
   const shown = state.player.actives.map((index) => state.player.team[index] ?? null);
   return {
     battleId: encode(match),
@@ -259,14 +260,14 @@ function respond(match, table, events = []) {
         actives: state.player.actives.map((_, place) => indexes[place] ?? null),
         // What stands on the field, which is a disguise while Illusion lasts.
         ...(table.style === 'doubles' ? { shownActives: shown } : { shown: shown[0] }),
-        team: describeOwnTeam(table),
+        team: describeOwnTeam(table, sideId),
       },
       opponent: state.opponent,
     },
-    options: describeOptions(table),
+    options: describeOptions(table, sideId),
     clock: describeClock(readClock(match.turns)),
     limits: LIMITS,
-    result: describeResult(table),
+    result: describeResult(table, sideId),
     events,
   };
 }
@@ -291,24 +292,24 @@ function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, p
 }
 
 /** The simulator's wording for what the player asked to do. */
-function toChoice(table, action) {
-  const options = describeOptions(table);
+function toChoice(table, action, sideId = 'p1') {
+  const options = describeOptions(table, sideId);
   if (options.type === 'select') {
     const order = Array.isArray(action.order) ? action.order : [];
-    const size = table.match.player.length;
+    const size = table.match[sideId === 'p1' ? 'player' : 'opponent'].length;
     const valid = order.every((index) => Number.isInteger(index) && index >= 0 && index < size) && new Set(order).size === order.length;
     if (action.type !== 'select' || !valid || order.length !== table.picks) throw new MatchError(400, `${table.picks}匹選んでください。`);
     return `team ${order.map((index) => index + 1).join('')}`;
   }
   if (options.slots) {
-    const { choice, error } = writeChoice(options.slots, options.type === 'switch', action.type === 'pair' ? action.actions : null, (index) => table.slotOf('p1', index));
+    const { choice, error } = writeChoice(options.slots, options.type === 'switch', action.type === 'pair' ? action.actions : null, (index) => table.slotOf(sideId, index));
     if (error) throw new MatchError(400, error);
     return choice;
   }
   if (action.type === 'switch') {
     if (options.trapped) throw new MatchError(409, '今は交代できません。');
     if (!options.switches.includes(action.index)) throw new MatchError(400, 'そのポケモンには交代できません。');
-    return `switch ${table.slotOf('p1', action.index)}`;
+    return `switch ${table.slotOf(sideId, action.index)}`;
   }
   if (action.type === 'move' && options.type === 'move') {
     const move = options.moves.find(({ id }) => id === action.move);
@@ -340,11 +341,11 @@ function defaultChoice(table, action) {
  * an ability keeps the Pokémon in, or that the opponent has sealed the move.
  * `details` lets the client close that way for the rest of the decision.
  */
-function enterPlayerChoice(table, choice, action) {
-  if (table.battle.choose('p1', choice)) return choice;
+function enterPlayerChoice(table, choice, action, sideId = 'p1') {
+  if (table.battle.choose(sideId, choice)) return choice;
   if (action.type === 'pair') {
     // The simulator stops at the place it can't accept.
-    const position = Math.min(1, table.side('p1').choice.actions.length);
+    const position = Math.min(1, table.side(sideId).choice.actions.length);
     const wrong = action.actions[position];
     if (wrong?.type === 'switch') throw new MatchError(409, '相手のポケモンの影響で、今は交代できません。', { position, trapped: true });
     throw new MatchError(409, 'その技は封じられていて使えません。', { position, disabled: wrong?.move });
@@ -403,4 +404,22 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
   return respond(next, table, table.logs.p1.events.slice(shown));
 }
 
-module.exports = { startMatch, playTurn, MatchError, Table, decode };
+/**
+ * A match as it stood after its first `step` decisions, with what the last of
+ * them led to. The token in the answer can be played on from there, also when
+ * the player gave up at that point.
+ */
+function reviewMatch({ battleId, step } = {}) {
+  const match = decode(battleId);
+  if (!match) throw new MatchError(400, '対戦データが正しくありません。');
+  const total = match.turns.length;
+  if (!Number.isInteger(step) || step < 1 || step > total) throw new MatchError(400, '見返す場面が正しくありません。');
+  const upTo = (count) => ({ version: match.version, seed: match.seed, difficulty: match.difficulty, player: match.player, opponent: match.opponent, turns: match.turns.slice(0, count),
+    ...(match.pool && { pool: match.pool }), ...(match.style && { style: match.style }) });
+  const before = new Table(upTo(step - 1)).logs.p1.events.length;
+  const past = upTo(step);
+  const table = new Table(past);
+  return { ...respond(past, table, table.logs.p1.events.slice(before)), total };
+}
+
+module.exports = { respond, toChoice, enterPlayerChoice, startMatch, playTurn, reviewMatch, MatchError, VERSION, Table, encode, decode };

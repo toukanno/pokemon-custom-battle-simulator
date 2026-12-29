@@ -15,24 +15,25 @@ const REASONS = {
 
 const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length;
 
-export default function ResultScreen({ match, onRematch, onReturnToSetup, busy }) {
+export default function ResultScreen({ match, shared = false, onRematch, onWatch, onReturnToSetup, busy }) {
   const { result, view, difficulty } = match;
   const { picks } = styleOf(match.style);
-  const outcome = RESULTS[result.winner];
+  const outcome = shared && result.winner !== 'draw' ? { title: `${result.winner === 'player' ? '1人目' : '2人目'}の勝ち！`, style: 'win' } : RESULTS[result.winner];
 
   return (
     <main className="result-screen">
       <h2 className={outcome.style}>{outcome.title}</h2>
-      {REASONS[result.reason] && <p>{REASONS[result.reason]}</p>}
+      {REASONS[result.reason] && <p>{shared ? '相手がギブアップしました。' : REASONS[result.reason]}</p>}
       <div className="result-stats">
-        <p>CPUの強さ <strong>{difficultyJa(difficulty)}</strong></p>
+        <p>{shared ? '遊び方' : 'CPUの強さ'} <strong>{shared ? '二人で' : difficultyJa(difficulty)}</strong></p>
         <p>ターン数 <strong>{view.turn}</strong></p>
-        <p>自分の残り <strong>{picks - faintedCount(view.player)} 匹</strong></p>
-        <p>相手の残り <strong>{picks - faintedCount(view.opponent)} 匹</strong></p>
+        <p>{shared ? '1人目' : '自分'}の残り <strong>{picks - faintedCount(view.player)} 匹</strong></p>
+        <p>{shared ? '2人目' : '相手'}の残り <strong>{picks - faintedCount(view.opponent)} 匹</strong></p>
       </div>
       <button type="button" className="play-again-btn" disabled={busy} onClick={onRematch}>
         {busy ? '対戦を準備中…' : '同じチームでもう一度'}
       </button>
+      <button type="button" className="result-return" disabled={busy} onClick={onWatch}>この対戦を見返す</button>
       <button type="button" className="result-return" disabled={busy} onClick={onReturnToSetup}>
         チーム編成に戻る
       </button>

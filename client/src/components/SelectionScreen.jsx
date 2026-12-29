@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
-import { megaForms, spriteUrls } from '../utils/champions';
+import { megaForms } from '../utils/champions';
+import { fetchBackViews } from '../utils/pictures';
 import { typeJa } from '../utils/ja';
 import { stageImage, stageOf } from '../utils/stages';
 import { styleOf } from '../utils/styles';
@@ -23,25 +24,21 @@ function readHints() {
   }
 }
 
-export default function SelectionScreen({ data, stage, match, busy, error, onDecide, onLeave }) {
+export default function SelectionScreen({ data, stage, match, label = null, busy, error, onDecide, onLeave }) {
   const [order, setOrder] = useState([]);
   const [hints, setHints] = useState(readHints);
   const onExpire = useRef(null);
   const { picks, places } = styleOf(match.style);
-  const limit = match.limits.selection;
+  // Two people at one device aren't timed; `label` says whose turn it is.
+  const limit = label ? null : match.limits.selection;
   const { used, expired, readTime } = useDecisionClock({ limit, decision: match.battleId, paused: busy, onExpire });
-  const countdown = <Countdown label="残り" ms={limit - used} ticking />;
+  const countdown = label ? null : <Countdown label="残り" ms={limit - used} ticking />;
   const locked = busy || expired;
   useEffect(() => { onExpire.current = (ms) => onDecide({ type: 'timeout', order, ms }); });
   const { player, opponent } = match.view;
 
   // The battle shows the team from behind, so those pictures are fetched meanwhile.
-  useEffect(() => {
-    for (const { species, item } of match.view.player.team) {
-      const mega = megaForms(data, species).find(({ stone }) => stone === item)?.form;
-      for (const { sprite } of [data.species[species], mega].filter(Boolean)) new Image().src = spriteUrls(sprite, true)[0];
-    }
-  }, [data, match.view.player.team]);
+  useEffect(() => fetchBackViews(data, match.view.player.team), [data, match.view.player.team]);
 
   const matchups = hints ? match.options?.matchups : null;
 
@@ -63,7 +60,7 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
     <main className="selection">
       <header className="selection-heading">
         <div>
-          <h2>選出</h2>
+          <h2>{label && `${label}の`}選出</h2>
           <p>出す順に{picks}匹選んでください。{places > 1 ? '最初の2匹が先に並びます。' : '1匹目が最初に出ます。'}{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
         </div>
         {/* Shown here, the picture is ready when the battle opens. */}

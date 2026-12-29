@@ -1,8 +1,8 @@
-/** Lets the CPU play one of the saved teams instead of making up its own. */
-export default function CpuTeamPicker({ teams, min, value, onChange, disabled }) {
+/** Gives the other side one of the saved teams instead of one that is made up. */
+export default function CpuTeamPicker({ label, teams, min, value, onChange, disabled }) {
   return (
     <label className="cpu-team">
-      CPUのチーム
+      {label}
       <select value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}>
         <option value="">おまかせ（毎回変わる）</option>
         {teams.map((team, index) => (

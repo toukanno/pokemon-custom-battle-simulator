@@ -5,7 +5,7 @@ const { pathToFileURL } = require('node:url');
 const { dex } = require('../../src/champions/dex');
 const { checkTeam, toSimulatorTeam } = require('../../src/champions/team');
 const server = require('../../src/champions/team');
-const { TEAM } = require('./helpers');
+const { TEAM, begin, playOut, seededRandom } = require('./helpers');
 const data = require('../../src/champions/data.json');
 
 // The client is written as ES modules, which Jest doesn't load without a
@@ -232,4 +232,59 @@ test('a hit in a double battle is drawn where it lands', () => {
   ];
   const cue = runInClient(`return client.cueFor(input, 0, () => ({ type: 'rock', category: 'physical', power: 75 }));`, events, 'cues.js');
   expect(cue).toMatchObject({ kind: 'physical', side: 'player', position: 1, lands: true, targets: events[0].targets });
+});
+
+test('in a challenge those who came out can join the team, without breaking its rules', () => {
+  const last = playOut(begin(), seededRandom(7)).at(-1);
+  const seen = last.view.opponent.team.flatMap(({ seen: out }, index) => (out ? TEAM[index].species : []));
+  const got = runInClient(`
+    const beaten = client.beatenIn(data, input.last);
+    const team = input.team;
+    const same = beaten.map((member) => team.map((_, place) => client.canJoin(data, team, member, place)));
+    const other = { species: 'venusaur', item: team[0].item, ability: 'overgrow', nature: 'modest', points: {}, moves: ['gigadrain', 'sludgebomb', 'protect', 'synthesis'] };
+    return { beaten: beaten.map(({ species, item }) => [species, item]), same, joined: client.recruit(data, team, other, 1), kept: client.recruit(data, team, other, 0) };`, { last, team: TEAM }, 'challenge.js');
+  expect(got.beaten).toEqual(TEAM.filter(({ species }) => seen.includes(species)).map(({ species, item }) => [species, item]));
+  got.same.forEach((places, index) => expect(places.map((free, place) => free === (TEAM[place].species === got.beaten[index][0]))).toEqual(TEAM.map(() => true)));
+  expect(got.joined.map(({ species }) => species)).toEqual(TEAM.map(({ species }, place) => (place === 1 ? 'venusaur' : species)));
+  expect(new Set(got.joined.map(({ item }) => item)).size).toBe(6);
+  expect(got.kept[0].item).toBe(TEAM[0].item);
+  expect(checkTeam(got.joined).errors).toBeFalsy();
+});
+
+test('test games are added up for the team, its members and the opponents', () => {
+  const game = (winner, picks, opponents) => ({ winner, picks, opponents });
+  const games = [game('player', [0, 1, 2], ['gengar']), game('opponent', [0, 1, 3], ['gengar', 'snorlax']), game('opponent', [0, 2, 3], ['gengar']), game('draw', [0, 1, 2], [])];
+  const got = runInClient('return client.summarize(input, 4);', games, 'trials.js');
+  expect(got).toMatchObject({ games: 4, wins: 1, share: 0.25, hard: [{ species: 'gengar', met: 3, lost: 2 }] });
+  expect(got.members.map(({ picked, wins }) => [picked, wins])).toEqual([[4, 1], [3, 1], [3, 1], [2, 0]]);
+  expect(got.low).toBeLessThan(0.25);
+  expect(got.high).toBeGreaterThan(0.25);
+});
+
+test('the type chart of the client is the one of the battle', () => {
+  const { typeMultiplier } = require('../../src/champions/matchup');
+  const chart = runInClient('return client.TYPES.map((attack) => [attack, client.TYPES.map((type) => client.multiplier(attack, [type]))]);', null, 'typeChart.js');
+  expect(chart).toHaveLength(18);
+  const types = chart.map(([type]) => type);
+  const title = (type) => type[0].toUpperCase() + type.slice(1);
+  for (const [attack, values] of chart) expect([attack, values]).toEqual([attack, types.map((type) => typeMultiplier(title(attack), [title(type)]))]);
+});
+
+test('the Pokémon used most are the ones of the ranking', () => {
+  const { RANKING } = require('../../src/champions/usage');
+  expect(data.usage).toEqual(RANKING.slice(0, 60).map(({ species }) => species));
+  expect(data.usage.every((id) => data.species[id])).toBe(true);
+});
+
+test('the diagnosis counts abilities, and the speed line puts the team in its place', () => {
+  const got = runInClient('return { found: client.diagnose(data, input), line: client.speedLine(data, input, { count: 60 }), wind: client.speedLine(data, input, { count: 1, tailwind: true }) };', TEAM, 'diagnosis.js');
+  const of = (type) => got.found.defence.find((entry) => entry.type === type);
+  // Snorlax with あついしぼう takes half from ice, Lucario and Milotic resist it by type.
+  expect(of('ice')).toMatchObject({ weak: 1, strong: 3 });
+  expect(of('ground')).toMatchObject({ weak: 2 });
+  expect(got.found.quick).toEqual([{ ja: 'ルカリオ', move: 'しんそく' }]);
+  expect(got.line.map(({ speed }) => speed)).toEqual([...got.line.map(({ speed }) => speed)].sort((a, b) => b - a));
+  const [chomp, windy] = [got.line, got.wind].map((line) => line.find(({ own, id }) => own && id === 'garchomp').speed);
+  expect(chomp).toBe(169);
+  expect(windy).toBe(338);
 });

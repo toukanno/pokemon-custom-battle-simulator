@@ -1543,5 +1543,6 @@
     "wiseglasses": {"ja":"ものしりメガネ","sprite":"wise-glasses","note":"特殊技の威力が1.1倍になる。"},
     "yacheberry": {"ja":"ヤチェのみ","sprite":"yache-berry","note":"効果ばつぐんのこおり技を受けるとき、1回だけダメージを半分にする。"},
     "zoomlens": {"ja":"フォーカスレンズ","sprite":"zoom-lens","note":"相手より後に動くと、技の命中率が1.2倍になる。"}
-  }
+  },
+  "usage": ["primarina","garchomp","golisopod","salamence","heatran","archaludon","meowscarada","dragonite","hippowdon","latios","mimikyu","lucario","corviknight","rillaboom","basculegion","charizard","gengar","latias","metagross","gholdengo","gyarados","gliscor","regieleki","greninjabond","cinderace","baxcalibur","dondozo","aegislash","rotomwash","rotomheat","blaziken","umbreon","tyranitar","mawile","ninetalesalola","meganium","zangoose","swampert","kingambit","glimmora","milotic","sneasler","scizor","staraptor","clefable","goodrahisui","indeedee","ceruledge","skeledirge","porygonz","dragapult","raichu","lopunny","volcarona","floetteeternal","grimmsnarl","slowkinggalar","venusaur","snorlax","toxapex"]
 }

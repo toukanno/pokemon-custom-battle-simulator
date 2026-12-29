@@ -241,7 +241,7 @@
 .arena-huds.player { right: 3.5%; bottom: 8%; align-items: flex-end; }
 
 .arena-hud-title, .arena-hud-foot, .arena-hp { display: flex; align-items: center; justify-content: space-between; gap: .4em; }
-.arena-hud-title strong { font-weight: 700; overflow-wrap: anywhere; }
+.arena-hud-title strong { margin-right: auto; font-weight: 700; overflow-wrap: anywhere; }
 .arena-hud-title span, .arena-hud-foot { color: var(--text-2); font-size: max(10px, .74em); white-space: nowrap; }
 .arena-hud-foot { margin-top: .4em; min-height: 1.35em; }
 .arena-hp-number { margin-left: auto; color: var(--text); font-weight: 700; }
@@ -272,6 +272,11 @@
 .arena-field li small { margin-right: .5em; color: var(--text-2); }
 .arena-field .player { background: var(--ours); }
 .arena-field .opponent { background: var(--theirs); }
+
+/* Watching a match again. */
+.review-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 4px; font-size: .9rem; font-weight: 700; }
+.review-step input { width: 100%; min-height: 36px; }
+.arena-report { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 1.2em 1em; font-size: .8rem; }
 
 /* Two against two. */
 .arena-landscape.pair .opponent { --model-size: clamp(88px, 20cqw, 230px); }
@@ -312,7 +317,7 @@
 .arena-icon.intel { clip-path: polygon(0 48%, 17% 22%, 50% 10%, 83% 22%, 100% 48%, 83% 74%, 50% 90%, 17% 74%, 0 48%, 22% 49%, 38% 67%, 62% 67%, 78% 49%, 62% 31%, 38% 31%, 22% 49%); }
 .arena-icon.leave { clip-path: polygon(7% 0, 60% 0, 60% 21%, 24% 21%, 24% 79%, 60% 79%, 60% 100%, 7% 100%, 7% 0, 76% 16%, 100% 50%, 76% 84%, 76% 60%, 38% 60%, 38% 40%, 76% 40%, 76% 16%); }
 
-.arena-controls .arena-move { display: grid; grid-template-columns: 1fr auto; gap: .15em .3em; box-shadow: inset 4px 0 var(--move-color, var(--line-strong)); padding-left: 1.05em; }
+.arena-controls .arena-move { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: .15em .3em; box-shadow: inset 4px 0 var(--move-color, var(--line-strong)); padding-left: 1.05em; }
 .arena-controls .arena-move strong { grid-column: 1; overflow-wrap: anywhere; }
 .arena-controls small, .arena-pp { color: var(--text-2); font-size: max(10.5px, .7em); font-weight: 500; }
 .arena-controls .arena-primary small { color: inherit; }
@@ -344,12 +349,14 @@
 .arena-controls .arena-mega[aria-pressed='true'] small { color: var(--surface-4); }
 .arena-controls .arena-tera[aria-pressed='true'], .arena-controls .arena-tera[aria-pressed='true']:hover:not(:disabled) { background: linear-gradient(100deg, #fff, color-mix(in srgb, var(--tera) 45%, #fff), #fff); color: var(--ink); }
 
-.arena-roster { display: grid; gap: 6px; }
+.arena-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 6px; }
 .arena-roster button { display: flex; align-items: center; gap: 10px; padding-block: 4px; }
 .arena-bench-text { display: grid; min-width: 0; line-height: 1.4; }
 .arena-bench-item { display: flex; align-items: center; gap: 3px; }
 .arena-note { padding: 0 .4em; color: var(--text-2); font-size: .85rem; font-weight: 600; }
 
+.arena-advice p { padding: .5em .8em; border-radius: var(--radius-s); background: var(--accent-soft); font-size: .88rem; font-weight: 600; }
+.arena-advice button { width: 100%; text-align: center; }
 .arena-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: .35em .5em; font-size: .82rem; }
 .arena-details h3 { font-size: .9rem; }
 .arena-details dl { display: grid; grid-template-columns: auto 1fr; gap: 1px .7em; }
