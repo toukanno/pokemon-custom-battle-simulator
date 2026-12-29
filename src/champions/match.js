@@ -4,7 +4,7 @@ const { dex, format } = require('./dex');
 const { BattleLog } = require('./battleLog');
 const { TEAM_SIZE, PICK_SIZE, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
-const { typeOf, effectivenessOf } = require('./matchup');
+const { typeOf, effectivenessOf, isBlocked } = require('./matchup');
 const cpu = require('./cpu');
 
 /**
@@ -144,6 +144,12 @@ function describeOwnTeam(table) {
   });
 }
 
+/** The matchup, with an ability or item of the opponent only once the player has seen it. */
+function shownEffectiveness(moveId, own, opponent, state) {
+  const effectiveness = effectivenessOf(moveId, own, opponent.types, state);
+  return effectiveness && isBlocked(moveId, own, opponent, state) ? 0 : effectiveness;
+}
+
 /** What the player can do now. The client draws its buttons from this. */
 function describeOptions(table) {
   const request = table.request('p1');
@@ -170,7 +176,7 @@ function describeOptions(table) {
     moves: active.moves.map((move) => ({
       id: move.id, pp: move.pp ?? null, maxPp: move.maxpp ?? null, disabled: Boolean(move.disabled),
       type: typeOf(move.id, own, state),
-      effectiveness: opponent && !opponent.fainted ? effectivenessOf(move.id, own, opponent.types, state) : null,
+      effectiveness: opponent && !opponent.fainted ? shownEffectiveness(move.id, own, opponent, state) : null,
     })),
   };
 }

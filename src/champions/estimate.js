@@ -1,5 +1,5 @@
 const { dex } = require('./dex');
-const { CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf } = require('./matchup');
+const { CHANGES_NORMAL, isBlocked, isGrounded, typeOf, weatherOf, effectivenessOf } = require('./matchup');
 
 /**
  * Average damage of a move from what one player can know, near enough to rank
@@ -12,10 +12,6 @@ const { CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf } = requi
 const title = (type) => type[0].toUpperCase() + type.slice(1);
 const stage = (value = 0) => (value >= 0 ? (2 + value) / 2 : 2 / (2 - value));
 
-const IMMUNE = {
-  levitate: 'ground', eelevate: 'ground', eartheater: 'ground', flashfire: 'fire', wellbakedbody: 'fire', waterabsorb: 'water', stormdrain: 'water',
-  dryskin: 'water', voltabsorb: 'electric', lightningrod: 'electric', motordrive: 'electric', sapsipper: 'grass',
-};
 const RESISTS = {
   thickfat: { fire: 0.5, ice: 0.5 }, heatproof: { fire: 0.5 }, waterbubble: { fire: 0.5 }, purifyingsalt: { ghost: 0.5 }, dryskin: { fire: 1.25 }, fluffy: { fire: 2 },
 };
@@ -89,9 +85,7 @@ function estimate(moveId, attacker, defender, state) {
   const defenderAbility = attacker.ability === 'moldbreaker' ? null : defender.ability;
   const effectiveness = effectivenessOf(moveId, attacker, defender.types, state);
   if (!effectiveness) return 0;
-  if (IMMUNE[defenderAbility] === type || (type === 'ground' && defender.item === 'airballoon')) return 0;
-  if (defenderAbility === 'soundproof' && move.flags.sound) return 0;
-  if (defenderAbility === 'bulletproof' && move.flags.bullet) return 0;
+  if (isBlocked(moveId, attacker, defender, state)) return 0;
   if (move.priority > 0 && (['queenlymajesty', 'dazzling', 'armortail'].includes(defenderAbility) || (hasField(state, 'psychicterrain') && isGrounded(defender)))) return 0;
   if (moveId === 'dreameater' && defender.status !== 'slp') return 0;
   if (moveId === 'snore' && attacker.status !== 'slp') return 0;
@@ -130,7 +124,7 @@ function estimate(moveId, attacker, defender, state) {
   if (flag && move.flags[flag]) power *= boost;
   power *= TYPE_BOOSTS[attacker.ability]?.[type] ?? 1;
   if (PINCH[attacker.ability] === type && attacker.hp <= attacker.stats.hp / 3) power *= 1.5;
-  if (CHANGES_NORMAL[attacker.ability] && move.type === 'Normal') power *= 1.2;
+  if (CHANGES_NORMAL[attacker.ability] && move.type === 'Normal' && !['weatherball', 'terrainpulse'].includes(moveId)) power *= 1.2;
   if (attacker.ability === 'sheerforce' && (move.secondary || move.secondaries)) power *= 1.3;
   if (attacker.ability === 'reckless' && (move.recoil || move.hasCrashDamage)) power *= 1.2;
   if (TYPE_ITEMS[attacker.item] === type) power *= 1.2;

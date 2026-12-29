@@ -70,6 +70,11 @@ test('abilities and items are credited to their owner', () => {
   expect(texts.slice(-2)).toEqual(['相手のミミッキュのじょおうのいげん！', 'サーフゴーはバレットパンチを出せない！']);
 });
 
+test('a Berry thrown at a Pokémon is not taken for its own', () => {
+  const { log } = read('|-heal|p2a: 0|90/100|[from] item: Sitrus Berry|[of] p1a: 0', '|-enditem|p1a: 0|Sitrus Berry|[from] move: Fling');
+  expect(opponent(log).item).toBeNull();
+});
+
 test('stolen and eaten items say who took them', () => {
   const { log, texts } = read(
     '|-item|p1a: 0|Life Orb|[from] ability: Magician|[of] p2a: 0', '|-enditem|p2a: 0|Oran Berry|[from] stealeat|[move] Bug Bite|[of] p1a: 0',
@@ -145,4 +150,11 @@ test('Mega Evolution names the Pokémon before and after', () => {
     '|detailschange|p2a: 0|Floette-Mega, L50, F', '|-mega|p2a: 0|Floette|Floettite',
   ]);
   expect(log.events.at(-1).text).toBe('相手のフラエッテ（えいえん）はメガフラエッテにメガシンカした！');
+});
+
+test('trapping is listed until the other Pokémon leaves', () => {
+  const { log } = read('|-activate|p2a: 0|trapped', '|-item|p1a: 0|Leftovers|[from] move: Covet|[of] p2a: 0', '|-endability|p2a: 0');
+  expect(opponent(log)).toMatchObject({ item: null, lostItem: 'leftovers', effects: [{ id: 'trapped' }, { id: 'gastroacid' }] });
+  log.read(['|switch|p1a: 0|Gholdengo, L50|162/162']);
+  expect(opponent(log).effects.map(({ id }) => id)).toEqual(['gastroacid']);
 });

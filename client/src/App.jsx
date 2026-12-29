@@ -6,10 +6,11 @@ import ResultScreen from './components/ResultScreen';
 import SelectionScreen from './components/SelectionScreen';
 import TeamEditor from './components/TeamEditor';
 import TeamTabs from './components/TeamTabs';
+import TwoStepButton from './components/TwoStepButton';
 import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
 import { cleanTeam } from './utils/champions';
 import { INITIAL_DIFFICULTY } from './utils/difficulty';
-import { TEAM_SLOTS, readMatch, readTeams, storeMatch, storeTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, readMatch, readTeams, storeMatch, storeSelected, storeTeam, watchTeams } from './utils/storage';
 
 export default function App() {
   const [screen, setScreen] = useState('loading');
@@ -26,6 +27,10 @@ export default function App() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  const matchId = useRef(null);
+  const changedScreen = useRef(false);
+  // Set once the visitor has been told that starting anew drops the saved match.
+  const [warned, setWarned] = useState(false);
 
   useEffect(() => {
     loadData().then((loaded) => {
@@ -41,22 +46,33 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => (data ? watchTeams((stored) => setTeams(stored.map((entry) => cleanTeam(data, entry)))) : undefined), [data]);
+
   function changeTeam(next) {
-    const changed = teams.map((entry, index) => (index === slot ? next : entry));
-    setTeams(changed);
-    storeTeams(slot, changed);
+    setTeams((current) => current.map((entry, index) => (index === slot ? next : entry)));
+    storeTeam(slot, next);
   }
 
   function openSlot(index) {
     setSlot(index);
-    storeTeams(index, teams);
+    storeSelected(index);
   }
 
   function show(next) {
     setError(null);
     setScreen(next);
     window.scrollTo(0, 0);
+    changedScreen.current = true;
   }
+
+  // The button that was pressed is gone, so the keyboard goes on from the new screen.
+  useEffect(() => {
+    if (!changedScreen.current) return;
+    changedScreen.current = false;
+    const main = document.querySelector('main');
+    main?.setAttribute('tabindex', '-1');
+    main?.focus({ preventScroll: true });
+  }, [screen]);
 
   /** Runs one request at a time. Returns whether it worked. */
   async function run(task) {
@@ -79,32 +95,46 @@ export default function App() {
   /** Takes in a response, and keeps it for a visitor who has to come back. */
   function follow(response, chosen = matchTeam) {
     setMatch(response);
-    storeMatch(data.regulation, response, chosen);
+    keep(response, chosen);
   }
+  const keep = (response, chosen = matchTeam) => storeMatch(data.regulation, matchId.current, response, chosen);
 
   function resume() {
+    matchId.current = saved.id;
     setMatch(saved.match);
     setMatchTeam(saved.team);
-    show(saved.match.options.type === 'select' ? 'selection' : 'battle');
+    show(saved.match.options?.type === 'select' ? 'selection' : 'battle');
     setSaved(null);
   }
 
   function leave() {
+    forgetMatch(saved ? saved.id : matchId.current);
     setSaved(null);
-    storeMatch(data.regulation, null);
     show('setup');
   }
 
-  async function open(chosen) {
-    follow(await startMatch(chosen, difficulty), chosen);
+  function finish(finished) {
+    forgetMatch(matchId.current);
+    setMatch(finished);
+    show('result');
+  }
+
+  async function open(chosen, level = difficulty) {
+    if (saved && !warned) {
+      setWarned(true);
+      throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
+    }
+    const response = await startMatch(chosen, level);
+    matchId.current = `${Date.now()}-${Math.random()}`;
+    follow(response, chosen);
     setMatchTeam(chosen);
     setSaved(null);
     show('selection');
   }
-  const begin = (chosen) => run(() => open(chosen));
+  const begin = (chosen, level) => run(() => open(chosen, level));
   const randomize = () => run(async () => changeTeam(await fetchRandomTeam()));
   // Leaves the edited team alone: a quick match shouldn't cost anyone their team.
-  const quickMatch = () => run(async () => open(await fetchRandomTeam()));
+  const quickMatch = () => run(async () => open(saved && !warned ? null : await fetchRandomTeam()));
   const decide = (action) => run(async () => {
     follow(await playTurn(match.battleId, action));
     show('battle');
@@ -137,7 +167,7 @@ export default function App() {
             <section className="setup-resume" aria-label="途中の対戦">
               <p>途中の対戦があります。</p>
               <button type="button" className="quick-match" disabled={busy} onClick={resume}>続きから対戦する</button>
-              <button type="button" className="secondary" disabled={busy} onClick={leave}>やめる</button>
+              <TwoStepButton disabled={busy} onConfirm={leave} label="やめる" confirm="本当にやめる" />
             </section>
           )}
           <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />
@@ -151,11 +181,11 @@ export default function App() {
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={data} initialMatch={match} onLeave={leave} onProgress={(response) => storeMatch(data.regulation, response, matchTeam)} onEnd={(finished) => { setMatch(finished); show('result'); }} />
+        <BattleScreen data={data} initialMatch={match} onLeave={leave} onProgress={keep} onEnd={finish} />
       )}
 
       {screen === 'result' && (
-        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam)} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam, match.difficulty)} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );

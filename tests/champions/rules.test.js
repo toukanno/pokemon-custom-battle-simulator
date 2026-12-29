@@ -1,7 +1,7 @@
 const { Battle } = require('@pkmn/sim');
 const { dex, format } = require('../../src/champions/dex');
 const { checkTeam, createRandomTeam, toSimulatorTeam } = require('../../src/champions/team');
-const { effectivenessOf } = require('../../src/champions/matchup');
+const { effectivenessOf, isBlocked } = require('../../src/champions/matchup');
 const data = require('../../src/champions/data.json');
 const { TEAM, member, seededRandom } = require('./helpers');
 
@@ -189,6 +189,31 @@ test('type matchups are told apart down to 4x and a quarter', () => {
   expect(matchup('swordsdance', ['normal'])).toBeNull();
 });
 
+test('a matchup counts only abilities and items that were seen', () => {
+  const calm = { weather: null, fields: [] };
+  const me = { species: 'garchomp', ability: 'roughskin', item: null, types: ['dragon', 'ground'] };
+  expect(isBlocked('earthquake', me, { ability: null, item: null }, calm)).toBe(false);
+  expect(isBlocked('earthquake', me, { ability: 'levitate', item: null }, calm)).toBe(true);
+  expect(isBlocked('earthquake', { ...me, ability: 'moldbreaker' }, { ability: 'levitate', item: null }, calm)).toBe(false);
+  expect(isBlocked('earthquake', me, { ability: 'levitate', item: null }, { ...calm, fields: [{ id: 'gravity' }] })).toBe(false);
+  expect(isBlocked('earthquake', me, { ability: null, item: 'airballoon' }, calm)).toBe(true);
+  expect(isBlocked('flamethrower', me, { ability: 'levitate', item: null }, calm)).toBe(false);
+});
+
+test('default sets fit the Pokémon', () => {
+  for (const [id, { set, types, moves }] of Object.entries(data.species)) {
+    const attacks = set.moves.map((move) => data.moves[move]).filter(({ category }) => category !== 'status');
+    if (id !== 'ditto') expect([id, attacks.length >= 2]).toEqual([id, true]);
+    const stat = set.points.atk ? 'physical' : 'special';
+    expect([id, attacks.every(({ category }) => category === stat || id === 'ditto')]).toEqual([id, true]);
+    if (types.includes('ghost')) expect(set.moves).not.toContain('curse');
+    expect(set.moves).toHaveLength(Math.min(4, moves.length));
+  }
+  expect(data.species.azumarill.set).toMatchObject({ ability: 'hugepower', points: { atk: 32 } });
+  expect(data.species.aegislash.set.moves).toContain('kingsshield');
+  expect(data.species.pidgeot.megaSets.pidgeotite.points.spa).toBe(32);
+});
+
 test('the matchup shown follows abilities, forms, the weather and Gravity', () => {
   const calm = { weather: null, fields: [] };
   const plain = { species: 'pelipper', ability: 'keeneye', item: null, types: ['water', 'flying'] };
@@ -199,6 +224,7 @@ test('the matchup shown follows abilities, forms, the weather and Gravity', () =
   expect(effectivenessOf('earthquake', plain, ['water', 'flying'], calm)).toBe(0);
   expect(effectivenessOf('earthquake', plain, ['fire', 'flying'], { ...calm, fields: [{ id: 'gravity' }] })).toBe(2);
   expect(effectivenessOf('weatherball', plain, ['rock'], calm)).toBe(0.5);
+  expect(effectivenessOf('weatherball', { ...plain, ability: 'pixilate' }, ['dragon'], calm)).toBe(1);
   expect(effectivenessOf('weatherball', plain, ['rock'], { ...calm, weather: { id: 'raindance' } })).toBe(2);
   expect(effectivenessOf('ragingbull', { species: 'taurospaldeablaze', ability: 'intimidate' }, ['steel'], calm)).toBe(2);
   expect(effectivenessOf('terrainpulse', blastoise, ['ground'], electric)).toBe(0);

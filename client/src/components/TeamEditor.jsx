@@ -50,6 +50,7 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
     moved.current = false;
     const { top } = panel.current.getBoundingClientRect();
     if (top < 0 || top > window.innerHeight / 2) panel.current.scrollIntoView({ block: 'start' });
+    if (!panel.current.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
   }, [selected]);
 
   return (
@@ -86,7 +87,8 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
         </ol>
       </section>
 
-      <div className="editor-panel" ref={panel}>
+      {/* A random team that is on its way would overwrite what is changed meanwhile. */}
+      <div className="editor-panel" ref={panel} tabIndex={-1} inert={busy}>
         {current ? (
           <MemberEditor key={current.species} data={data} member={current}
             takenItems={team.flatMap(({ item }, index) => (index === selected || !item ? [] : item))}

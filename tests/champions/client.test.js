@@ -75,23 +75,28 @@ test('names are found however they are typed', () => {
   expect(keys).toEqual(['フラエッテ(エイエン)', 'ポリゴンz', '10マンボルト']);
 });
 
-test('only an unfinished match of the same regulation is offered again', () => {
+test('a match is offered again until its result was seen, but only to the regulation it was played in', () => {
   const shown = runInClient(`
     const store = new Map();
     globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) };
     const match = { battleId: 'abc', options: { type: 'move' }, view: {}, events: [{ text: 'a' }], result: null };
-    const results = [];
-    client.storeMatch('M-D', match, []);
-    results.push(client.readMatch('M-D'), client.readMatch('M-E'));
-    client.storeMatch('M-D', { ...match, options: null, result: { winner: 'player' } }, []);
+    client.storeMatch('M-D', 'one', match, []);
+    const results = [client.readMatch('M-D'), client.readMatch('M-E')];
+    client.storeMatch('M-D', 'one', { ...match, options: null, result: { winner: 'player' } }, []);
+    results.push(client.readMatch('M-D').match.result.winner);
+    client.forgetMatch('two'); // another tab's match
+    results.push(client.readMatch('M-D') !== null);
+    client.forgetMatch('one');
     results.push(client.readMatch('M-D'));
     store.set('champions-match', '{broken');
     results.push(client.readMatch('M-D'));
+    store.set('champions-match', JSON.stringify({ version: 0, regulation: 'M-D', id: 'one', match, team: [] }));
+    results.push(client.readMatch('M-D'));
     globalThis.localStorage = { getItem() { throw new Error('refused'); }, setItem() { throw new Error('refused'); } };
-    client.storeMatch('M-D', match, []);
+    client.storeMatch('M-D', 'one', match, []);
     return [...results, client.readMatch('M-D')];`, null, 'storage.js');
   expect(shown[0]).toMatchObject({ regulation: 'M-D', team: [], match: { battleId: 'abc', events: [] } });
-  expect(shown.slice(1)).toEqual([null, null, null, null]);
+  expect(shown.slice(1)).toEqual([null, 'player', true, null, null, null, null]);
 });
 
 test('saved teams keep their slots, and a team from before there were several moves into the first', () => {
@@ -99,11 +104,11 @@ test('saved teams keep their slots, and a team from before there were several mo
     const store = new Map([['champions-team', '[{"species":"garchomp"}]']]);
     globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
     const moved = client.readTeams();
-    client.storeTeams(3, [[], [], [], [{ species: 'gengar' }]]);
+    client.storeTeam(3, [{ species: 'gengar' }]);
     const several = client.readTeams();
     store.set('champions-teams', '{"selected":99,"teams":"x"}');
     return [moved, several, client.readTeams()];`, null, 'storage.js');
   expect(shown[0]).toEqual({ selected: 0, teams: [[{ species: 'garchomp' }], [], [], [], [], []] });
-  expect(shown[1]).toEqual({ selected: 3, teams: [[], [], [], [{ species: 'gengar' }], [], []] });
+  expect(shown[1]).toEqual({ selected: 3, teams: [[{ species: 'garchomp' }], [], [], [{ species: 'gengar' }], [], []] });
   expect(shown[2]).toEqual({ selected: 0, teams: [[], [], [], [], [], []] });
 });

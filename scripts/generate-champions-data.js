@@ -169,6 +169,10 @@ function generate(csvDirectory) {
   }
 
   for (const [id, entry] of Object.entries(data.species)) entry.set = recommendSet(id, data);
+  // A Mega Evolution can turn a physical attacker into a special one, so each stone has its own set.
+  for (const [id, { mega }] of Object.entries(data.items)) {
+    for (const [from, to] of Object.entries(mega ?? {})) (data.species[from].megaSets ??= {})[id] = recommendSet(from, data, to);
+  }
   return data;
 }
 

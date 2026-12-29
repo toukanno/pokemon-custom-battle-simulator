@@ -23,8 +23,8 @@ const isGrounded = (pokemon) => pokemon.item === 'ironball' ||
 /** The type a move has when this Pokémon ({ species, types, ability, item }) uses it now. */
 function typeOf(moveId, attacker, state) {
   const move = dex.moves.get(moveId);
-  if (moveId === 'weatherball') return WEATHER_TYPES[weatherOf(state, attacker)] ?? CHANGES_NORMAL[attacker.ability] ?? 'normal';
-  if (moveId === 'terrainpulse') return ((state.fields.some(({ id }) => id === 'gravity') || isGrounded(attacker)) && state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean)) || (CHANGES_NORMAL[attacker.ability] ?? 'normal');
+  if (moveId === 'weatherball') return WEATHER_TYPES[weatherOf(state, attacker)] ?? 'normal';
+  if (moveId === 'terrainpulse') return ((state.fields.some(({ id }) => id === 'gravity') || isGrounded(attacker)) && state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean)) || 'normal';
   if (moveId === 'ragingbull') return RAGING_BULL_TYPES[attacker.species] ?? 'normal';
   if (moveId === 'aurawheel') return attacker.species === 'morpekohangry' ? 'dark' : 'electric';
   if (moveId === 'struggle' || !move.exists) return 'normal';
@@ -54,4 +54,20 @@ function effectivenessOf(moveId, attacker, defenderTypes, state) {
   return result;
 }
 
-module.exports = { typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };
+const IMMUNE = {
+  levitate: 'ground', eelevate: 'ground', eartheater: 'ground', flashfire: 'fire', wellbakedbody: 'fire', waterabsorb: 'water', stormdrain: 'water',
+  dryskin: 'water', voltabsorb: 'electric', lightningrod: 'electric', motordrive: 'electric', sapsipper: 'grass',
+};
+
+/** Whether an ability or item of the defender ({ ability, item }, null if unknown) lets the move do nothing. */
+function isBlocked(moveId, attacker, defender, state) {
+  const move = dex.moves.get(moveId);
+  const type = typeOf(moveId, attacker, state);
+  const ability = attacker.ability === 'moldbreaker' ? null : defender.ability;
+  const grounded = state.fields.some(({ id }) => id === 'gravity') || defender.item === 'ironball';
+  if (type === 'ground' && grounded && ['levitate', 'eelevate'].includes(ability)) return false;
+  if (type === 'ground' && !grounded && defender.item === 'airballoon') return true;
+  return IMMUNE[ability] === type || (ability === 'soundproof' && Boolean(move.flags.sound)) || (ability === 'bulletproof' && Boolean(move.flags.bullet));
+}
+
+module.exports = { isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };
