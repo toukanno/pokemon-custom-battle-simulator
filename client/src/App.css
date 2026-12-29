@@ -237,15 +237,16 @@ main:focus, .editor-panel:focus { outline: none; }
 .app-error { position: fixed; z-index: 20; right: 0; bottom: 84px; left: 0; margin: 0 auto; width: min(100% - 24px, 620px); background: #4a2523; color: #ffe1d6; box-shadow: 0 8px 28px #0a160fb0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .app-error button { min-width: 40px; min-height: 40px; border-radius: 4px; background: none; color: inherit; font-size: 1.2rem; }
 
-.difficulty-picker {
+.choice-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
-  margin: 0 0 14px;
+  margin: 0;
   border: 0;
 }
-.difficulty-picker legend { margin-bottom: 6px; color: var(--accent); font-weight: 700; }
-.difficulty-picker label {
+.choice-row legend { margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+.choice-row label {
   position: relative;
   min-height: 44px;
   padding: 10px 14px;
@@ -254,13 +255,12 @@ main:focus, .editor-panel:focus { outline: none; }
   background: var(--bg-card);
   cursor: pointer;
 }
-.difficulty-picker label:hover { background: var(--bg-card-hover); }
-.difficulty-picker label:has(:checked) { border-color: var(--accent); background: #35503a; }
-.difficulty-picker label:has(:focus-visible) { outline: 2px solid #f3d188; outline-offset: 2px; }
-.difficulty-picker input { position: absolute; opacity: 0; }
-.difficulty-picker.pool-picker { grid-template-columns: repeat(2, 1fr); }
-.difficulty-picker strong { display: block; }
-.difficulty-picker small { display: block; color: var(--text-secondary); }
+.choice-row label:hover { background: var(--bg-card-hover); }
+.choice-row label:has(:checked) { border-color: var(--accent); background: #35503a; }
+.choice-row label:has(:focus-visible) { outline: 2px solid #f3d188; outline-offset: 2px; }
+.choice-row input { position: absolute; opacity: 0; }
+.choice-row strong { display: block; }
+.choice-row small { display: block; color: var(--text-secondary); }
 
 .cpu-team { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; color: var(--accent); font-weight: 700; }
 .cpu-team select { flex: 0 1 320px; min-width: 0; min-height: 42px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font-size: 1rem; }
@@ -297,12 +297,12 @@ main:focus, .editor-panel:focus { outline: none; }
 @media (max-width: 600px) {
   .setup-view { width: calc(100% - 16px); margin-top: 12px; }
   .setup-intro { margin: 0 0 12px; padding: 12px; flex-wrap: wrap; }
-  .difficulty-picker { margin: 0 0 12px; }
+  .choice-row { margin: 0 0 12px; }
   /* One row to swipe through. */
   .stage-picker div { display: flex; gap: 6px; margin: 0 -8px; padding: 3px 8px 6px; overflow-x: auto; }
   .stage-picker label { flex: 0 0 104px; }
-  .difficulty-picker label { padding: 8px; text-align: center; }
-  .difficulty-picker small { font-size: .72rem; line-height: 1.35; }
+  .choice-row label { padding: 8px; text-align: center; }
+  .choice-row small { font-size: .72rem; line-height: 1.35; }
 }
 
 .sound-control { position: relative; display: flex; flex: none; gap: 6px; margin-left: auto; }
@@ -318,3 +318,7 @@ button.header-link { font-family: inherit; cursor: pointer; }
   .sound-control { margin-left: 0; }
   .sound-levels { right: auto; left: 0; }
 }
+
+.setup-settings fieldset { min-width: 0; margin: 0 0 14px; border: 0; }
+.setup-settings legend { margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+.choice-note { margin-top: 4px; color: var(--text-secondary); font-size: .8rem; }

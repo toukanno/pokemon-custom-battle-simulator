@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import './App.css';
 import { sound } from './audio/player';
 import BattleScreen from './components/BattleScreen';
+import ChoiceRow from './components/ChoiceRow';
 import CpuTeamPicker from './components/CpuTeamPicker';
-import DifficultyPicker from './components/DifficultyPicker';
-import PoolPicker from './components/PoolPicker';
 import ResultScreen from './components/ResultScreen';
 import SelectionScreen from './components/SelectionScreen';
 import StagePicker from './components/StagePicker';
@@ -15,8 +13,8 @@ import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
 import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
 import { TEAM_SIZE, cleanTeam } from './utils/champions';
-import { INITIAL_DIFFICULTY } from './utils/difficulty';
-import { DEFAULT_POOL } from './utils/pools';
+import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
+import { DEFAULT_POOL, POOLS } from './utils/pools';
 import { TEAM_SLOTS, forgetMatch, readMatch, readPool, readStage, readTeams, storeMatch, storePool, storeSelected, storeStage, storeTeam, storeTeams, watchTeams } from './utils/storage';
 import { drawStage } from './utils/stages';
 
@@ -247,13 +245,19 @@ export default function App() {
               <TwoStepButton disabled={busy} onConfirm={leave} label="やめる" confirm="本当にやめる" />
             </section>
           )}
-          <PoolPicker value={pool} onChange={changePool} disabled={busy} />
-          <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />
-          <CpuTeamPicker teams={teams} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
-          <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
-          <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
-          <TeamEditor key={`${pool}-${slot}`} data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
-          <TeamText key={pool} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
+          <div className="setup-columns">
+            <section className="setup-settings" aria-label="対戦の設定">
+              <ChoiceRow legend="使えるポケモン" name="pool" choices={POOLS} value={pool} onChange={changePool} disabled={busy} />
+              <ChoiceRow legend="CPUの強さ" name="difficulty" choices={DIFFICULTIES} value={difficulty} onChange={setDifficulty} disabled={busy} />
+              <CpuTeamPicker teams={teams} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
+              <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
+            </section>
+            <div className="setup-team">
+              <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
+              <TeamEditor key={`${pool}-${slot}`} data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
+              <TeamText key={pool} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
+            </div>
+          </div>
         </main>
       )}
 

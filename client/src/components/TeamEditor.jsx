@@ -3,7 +3,6 @@ import MemberEditor from './MemberEditor';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import SpeciesPicker from './SpeciesPicker';
 import { TEAM_SIZE, createMember } from '../utils/champions';
-import './TeamEditor.css';
 
 export default function TeamEditor({ data, team, onChange, onStart, onRandom, busy }) {
   // The index of the member being edited, or null while choosing a new one.

@@ -12,7 +12,6 @@ import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import { stageImage, stageOf } from '../utils/stages';
 import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
-import './BattleScreen.css';
 
 // What the simulator offers when no move of the set can be used.
 const FORCED_MOVES = {
@@ -367,7 +366,7 @@ function Combatant({ side, position, effect, roster }) {
   return (
     <section className={`arena-combatant ${position}`} aria-label={isPlayer ? '自分のポケモン' : '相手のポケモン'}>
       <div className="arena-platform" aria-hidden="true" />
-      <div className={`arena-model ${member.tera ? 'terastallized' : ''}`} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
+      <div className={`arena-model ${member.tera && !member.fainted ? 'terastallized' : ''}`} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
         <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-strong={current?.big || current?.strength >= 1.7} data-fainted={member.fainted && current?.kind !== 'faint'}>
           <PokemonSprite sprite={member.sprite} size={128} back={isPlayer} />
         </div>

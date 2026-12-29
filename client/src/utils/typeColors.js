@@ -20,4 +20,14 @@ const TYPE_COLORS = {
   stellar: '#4FA7A0',
 };
 
+/** Black or white, whichever is easier to read on a type's colour. */
+export function inkOn(color) {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const part = parseInt(color.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  // Above this the contrast with black is the greater one.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#111' : '#fff';
+}
+
 export default TYPE_COLORS;

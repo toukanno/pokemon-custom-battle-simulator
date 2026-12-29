@@ -1,0 +1,70 @@
+/* Choosing who fights, with the other team in view. */
+.selection { width: min(100% - 40px, 1200px); margin: 12px auto 40px; }
+.selection-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.selection-heading h2 { font-size: var(--size-xl); font-weight: 800; }
+.selection-heading p { margin-top: 2px; color: var(--text-2); font-size: var(--size-m); }
+.selection-stage { display: flex; flex: 0 1 200px; align-items: flex-end; height: 62px; margin-left: auto; border-radius: var(--radius); background: center 60% / cover; image-rendering: var(--art); overflow: hidden; }
+.selection-stage span { width: 100%; padding: 2px 8px; background: var(--veil); font-size: .74rem; font-weight: 600; text-align: center; white-space: nowrap; }
+
+.selection-sides { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 16px; }
+.selection section { padding: 20px; border-radius: var(--radius-l); background: var(--surface); }
+.selection section h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 12px; font-size: var(--size-l); }
+.selection ul { display: grid; gap: 8px; list-style: none; }
+.selection-foes, .selection-own { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.selection-foes li { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 12px; border-radius: var(--radius); background: var(--surface-2); text-align: center; }
+.selection-foes strong { font-size: var(--size-s); }
+.selection-foes .type-badges { justify-content: center; }
+
+.selection-own button { display: grid; grid-template-columns: 28px 64px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: 100%; padding: 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; transition: background .15s; }
+.selection-own button:hover:not(:disabled) { background: var(--surface-3); }
+.selection-own button[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }
+.selection-own button:disabled { opacity: .5; }
+.pick-number { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--line-strong); border-radius: 50%; font-weight: 800; }
+[aria-pressed='true'] .pick-number { border: 0; background: var(--accent); color: var(--on-accent); }
+.pick-text { display: grid; gap: 3px; min-width: 0; }
+.pick-text small { color: var(--text-2); font-size: .74rem; line-height: 1.4; }
+.pick-text small .pick-mega { color: var(--mega); }
+.pick-item { display: flex; align-items: center; gap: 4px; }
+
+.hint-switch { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--text-2); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.hint-switch input { width: 18px; height: 18px; }
+.hint-about { margin-bottom: 10px; color: var(--text-2); font-size: .74rem; }
+.pick-matchups { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.pick-matchups > span { display: flex; align-items: center; padding-right: 6px; border-radius: 6px; background: var(--field); font-size: .8rem; }
+.pick-matchups .pokemon-art { width: 26px; height: 26px; }
+.pick-matchups .great { background: var(--best); color: #fff; }
+.pick-matchups .good { background: var(--success-soft); color: var(--success); }
+.pick-matchups .even { color: var(--text-3); }
+.pick-matchups .bad { background: var(--danger-soft); color: var(--danger); }
+
+.selection-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.selection-actions .error-message { flex: 1 1 100%; }
+.selection-actions .countdown { display: none; }
+.selection-actions button { min-height: 50px; padding-inline: 1.4em; border-radius: var(--radius); font-size: var(--size-m); font-weight: 700; }
+.selection-actions .decide { min-width: 240px; }
+.selection-actions .decide:disabled { background: var(--surface-3); color: var(--text-2); }
+
+@media (max-width: 700px) {
+  .selection { width: calc(100% - 20px); margin-top: 4px; padding-bottom: 122px; }
+  .selection:has(.error-message) { padding-bottom: 196px; }
+  .selection-heading { margin-bottom: 12px; }
+  .selection-heading p { font-size: var(--size-s); }
+  .selection-heading .countdown { display: none; }
+  .selection-stage { flex-basis: 118px; height: 48px; }
+  .selection-stage span { padding: 1px 2px; font-size: .66rem; }
+  .selection-sides { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .selection section { padding: 12px; border-radius: var(--radius); }
+  .selection section h3 { margin-bottom: 8px; font-size: var(--size-m); }
+  .selection-foes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .selection .selection-foes, .selection .selection-own { gap: 5px; }
+  .selection-foes li { padding: 4px 2px 8px; }
+  .selection-foes .pokemon-art { width: 52px; height: 52px; }
+  .selection-foes strong { font-size: .74rem; }
+  .selection .type-badge { padding: 0 6px; font-size: .62rem; }
+  .selection-own { grid-template-columns: minmax(0, 1fr); }
+  .selection-own button { padding: 6px 10px; }
+  .selection-actions { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; gap: 8px; margin: 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-2); box-shadow: var(--shadow); }
+  .selection-actions .countdown { display: flex; flex: 1 1 100%; justify-content: center; padding-block: 0; }
+  .selection-actions button { flex: 1; min-width: 0 !important; padding: .4em; font-size: var(--size-s); }
+  .selection-actions .decide { flex: 1.6; }
+}

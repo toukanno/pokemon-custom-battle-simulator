@@ -1,0 +1,381 @@
+/* The match: the stage, whose colours the effects need, and dark panels around it. */
+.arena-shell { width: min(100% - 48px, 1040px); margin: 12px auto 40px; }
+
+.arena-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 14px; }
+.arena-heading h2 { font-size: var(--size-xl); font-weight: 800; white-space: nowrap; }
+.arena-clocks { display: flex; gap: 8px; }
+.arena-turn, .arena-hud-title span, .arena-hp, .arena-hp-number, .arena-pp { font-variant-numeric: tabular-nums; }
+
+.arena-frame { border-radius: var(--radius-l); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+
+.arena-landscape {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 2.2;
+  background: var(--surface) center 53% / cover no-repeat;
+  image-rendering: var(--art);
+  overflow: hidden;
+  min-height: 260px;
+}
+
+.arena-turn {
+  position: absolute;
+  z-index: 3;
+  top: 4%;
+  right: 3%;
+  padding: .3em .8em;
+  border-radius: 1.5em;
+  background: var(--glass);
+  color: var(--text-2);
+  font-size: clamp(.68rem, 1.65cqw, .84rem);
+  font-weight: 600;
+}
+.arena-turn b { margin-left: .2em; color: var(--text); }
+
+.arena-combatant {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.arena-combatant.opponent {
+  --model-x: 71%;
+  --model-y: 57%;
+  --model-size: clamp(113px, 24cqw, 270px);
+  --attack-x: -14%;
+  --attack-y: 12%;
+}
+
+.arena-combatant.player {
+  --model-x: 25%;
+  --model-y: 95%;
+  --model-size: clamp(138px, 31cqw, 320px);
+  --attack-x: 14%;
+  --attack-y: -12%;
+}
+
+.arena-platform {
+  position: absolute;
+  left: var(--model-x);
+  top: var(--model-y);
+  width: calc(var(--model-size) * .83);
+  height: calc(var(--model-size) * .12);
+  transform: translate(-50%, -80%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #10141c9c 0 33%, #1c23306b 58%, transparent 75%);
+}
+.arena-landscape.dark .arena-platform { background: radial-gradient(ellipse, #aebff03d 0 33%, #8ea3e02b 58%, transparent 75%); }
+
+.arena-model {
+  position: absolute;
+  z-index: 1;
+  left: var(--model-x);
+  top: var(--model-y);
+  width: var(--model-size);
+  height: var(--model-size);
+  transform: translate(-50%, -100%);
+}
+
+.arena-figure, .arena-figure img {
+  width: 100%;
+  height: 100%;
+}
+
+.arena-figure img {
+  display: block;
+  object-fit: contain;
+  image-rendering: var(--art);
+  filter: drop-shadow(1px 2px 0 #0a101c46);
+}
+
+/* Keeps a dark Pokémon apart from the night behind it. */
+.arena-landscape.dark .arena-figure img { filter: drop-shadow(0 0 2px #dbe7ffc9); }
+.arena-figure[data-fainted='true'] { opacity: 0; }
+.arena-figure.physical { animation: arena-lunge .72s cubic-bezier(.5,0,.3,1) both; }
+.arena-figure.special, .arena-figure.status, .arena-figure.guard { animation: arena-charge .5s ease both; }
+.arena-figure.special[data-strong='true'] { animation-duration: .8s; }
+.arena-figure.hit { animation: arena-hit .42s ease-out both; }
+.arena-figure.hit[data-strong='true'] { animation-duration: .58s; --hit: 2; }
+.arena-figure.hurt, .arena-figure.lower, .arena-figure.ailment { animation: arena-shiver .32s ease-out both; }
+.arena-figure.raise, .arena-figure.heal { animation: arena-lift .42s ease both; }
+.arena-figure.switch, .arena-figure.form { animation: arena-arrive .52s cubic-bezier(.2,1.3,.4,1) both; }
+.arena-figure.faint { animation: arena-faint .85s ease-in both; }
+.arena-figure.mega, .arena-figure.tera { animation: arena-mega 1.7s ease both; }
+
+/* A Terastallized Pokémon stands among crystals in the colour of its new type. */
+.arena-landscape .arena-model.terastallized img { filter: drop-shadow(0 0 .14em #fff) drop-shadow(0 0 .5em var(--tera)) saturate(1.2) brightness(1.06); }
+.arena-model.terastallized::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 4%;
+  bottom: -5%;
+  left: 4%;
+  height: 46%;
+  background: linear-gradient(105deg, #ffffffd9 0 12%, var(--tera) 34%, #ffffffa6 47%, var(--tera) 63%, #ffffffbf 80%, var(--tera));
+  clip-path: polygon(0 74%, 7% 38%, 13% 76%, 19% 14%, 27% 78%, 34% 48%, 40% 82%, 50% 60%, 59% 84%, 67% 42%, 73% 78%, 82% 6%, 88% 74%, 94% 34%, 100% 78%, 84% 100%, 16% 100%);
+  opacity: .82;
+  animation: arena-crystal 2.8s ease-in-out infinite;
+}
+@keyframes arena-crystal { 50% { opacity: .58; filter: brightness(1.25); } }
+.arena-hud-title .tera-badge { flex: none; padding: 0 .55em; border-radius: 4px; font-size: max(9.5px, .62em); }
+
+/* Over the Pokémon, under their names and HP. */
+.arena-canvas { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.arena-pop {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 12%;
+  color: #fff;
+  font-size: clamp(1.1rem, 4.2cqw, 2.3rem);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 4px #2a1206, 0 2px 0 #7c2410, 2px 0 0 #7c2410, -2px 0 0 #7c2410, 0 -2px 0 #7c2410;
+  animation: arena-pop .7s ease-out both;
+}
+.arena-pop.critical { color: #ffe36b; font-size: clamp(1.4rem, 5.6cqw, 3rem); }
+.arena-pop.heal { text-shadow: 0 0 4px #0c2a12, 0 2px 0 #1f7a3a, 2px 0 0 #1f7a3a, -2px 0 0 #1f7a3a, 0 -2px 0 #1f7a3a; }
+.arena-pop.banner { top: 30%; font-size: clamp(1.2rem, 5cqw, 2.7rem); font-style: italic; letter-spacing: .04em; animation: arena-banner .6s cubic-bezier(.2,1.5,.4,1) both; }
+.arena-pop.great { color: #ffd27a; }
+
+/* Weather and terrain stay as long as they last, so they are plain CSS layers. */
+.arena-weather, .arena-terrain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.arena-weather::before { content: ''; position: absolute; inset: -60% -30%; }
+.arena-weather[data-weather='raindance'] { background: #14304a5c; }
+.arena-weather[data-weather='raindance']::before { background: repeating-linear-gradient(101deg, transparent 0 21px, #cfe8ff80 21px 22.5px, transparent 22.5px 47px), repeating-linear-gradient(101deg, transparent 0 33px, #e8f5ff59 33px 34px, transparent 34px 71px); mask: repeating-linear-gradient(transparent 0 14px, #000 26px 58px, transparent 74px 96px); animation: arena-rain .38s linear infinite; }
+.arena-weather[data-weather='sunnyday'] { background: radial-gradient(circle at 82% -12%, #fff6c9d9, #ffd87966 32%, #ff9d3d2e 62%, transparent 82%); animation: arena-sun 4s ease-in-out infinite alternate; }
+.arena-weather[data-weather='sandstorm'] { background: #b98d4a59; }
+.arena-weather[data-weather='sandstorm']::before { background: repeating-linear-gradient(174deg, transparent 0 9px, #f0d59a73 9px 11px, transparent 11px 27px), repeating-linear-gradient(177deg, transparent 0 17px, #8f682f59 17px 20px, transparent 20px 46px); animation: arena-sand .7s linear infinite; }
+.arena-weather[data-weather='snowscape'] { background: #dcefff4d; }
+.arena-weather[data-weather='snowscape']::before { background: radial-gradient(circle, #fff 0 2.4px, transparent 3.2px) 0 0 / 72px 72px, radial-gradient(circle, #ffffffd9 0 1.6px, transparent 2.4px) 31px 25px / 48px 48px; animation: arena-snow 3.4s linear infinite; }
+.arena-terrain { inset: 48% 0 0; mask: linear-gradient(transparent, #000 45%); opacity: .62; animation: arena-terrain 2.6s ease-in-out infinite alternate; }
+.arena-terrain[data-terrain='electricterrain'] { background: radial-gradient(ellipse at 50% 90%, #fff27ae6, #e6b81f80 55%, transparent 80%); }
+.arena-terrain[data-terrain='grassyterrain'] { background: radial-gradient(ellipse at 50% 90%, #b6ff7ae6, #3fa03a80 55%, transparent 80%); }
+.arena-terrain[data-terrain='psychicterrain'] { background: radial-gradient(ellipse at 50% 90%, #ff9fe0e6, #a03fd180 55%, transparent 80%); }
+.arena-terrain[data-terrain='mistyterrain'] { background: radial-gradient(ellipse at 50% 90%, #ffe3f6e6, #ef9dcf80 55%, transparent 80%); }
+
+@keyframes arena-lunge {
+  0% { transform: none; }
+  30% { transform: translate(calc(var(--attack-x) * -.55), calc(var(--attack-y) * -.55)) scale(.97); }
+  56% { transform: translate(calc(var(--attack-x) * 5), calc(var(--attack-y) * 4)) scale(1.07); }
+  70% { transform: translate(calc(var(--attack-x) * 4.2), calc(var(--attack-y) * 3.4)) scale(1.04); }
+  100% { transform: none; }
+}
+@keyframes arena-shiver {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(4px); filter: brightness(1.5); }
+  60% { transform: translateX(-3px); }
+}
+@keyframes arena-lift {
+  0%, 100% { transform: none; }
+  45% { transform: translateY(-5%) scale(1.05); filter: brightness(1.35); }
+}
+@keyframes arena-mega {
+  0% { transform: none; filter: none; }
+  45% { transform: scale(.94); filter: brightness(3.2) saturate(0); }
+  53% { transform: scale(1.02); filter: brightness(6) saturate(0); }
+  64% { transform: scale(1.22); filter: brightness(1.7); }
+  100% { transform: none; filter: none; }
+}
+@keyframes arena-pop {
+  0% { opacity: 0; transform: translate(-50%, 40%) scale(.5); }
+  22% { opacity: 1; transform: translate(-50%, -30%) scale(1.25); }
+  40% { transform: translate(-50%, -30%) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(1); }
+}
+@keyframes arena-banner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.1) rotate(-7deg); }
+  40%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.06) rotate(-5deg); }
+}
+@keyframes arena-rain { to { transform: translate(-18.7px, 96px); } }
+@keyframes arena-sand { to { transform: translateX(-9%); } }
+@keyframes arena-snow { to { transform: translate(-72px, 144px); } }
+@keyframes arena-sun { from { opacity: .72; } to { opacity: 1; } }
+@keyframes arena-terrain { from { opacity: .42; } to { opacity: .72; } }
+@keyframes arena-charge {
+  0%, 100% { transform: none; }
+  44% { transform: scale(1.07); filter: brightness(1.26); }
+}
+@keyframes arena-hit {
+  0%, 100% { transform: none; opacity: 1; }
+  10% { transform: translate(calc(var(--attack-x) * -.7 * var(--hit, 1)), 0) scale(.96); filter: brightness(3) saturate(.3); }
+  30% { transform: translate(calc(var(--attack-x) * .4 * var(--hit, 1)), 0); opacity: .35; }
+  45% { transform: translate(calc(var(--attack-x) * -.3 * var(--hit, 1)), 0); opacity: 1; }
+  60% { transform: translate(calc(var(--attack-x) * .16 * var(--hit, 1)), 0); opacity: .5; }
+  75% { opacity: 1; }
+}
+@keyframes arena-faint {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(28%) scale(.94); }
+}
+@keyframes arena-arrive {
+  0% { opacity: 0; transform: translateY(16%) scale(.45); filter: brightness(2.4); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Dark glass, so that the names and HP read the same on every stage. */
+.arena-hud {
+  position: absolute;
+  z-index: 2;
+  width: clamp(134px, 30cqw, 290px);
+  padding: clamp(7px, 1.3cqw, 13px) clamp(9px, 1.6cqw, 16px);
+  border-radius: clamp(9px, 1.4cqw, 14px);
+  background: var(--glass);
+  color: var(--text);
+  font-size: clamp(.65rem, 2.1cqw, 1.05rem);
+  line-height: 1.3;
+}
+.arena-combatant.opponent .arena-hud { top: 8%; left: 3.5%; }
+.arena-combatant.player .arena-hud { right: 3.5%; bottom: 8%; }
+
+.arena-hud-title, .arena-hud-foot, .arena-hp { display: flex; align-items: center; justify-content: space-between; gap: .4em; }
+.arena-hud-title strong { font-weight: 700; overflow-wrap: anywhere; }
+.arena-hud-title span, .arena-hud-foot { color: var(--text-2); font-size: max(10px, .74em); white-space: nowrap; }
+.arena-hud-foot { margin-top: .4em; min-height: 1.35em; }
+.arena-hp-number { margin-left: auto; color: var(--text); font-weight: 700; }
+.arena-hp { justify-content: flex-start; margin-top: .45em; color: var(--text-2); font-size: .7em; font-weight: 700; line-height: 1; }
+.arena-hp-track { flex: 1; height: .78em; border-radius: 1em; background: var(--hp-empty); overflow: hidden; }
+.arena-hp-fill { height: 100%; border-radius: 1em; background: var(--hp-high); transition: width .22s linear, background .2s; }
+.arena-hp-fill.mid { background: var(--hp-mid); }
+.arena-hp-fill.low { background: var(--hp-low); }
+
+.arena-party { display: flex; align-items: center; gap: .3em; }
+.arena-party span { width: .62em; height: .62em; border-radius: 50%; background: var(--text-2); }
+.arena-party span.active { background: var(--accent-line); }
+.arena-party span.fainted { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+
+.arena-status { margin-left: auto; padding: .1em .5em; border-radius: 4px; background: var(--ailment); color: #fff; font-size: .9em; font-weight: 700; }
+.arena-status[data-status='brn'] { background: var(--burn); }
+.arena-status[data-status='par'] { background: var(--paralysis); }
+.arena-status[data-status='frz'] { background: var(--freeze); }
+.arena-status[data-status='slp'] { background: var(--sleep); }
+
+.arena-boosts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: .4em; list-style: none; }
+.arena-boosts li { padding: 0 .4em; border-radius: 4px; font-size: max(10px, .68em); font-weight: 700; }
+.arena-boosts .up { background: var(--up); color: #fff; }
+.arena-boosts .down { background: var(--down); color: #fff; }
+
+.arena-field { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; list-style: none; }
+.arena-field li { padding: .15em .7em; border-radius: 6px; background: var(--surface-3); font-size: .78rem; }
+.arena-field li small { margin-right: .5em; color: var(--text-2); }
+.arena-field .player { background: var(--ours); }
+.arena-field .opponent { background: var(--theirs); }
+
+/* ---- Words and commands ---- */
+.arena-console { display: grid; grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr); gap: 12px; padding: 12px; }
+.arena-dialogue { min-height: 128px; padding: clamp(10px, 2.2vw, 18px); border-radius: var(--radius); background: var(--field); }
+.arena-dialogue-label { color: var(--accent-ink); font-size: .72rem; font-weight: 700; }
+.arena-dialogue p { margin-top: .4em; font-size: clamp(.95rem, 2.4vw, 1.15rem); font-weight: 600; line-height: 1.6; }
+.arena-dialogue p.arena-error, .arena-dialogue p.arena-warning { color: var(--danger); font-size: .82rem; }
+
+.arena-controls { display: grid; align-content: center; gap: 8px; min-width: 0; }
+.arena-command-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.arena-controls button { min-height: 46px; padding: .5em .8em; border-radius: var(--radius-s); background: var(--surface-3); color: var(--text); font-size: clamp(.8rem, 1.9vw, .98rem); font-weight: 700; text-align: left; touch-action: manipulation; transition: background .15s; }
+.arena-controls button:hover:not(:disabled) { background: var(--surface-4); }
+.arena-controls button:active:not(:disabled) { transform: translateY(1px); }
+.arena-controls button:disabled { opacity: .5; }
+.arena-controls .arena-primary, .arena-controls .arena-result { background: var(--accent); color: var(--on-accent); }
+.arena-controls .arena-primary:hover:not(:disabled), .arena-controls .arena-result:hover:not(:disabled) { background: var(--accent-hover); }
+.arena-controls .arena-back, .arena-controls .arena-skip, .arena-controls .arena-result { text-align: center; }
+.arena-controls .arena-back { min-height: 36px; background: none; color: var(--text-2); font-size: .82rem; }
+.arena-controls .arena-back:hover:not(:disabled) { background: var(--surface-2); }
+
+.arena-icon { display: inline-block; flex-shrink: 0; width: .77em; height: .77em; margin-right: .6em; background: currentColor; vertical-align: -.04em; }
+.arena-icon.fight { clip-path: polygon(76% 0, 100% 0, 100% 23%, 44% 72%, 56% 84%, 44% 96%, 29% 83%, 12% 100%, 0 88%, 18% 73%, 4% 57%, 16% 44%, 30% 58%); }
+.arena-icon.switch { clip-path: polygon(0 6%, 69% 6%, 69% 0, 100% 24%, 69% 48%, 69% 38%, 0 38%, 0 6%, 100% 62%, 100% 92%, 28% 92%, 28% 100%, 0 76%, 28% 52%, 28% 62%, 100% 62%); }
+.arena-icon.intel { clip-path: polygon(0 48%, 17% 22%, 50% 10%, 83% 22%, 100% 48%, 83% 74%, 50% 90%, 17% 74%, 0 48%, 22% 49%, 38% 67%, 62% 67%, 78% 49%, 62% 31%, 38% 31%, 22% 49%); }
+.arena-icon.leave { clip-path: polygon(7% 0, 60% 0, 60% 21%, 24% 21%, 24% 79%, 60% 79%, 60% 100%, 7% 100%, 7% 0, 76% 16%, 100% 50%, 76% 84%, 76% 60%, 38% 60%, 38% 40%, 76% 40%, 76% 16%); }
+
+.arena-controls .arena-move { display: grid; grid-template-columns: 1fr auto; gap: .15em .3em; box-shadow: inset 4px 0 var(--move-color, var(--line-strong)); padding-left: 1.05em; }
+.arena-controls .arena-move strong { grid-column: 1; overflow-wrap: anywhere; }
+.arena-controls small, .arena-pp { color: var(--text-2); font-size: max(10.5px, .7em); font-weight: 500; }
+.arena-controls .arena-primary small { color: inherit; }
+.arena-pp { align-self: end; justify-self: end; white-space: nowrap; }
+.arena-move-info { display: flex; flex-wrap: wrap; column-gap: .6em; }
+.arena-move-info span { white-space: nowrap; }
+.arena-controls .arena-move-note { grid-column: 1 / -1; color: var(--text-2); font-size: .78rem; font-weight: 400; line-height: 1.45; }
+.arena-matchup { align-self: start; justify-self: end; padding: 0 .5em; border-radius: 4px; background: var(--match-even); color: #fff; font-size: max(10.5px, .7em); white-space: nowrap; }
+.arena-matchup.great { background: var(--match-great); color: #fff; }
+.arena-matchup.good { background: var(--match-good); color: var(--ink); }
+.arena-matchup.weak { background: var(--match-weak); color: #fff; }
+.arena-matchup.none { background: var(--bg); color: var(--text-2); }
+
+.arena-controls .arena-mega { display: flex; align-items: center; justify-content: center; gap: .6em; background: var(--mega-soft); box-shadow: inset 0 0 0 1.5px var(--mega); }
+.arena-controls .arena-mega:hover:not(:disabled) { background: color-mix(in srgb, var(--mega) 25%, var(--surface)); }
+.arena-controls .arena-mega b { min-width: 3em; padding: 0 .5em; border-radius: 4px; background: var(--mega-fill); color: #fff; text-align: center; }
+.arena-controls .arena-tera { background: color-mix(in srgb, var(--tera) 16%, var(--surface-2)); box-shadow: inset 0 0 0 1.5px var(--tera); }
+.arena-controls .arena-tera:hover:not(:disabled) { background: color-mix(in srgb, var(--tera) 26%, var(--surface-2)); }
+.arena-controls .arena-tera b { background: var(--surface-4); }
+/* On: as bright as what is about to happen. */
+.arena-controls .arena-mega[aria-pressed='true'], .arena-controls .arena-mega[aria-pressed='true']:hover:not(:disabled) { background: linear-gradient(100deg, #f7b6d2, #f6dd9c, #b5e3d8); color: var(--ink); }
+.arena-controls .arena-mega[aria-pressed='true'] small { color: var(--surface-4); }
+.arena-controls .arena-tera[aria-pressed='true'], .arena-controls .arena-tera[aria-pressed='true']:hover:not(:disabled) { background: linear-gradient(100deg, #fff, color-mix(in srgb, var(--tera) 45%, #fff), #fff); color: var(--ink); }
+
+.arena-roster { display: grid; gap: 6px; }
+.arena-roster button { display: flex; align-items: center; gap: 10px; padding-block: 4px; }
+.arena-bench-text { display: grid; min-width: 0; line-height: 1.4; }
+.arena-bench-item { display: flex; align-items: center; gap: 3px; }
+.arena-note { padding: 0 .4em; color: var(--text-2); font-size: .85rem; font-weight: 600; }
+
+.arena-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: .35em .5em; font-size: .82rem; }
+.arena-details h3 { font-size: .9rem; }
+.arena-details dl { display: grid; grid-template-columns: auto 1fr; gap: 1px .7em; }
+.arena-details dt { color: var(--text-2); }
+.arena-details dd small { display: block; font-size: .92em; font-weight: 400; line-height: 1.45; }
+.arena-details section:last-child { grid-column: 1 / -1; }
+.arena-foes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; list-style: none; }
+.arena-foes li { display: grid; justify-items: center; line-height: 1.25; text-align: center; }
+.arena-foes li:not(.seen) .pokemon-art { opacity: .5; }
+.arena-foes li.fainted { filter: grayscale(1); }
+.arena-foes small { overflow-wrap: anywhere; }
+
+.arena-history { margin-top: 16px; border-radius: var(--radius); background: var(--surface); }
+.arena-history summary { padding: .9em 1.2em; color: var(--text-2); font-size: var(--size-s); font-weight: 600; cursor: pointer; }
+.arena-history ol { max-height: 320px; padding: 0 1.2em 1em; overflow: auto; font-size: .84rem; list-style: none; }
+.arena-history li { padding: .25em 0; }
+.arena-history li[data-event='turn'] { margin-top: .6em; color: var(--accent-ink); font-weight: 700; }
+.arena-history li[data-event='faint'] { color: var(--danger); }
+
+.arena-figure .pokemon-art { user-select: none; }
+
+@media (max-width: 600px) {
+  .arena-shell { width: calc(100% - 16px); margin: 2px auto 24px; }
+  .arena-heading { gap: 4px 10px; margin-bottom: 8px; }
+  .arena-heading h2 { font-size: 1.05rem; }
+  .arena-clocks { gap: 4px; }
+  .arena-clocks .countdown { padding: .2em .55em; }
+  .arena-clocks .countdown b { font-size: .95rem; }
+  .arena-clocks .countdown small { font-size: .64rem; }
+  .arena-frame { border-radius: var(--radius); }
+  .arena-landscape { aspect-ratio: 1.49; min-height: 205px; }
+  .arena-combatant.opponent { --model-x: 73%; --model-y: 57%; }
+  .arena-combatant.player { --model-x: 27%; --model-y: 96%; }
+  .arena-hud-title { gap: .2em; }
+  .arena-field { padding: 8px 8px 0; }
+  .arena-console { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .arena-dialogue { min-height: 76px; padding: 10px 12px; }
+  .arena-controls { min-height: 47px; }
+  .arena-command-grid.explaining, .arena-details { grid-template-columns: minmax(0, 1fr); }
+  .arena-controls .arena-move { padding-block: .4em; }
+}
+
+/* Most phones held upright: a long move name gets the row to itself. */
+@media (max-width: 440px) {
+  .arena-heading { flex-wrap: wrap; }
+  .arena-command-grid:not(.explaining) .arena-move strong { grid-column: 1 / -1; }
+  .arena-command-grid:not(.explaining) .arena-matchup { grid-area: 2 / 1; justify-self: start; }
+  .arena-command-grid:not(.explaining) .arena-pp { grid-area: 2 / 2; }
+  .arena-command-grid:not(.explaining) .arena-move-info { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-figure, .arena-model.terastallized::before, .arena-weather, .arena-weather::before, .arena-terrain { animation: none !important; }
+  .arena-pop, .arena-pop.banner { animation: none; transform: translate(-50%, -30%); }
+  .arena-hp-fill { transition: none; }
+}
