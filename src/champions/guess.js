@@ -56,6 +56,8 @@ function fillIn(pokemon, seen, taken, megaOpen, random) {
       pokemon.item = item;
       pokemon.itemState = battle.initEffectState({ id: item, target: pokemon });
     }
+    // The engine settles who can Mega Evolve when a battle starts, from the real item.
+    pokemon.canMegaEvo = megaOpen ? battle.actions.canMegaEvo(pokemon) : false;
   }
   if (pokemon.item) taken.add(pokemon.item);
   // A transformed Pokémon shows the moves and stats it copied; leave those as they are.

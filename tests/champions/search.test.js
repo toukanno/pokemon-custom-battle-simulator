@@ -97,8 +97,12 @@ describe('guessing what the other side hides', () => {
     const plain = [member('garchomp', 'roughskin', 'lifeorb', usual.moves), ...hidden.slice(1)];
     const [one, two] = [start(hidden, 'team 123'), start(plain, 'team 156')];
     expect(one.logs.p2.state).toEqual(two.logs.p2.state);
-    const values = (game) => search.evaluate(game, 'p2', seededRandom(6), { rollouts: 2 }).values;
-    expect(values(one)).toEqual(values(two));
+    // The engine settles at the start who can Mega Evolve, from the item it really holds.
+    const three = start([{ ...plain[0], item: 'garchompite' }, ...plain.slice(1)], 'team 123');
+    expect(one.logs.p2.state).toEqual(three.logs.p2.state);
+    const values = (game) => search.evaluate(game, 'p2', seededRandom(6), { rollouts: 4 }).values;
+    expect(values(two)).toEqual(values(one));
+    expect(values(three)).toEqual(values(one));
   });
 
   test('being locked in by an item that was never shown is not given away', () => {
