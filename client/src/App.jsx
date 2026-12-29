@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
+import { sound } from './audio/player';
 import BattleScreen from './components/BattleScreen';
 import DifficultyPicker from './components/DifficultyPicker';
 import ResultScreen from './components/ResultScreen';
 import SelectionScreen from './components/SelectionScreen';
+import SoundControl from './components/SoundControl';
 import TeamEditor from './components/TeamEditor';
 import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
@@ -49,6 +51,26 @@ export default function App() {
   }, []);
 
   useEffect(() => (data ? watchTeams((stored) => setTeams(stored.map((entry) => cleanTeam(data, entry)))) : undefined), [data]);
+
+  // Browsers only allow sound after a press. Coming back to the tab needs none.
+  useEffect(() => {
+    const wake = () => sound.wake();
+    const follow = () => (document.hidden ? sound.sleep() : sound.context && sound.wake());
+    const presses = ['pointerup', 'keydown'];
+    presses.forEach((type) => document.addEventListener(type, wake));
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      presses.forEach((type) => document.removeEventListener(type, wake));
+      document.removeEventListener('visibilitychange', follow);
+      sound.sleep();
+    };
+  }, []);
+
+  // The battle screen chooses its own music.
+  useEffect(() => {
+    if (screen === 'setup' || screen === 'selection') sound.play(screen);
+    if (screen === 'result') sound.play(match.result.winner === 'player' ? 'victory' : 'defeat');
+  }, [screen, match]);
 
   function changeTeam(next) {
     setTeams((current) => current.map((entry, index) => (index === slot ? next : entry)));
@@ -150,6 +172,7 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1><i aria-hidden="true" /> ポケモン対戦シミュレーター</h1>
+        <SoundControl />
         {/* A new tab, so a match that is under way stays open. */}
         <a className="header-link" href={DAMAGE_CALCULATOR} target="_blank" rel="noreferrer">ダメージ計算<span aria-hidden="true"> ↗</span><span className="visually-hidden">（新しいタブで開く）</span></a>
       </header>

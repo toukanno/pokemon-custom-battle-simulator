@@ -5,6 +5,7 @@ const { dex } = require('../../src/champions/dex');
 const { checkTeam, toSimulatorTeam } = require('../../src/champions/team');
 const server = require('../../src/champions/team');
 const { TEAM } = require('./helpers');
+const data = require('../../src/champions/data.json');
 
 // The client is written as ES modules, which Jest doesn't load without a
 // transform, so its pure functions run in a plain Node.js process instead.
@@ -147,4 +148,34 @@ test('the effects know who a move is for and whether it lands', () => {
   expect(cues([{ type: 'stat', side: null }], plain)[0].kind).toBeNull();
   // The damage of a burn isn't the move's.
   expect(cues([{ type: 'move', side: 'player' }, { type: 'damage', side: 'opponent', amount: 6, indirect: true }], plain)[1].kind).toBe('hurt');
+});
+
+test('every bar of the music is full and can be played', () => {
+  const faults = runInClient(`
+    const faults = [];
+    for (const [name, track] of Object.entries(client.TRACKS)) {
+      track.bars.forEach(({ melody }, index) => {
+        const steps = melody.split(' ').reduce((sum, word) => sum + Number(word.split('.')[1]), 0);
+        if (steps !== 16) faults.push([name, index + 1, steps]);
+      });
+      for (let step = 0; step < track.bars.length * 16; step += 1) {
+        for (const { part, note, length } of client.notesAt(track, step)) {
+          if (note !== undefined && !(note >= 28 && note <= 96 && length > 0)) faults.push([name, step, part, note]);
+        }
+      }
+    }
+    return faults;`, null, '../audio/tracks.js');
+  expect(faults).toEqual([]);
+});
+
+test('every cue that is drawn has a sound', () => {
+  const { types, silent } = runInClient(`
+    const kinds = ['hurt', 'faint', 'mega', 'switch', 'form', 'heal', 'raise', 'lower', 'guard', 'press', 'hurry'];
+    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'ailment', status: 'par' },
+      ...input.flatMap((element) => ['physical', 'special', 'status'].map((kind) => ({ kind, element, lands: true })))];
+    const fine = (layer) => layer.from > 0 && layer.to > 0 && layer.time > 0 && layer.gain > 0 && layer.at >= 0;
+    return { types: input.length, silent: cues.filter((cue) => { const layers = client.soundsFor(cue); return !layers.length || !layers.every(fine); }) };`,
+  [...new Set(Object.values(data.moves).map(({ type }) => type))], '../audio/effects.js');
+  expect(types).toBe(18);
+  expect(silent).toEqual([]);
 });

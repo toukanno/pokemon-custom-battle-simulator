@@ -276,3 +276,17 @@ main:focus, .editor-panel:focus { outline: none; }
   .difficulty-picker label { padding: 8px; text-align: center; }
   .difficulty-picker small { font-size: .72rem; line-height: 1.35; }
 }
+
+.sound-control { position: relative; display: flex; flex: none; gap: 6px; margin-left: auto; }
+button.header-link { font-family: inherit; cursor: pointer; }
+.sound-control [aria-pressed='false'] { color: #a9b8a4; }
+.sound-levels { position: absolute; z-index: 20; top: calc(100% + 12px); right: 0; display: grid; gap: 12px; width: min(280px, calc(100vw - 32px)); padding: 16px; border: 1px solid #6c8c74; border-radius: 6px; background: #26362c; box-shadow: 0 8px 24px #0008; }
+.sound-levels label { display: grid; grid-template-columns: 4em 1fr 2.4em; align-items: center; gap: 8px; color: #e6f0dc; font-size: .88rem; font-weight: 700; }
+.sound-levels input { width: 100%; min-height: 32px; accent-color: #ffca61; }
+.sound-levels output { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .app-header { flex-wrap: wrap; row-gap: 10px; }
+  .app-header h1 { flex-basis: 100%; }
+  .sound-control { margin-left: 0; }
+  .sound-levels { right: auto; left: 0; }
+}
