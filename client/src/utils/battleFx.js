@@ -30,7 +30,7 @@ const ELEMENTS = {
   bug: { colors: ['#f6ffb8', '#cfe34a', '#9db81f', '#6f8712'], shape: 'orb', glow: true },
   rock: { colors: ['#ead9a8', '#c2a65c', '#8d7440', '#5c4a2a'], shape: 'rock' },
   ghost: { colors: ['#e2ccff', '#9a72d8', '#5f3f9e', '#2d1b57'], shape: 'orb', glow: true },
-  dragon: { colors: ['#e6dcff', '#9f7bff', '#5f38f0', '#22c3e6'], shape: 'flame', glow: true },
+  dragon: { colors: ['#cbbcff', '#9f7bff', '#5f38f0', '#22c3e6'], shape: 'flame', glow: true },
   dark: { colors: ['#f1d8ff', '#8a5aa8', '#4b2f5e', '#1c1226'], shape: 'orb' },
   steel: { colors: ['#ffffff', '#dfe4f2', '#a9b2c9', '#6e7891'], shape: 'shard', glow: true },
   fairy: { colors: ['#ffffff', '#ffd9f0', '#ff9dd6', '#ffe58a'], shape: 'twinkle', glow: true },
@@ -146,12 +146,17 @@ export default class BattleFx {
     ctx.save();
     ctx.globalAlpha = Math.min(1, left * 2);
     ctx.translate(x, y);
+    if (shape === 'flame') {
+      this.drawFlame(size, color, angle, left);
+      ctx.restore();
+      return;
+    }
     ctx.rotate(angle);
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
-    const r = size * (shape === 'flame' ? 0.4 + left * 0.8 : 0.5 + left * 0.5);
+    const r = size * (0.5 + left * 0.5);
     // Added to a bright arena, light only turns white; a halo keeps its colour.
-    const soft = glow && (shape === 'flame' || shape === 'orb');
+    const soft = glow && shape === 'orb';
     if (soft) {
       const { globalAlpha } = ctx;
       ctx.globalAlpha = globalAlpha * 0.28;
@@ -199,6 +204,26 @@ export default class BattleFx {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  /** A tongue of fire. It licks from side to side and has a brighter heart. */
+  drawFlame(size, color, turn, left) {
+    const { context: ctx } = this;
+    const r = size * (0.45 + left * 0.75);
+    const lean = Math.sin(turn + left * 9) * r * 0.55;
+    const { globalAlpha } = ctx;
+    for (const [tint, share, alpha] of [[color, 1.45, 0.3], [color, 1, 0.95], ['#fff7c9', 0.5, 0.6]]) {
+      const w = r * share;
+      ctx.globalAlpha = globalAlpha * alpha;
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.moveTo(lean * share, -w * 1.9);
+      ctx.quadraticCurveTo(w * 0.35, -w * 0.9, w * 0.95, r * 0.25);
+      ctx.quadraticCurveTo(w * 0.85, w * 0.95 + r * 0.2, 0, w + r * 0.2);
+      ctx.quadraticCurveTo(-w * 0.85, w * 0.95 + r * 0.2, -w * 0.95, r * 0.25);
+      ctx.quadraticCurveTo(-w * 0.35, -w * 0.7, lean * share, -w * 1.9);
+      ctx.fill();
+    }
   }
 
   /** Particles thrown out of a point in every direction. */
@@ -422,7 +447,7 @@ export default class BattleFx {
     this.gather(mouth, element, wind);
     this.later(wind, () => {
       if (element === 'fire') {
-        this.stream(mouth, to, 'fire', { count: 95 * scale, travel: 330, spreadEnd: 44 * scale, size: 19 * scale, over: 430 });
+        this.stream(mouth, to, 'fire', { count: 130 * scale, travel: 330, spreadEnd: 46 * scale, size: 15 * scale, over: 430 });
       } else if (element === 'water') {
         this.beam(mouth, to, ['#f0fbff', '#4fb2fa', '#1a5fd6'], { width: 34 * scale });
         this.stream(mouth, to, 'water', { count: 50 * scale, travel: 330, spreadStart: 16, spreadEnd: 50, size: 10 * scale, over: 420, lift: 14 });
@@ -452,7 +477,7 @@ export default class BattleFx {
     const { colors } = ELEMENTS[element];
     const reach = 95 * scale * this.unit;
     if (element === 'fire') {
-      this.pillar(spot, 'fire', { count: 60 * scale, size: 20 * scale, reach });
+      this.pillar(spot, 'fire', { count: 80 * scale, size: 17 * scale, reach });
       this.ring(spot.x, spot.floor, colors[2], { to: 1.4 * scale, flat: 0.32, width: 12 });
     } else if (element === 'water') {
       this.burst(spot.x, spot.floor, 'water', 60 * scale, { speed: 260, size: 11, up: 360, life: 0.8 });
