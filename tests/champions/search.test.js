@@ -1,5 +1,6 @@
 const { Table } = require('../../src/champions/match');
 const search = require('../../src/champions/search');
+const cpu = require('../../src/champions/cpu');
 const { imagine, givesAway } = require('../../src/champions/guess');
 const data = require('../../src/champions/data.json');
 const { runArena } = require('../../scripts/cpu-arena');
@@ -142,12 +143,15 @@ describe('guessing what the other side hides', () => {
   });
 
   test('a guessed battle can be played to the end', () => {
-    const game = table(hidden, TEAM, [[`move ${odd[0]}`, 'move earthquake']]);
+    const nonBinding = odd.find((id) => id !== 'sandtomb');
+    expect(nonBinding).toBeTruthy();
+    const game = table(hidden, TEAM, [[`move ${nonBinding}`, 'move earthquake']]);
     for (let seed = 0; seed < 10; seed += 1) {
       const dice = seededRandom(seed);
       const next = search.copy(game, dice);
       imagine(next, 'p2', dice);
       const result = search.evaluate(next, 'p2', dice, { rollouts: 1 });
+      expect(result.values.length).toBeGreaterThan(0);
       for (const value of result.values) expect(value).toBeGreaterThanOrEqual(0);
     }
   });
@@ -158,6 +162,24 @@ test('plays whole games with choices the engine accepts, and beats the careless 
   const result = runArena({ a: agent, b: 'easy', games: 4, seed: 2 });
   expect(result.rejected).toBe(0);
   expect(result.winsA).toBeGreaterThanOrEqual(3);
+});
+
+test('binding moves never expose remaining duration to closed search, from either seat', () => {
+  const trapper = member('garchomp', 'roughskin', null, ['sandtomb', 'dragonclaw'], { nature: 'jolly', points: { spe: 32 } });
+  const target = member('snorlax', 'thickfat', null, ['curse', 'bodyslam']);
+  const game = table([trapper, SNORLAX, MILOTIC], [target, TEAM[0], MILOTIC], [['move sandtomb', 'move curse']]);
+  const bound = game.side('p2').active[0].volatiles.partiallytrapped;
+  expect(bound).toBeTruthy();
+  // Same visible state, different private time: only the ordinary CPU may choose.
+  for (const remaining of [1, 4]) {
+    bound.duration = remaining;
+    for (const sideId of ['p1', 'p2']) {
+      expect(givesAway(game, sideId)).toBe(true);
+      expect(search.evaluate(game, sideId, seededRandom(6), { rollouts: 1 })).toBeNull();
+      expect(search.choose(game, seededRandom(7), sideId)).toEqual(cpu.choose(game, 'hard', seededRandom(7), sideId));
+    }
+  }
+  expect(search.evaluate(game, 'p1', seededRandom(6), { rollouts: 1, open: true })).not.toBeNull();
 });
 
 test('hands team preview to the ordinary CPU', () => {

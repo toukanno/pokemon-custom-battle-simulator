@@ -127,7 +127,7 @@ function seeded(seed) {
 function evaluate(table, sideId, random, settings = {}) {
   const { rollouts, horizon, open } = { ...DEFAULTS, ...settings };
   const mine = options(table, sideId);
-  if (!mine?.length) return null;
+  if (!mine?.length || (!open && givesAway(table, sideId))) return null;
   // Every choice meets the same luck and the same guesses in its nth game, which makes them easier to compare.
   const seeds = Array.from({ length: rollouts }, () => Math.floor(random() * 2 ** 32));
   const values = mine.map((choice) => {

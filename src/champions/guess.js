@@ -111,13 +111,18 @@ function refreshDisabled(pokemon) {
 /**
  * Whether a copy would give away something that can't be replaced by a guess:
  * the other side's move for this turn, already entered when a Pokémon of mine
- * leaves halfway through it, or who hides behind Illusion.
+ * leaves halfway through it, who hides behind Illusion, or a binding
+ * move whose unrevealed remaining duration is stored by the engine.
  */
 function givesAway(table, sideId) {
   const theirs = other(sideId);
   const committed = table.battle.queue.list.some((action) => action.pokemon?.side.id === theirs);
   const [active] = table.side(theirs).active;
-  return committed || Boolean(active && Number(active.name) !== table.logs[sideId].state.opponent.active);
+  // The activation is public, but the stored duration (and hidden source item)
+  // is not. Both sides may be bound, so conservatively avoid look-ahead.
+  const bound = ['p1', 'p2'].some((side) =>
+    table.side(side).active.some((pokemon) => pokemon?.volatiles.partiallytrapped));
+  return bound || committed || Boolean(active && Number(active.name) !== table.logs[sideId].state.opponent.active);
 }
 
 function imagine(table, sideId, random) {
