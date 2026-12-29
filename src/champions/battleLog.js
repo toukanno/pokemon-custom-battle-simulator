@@ -49,7 +49,7 @@ const clone = (value) => (value === undefined ? value : structuredClone(value));
 /** "item: Leftovers" -> { kind: 'item', id: 'leftovers' } */
 function parseEffect(text = '') {
   const match = /^(item|ability|move|pokemon): (.+)$/.exec(text);
-  return match ? { kind: match[1], id: toId(match[2]) } : { kind: null, id: toId(text) };
+  return match ? { kind: match[1], id: toId(match[2]), name: match[2] } : { kind: null, id: toId(text), name: text };
 }
 
 function effectName(text) {
@@ -76,6 +76,9 @@ function speciesInfo(id) {
     ? species.battleOnly : species.baseSpecies).id];
   return { ja: base?.ja ?? species.name, sprite: base?.sprite ?? species.num, types: species.types.map((type) => type.toLowerCase()) };
 }
+
+// What an ability brings about is shown after the ability itself.
+const ABILITY_FIRST = new Set(['-status', '-immune', '-start', '-fail', 'cant']);
 
 class BattleLog {
   /** @param {'p1'|'p2'} viewer the side whose point of view this is */
@@ -165,6 +168,10 @@ class BattleLog {
     const of = this.find(tags.of);
     if (from && type !== '-ability' && type !== '-item') this.reveal(of ?? target, from);
     const context = { args, tags, target, from, of, silent: Boolean(tags.silent) };
+    if (from?.kind === 'ability' && ABILITY_FIRST.has(type) && !tags.silent) {
+      const owner = of ?? target;
+      if (owner?.pokemon) this.push('ability', owner, `${this.nameOf(owner)}の${abilityName(from.name)}！`);
+    }
     const handler = HANDLERS[type];
     if (handler) handler.call(this, context);
   }
@@ -489,7 +496,11 @@ const HANDLERS = {
     const dodger = this.find(other);
     this.push('miss', target, dodger ? `${this.nameOf(dodger)}には当たらなかった！` : '攻撃は当たらなかった！');
   },
-  '-fail'({ target }) { this.push('fail', target, 'しかし、うまくいかなかった！'); },
+  '-fail'({ args: [, what], target }) {
+    this.push('fail', target, what === 'unboost' ? `${this.nameOf(target)}の能力は下がらない！` : 'しかし、うまくいかなかった！');
+  },
+  '-nothing'() { this.push('fail', null, 'しかし、何も起こらない！'); },
+  '-zbroken'({ target }) { this.push('guard', target, `${this.nameOf(target)}は攻撃を防ぎきれなかった！`); },
   '-notarget'({ target }) { this.push('fail', target, 'しかし、相手がいない……'); },
   '-ohko'({ target }) { this.push('critical', target, '一撃で倒した！'); },
   '-prepare'({ args: [, name], target }) { this.push('effect', target, `${this.nameOf(target)}は${effectName(name)}の準備をしている！`); },
