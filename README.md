@@ -113,7 +113,7 @@ npm run build
 
 ## データの更新
 
-レギュレーションが変わったら `@pkmn/sim` と `@pkmn/mods` を上げ、PokeAPI の CSV を置いたディレクトリを渡して作り直します。
+レギュレーションが変わったときの手順は [docs/next-regulation.md](docs/next-regulation.md) にあります。`@pkmn/sim` と `@pkmn/mods` を上げ、PokeAPI の CSV を置いたディレクトリを渡して作り直します。
 
 ```bash
 node scripts/generate-champions-data.js <CSVのディレクトリ>
