@@ -1,0 +1,14 @@
+{
+  "name": "ポケモン カスタム対戦シミュレーター",
+  "short_name": "対戦シミュ",
+  "description": "ポケモンチャンピオンズのルールでCPUと対戦する、非公式のシミュレーター。",
+  "lang": "ja",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#17231c",
+  "theme_color": "#17231c",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

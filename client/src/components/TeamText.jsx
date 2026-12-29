@@ -39,7 +39,7 @@ export default function TeamText({ data, teams, slot, onLoad, busy }) {
       setOpen(currentTarget.open);
     }}>
       <summary>チームを文字で書き出す・読み込む</summary>
-      <p>保存したチームはこのブラウザの中だけにあります。iPhoneのSafariは7日間開かないと消すことがあるので、ホーム画面に追加するか、ここでコピーして残してください。</p>
+      <p>保存したチームはこのブラウザの中だけにあります。iPhoneのSafariは7日間開かないと消すことがあるので、ここでコピーして残すか、ホーム画面に追加して使ってください。ホーム画面のほうは保存が別なので、チームは文字で移せます。</p>
       <div className="team-text-buttons">
         <button type="button" onClick={() => show(teamToText(data, teams[slot]))}>チーム{slot + 1}を書き出す</button>
         <button type="button" onClick={() => show(teamsToText(data, teams))}>全チームを書き出す</button>
