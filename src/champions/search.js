@@ -1,5 +1,5 @@
 const { PRNG } = require('@pkmn/sim');
-const data = require('./data.json');
+const { all: data } = require('./catalog');
 const cpu = require('./cpu');
 const { imagine, givesAway } = require('./guess');
 

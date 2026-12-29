@@ -25,8 +25,30 @@ const FORMAT_NAME = `[Gen 9 Champions] BSS Reg ${REGULATION}`;
 // asks for 6. The rule is relaxed here so both sizes can be played.
 const format = dex.formats.get(`${FORMAT_NAME}@@@!! Min Team Size = 3`, true);
 
+/**
+ * The rules for a match with every Pokémon: the same game with
+ * Terastallization, which the mod turns off. A side has one Mega Evolution and
+ * one Terastallization, never both on the same Pokémon.
+ */
+const ALL = 'championsall';
+const allDex = Dex.mod(ALL, {
+  ...champions, Moves,
+  // A battle finds its rules by the mod its format names.
+  Formats: champions.Formats.filter(({ name }) => name === FORMAT_NAME).map((entry) => ({ ...entry, mod: ALL })),
+  Scripts: {
+    ...champions.Scripts,
+    actions: {
+      ...champions.Scripts.actions,
+      canTerastallize(pokemon) {
+        return pokemon.canMegaEvo || pokemon.species.isMega ? null : pokemon.teraType;
+      },
+    },
+  },
+});
+const RULES = { champions: { dex, format }, all: { dex: allDex, format: allDex.formats.get(`${FORMAT_NAME}@@@!! Min Team Size = 3`, true) } };
+
 function createValidator() {
   return new TeamValidator(format, dex);
 }
 
-module.exports = { dex, format, REGULATION, createValidator };
+module.exports = { dex, format, RULES, REGULATION, createValidator };

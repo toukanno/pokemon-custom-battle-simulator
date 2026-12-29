@@ -1,5 +1,5 @@
 const { Pokemon } = require('@pkmn/sim');
-const data = require('./data.json');
+const { all: data } = require('./catalog');
 const { dex } = require('./dex');
 const { toSimulatorTeam, shuffle, PICK_SIZE, STATS } = require('./team');
 
@@ -23,7 +23,7 @@ const megaStoneOf = (speciesId) => Object.keys(data.items).find((id) => data.ite
 /** The usual set of a species as the simulator wants it, under the name of its place in the team. */
 function usualSet(speciesId, index, item) {
   const { items, ...set } = data.species[speciesId].set;
-  const [entry] = toSimulatorTeam([{ species: speciesId, item, ...structuredClone(set) }]);
+  const [entry] = toSimulatorTeam([{ species: speciesId, item, tera: data.tera[speciesId], ...structuredClone(set) }]);
   return { ...entry, name: String(index) };
 }
 
@@ -60,6 +60,11 @@ function fillIn(pokemon, seen, taken, megaOpen, random) {
     pokemon.canMegaEvo = megaOpen ? battle.actions.canMegaEvo(pokemon) : false;
   }
   if (pokemon.item) taken.add(pokemon.item);
+  // Its Tera type stays hidden until it is used.
+  if (!pokemon.terastallized) {
+    pokemon.teraType = dex.types.get(data.tera[speciesId]).name;
+    if (pokemon.canTerastallize) pokemon.canTerastallize = pokemon.teraType;
+  }
   // A transformed Pokémon shows the moves and stats it copied; leave those as they are.
   if (pokemon.transformed) return;
 
