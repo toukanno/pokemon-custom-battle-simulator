@@ -32,12 +32,11 @@ export default function App() {
   const team = teams[slot];
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [match, setMatch] = useState(null);
-  // The slot of the team the CPU plays with, or null for one of its own, and what it plays with now.
+  // The slot of the team the CPU plays with, or null for one of its own.
   const [cpuSlot, setCpuSlot] = useState(null);
-  const [cpuTeam, setCpuTeam] = useState(undefined);
-  // Where matches take place, and where this one does.
   const [stageChoice, setStageChoice] = useState(readStage);
-  const [stage, setStage] = useState(null);
+  // What belongs to this match but not to the server: where it takes place, and the CPU's team if it was chosen.
+  const [setting, setSetting] = useState({ stage: null, cpuTeam: null });
   // The team of the current match, which isn't always the one being edited.
   const [matchTeam, setMatchTeam] = useState([]);
   // The same goes for the Pokémon it is played with.
@@ -111,7 +110,7 @@ export default function App() {
   function loadTeams(entries) {
     setTeams((current) => current.map((entry, index) => entries.findLast(({ slot: target }) => target === index)?.team ?? entry));
     storeTeams(entries, pool);
-    openSlot(entries[0].slot);
+    if (!entries.some(({ slot: target }) => target === slot)) openSlot(entries[0].slot);
   }
 
   function openSlot(index) {
@@ -154,17 +153,17 @@ export default function App() {
   }
 
   /** Takes in a response, and keeps it for a visitor who has to come back. */
-  function follow(response, chosen = matchTeam, place = stage) {
+  function follow(response, chosen = matchTeam, around = setting) {
     setMatch(response);
-    keep(response, chosen, [], place);
+    keep(response, chosen, [], around);
   }
-  const keep = (response, chosen = matchTeam, history = [], place = stage) => storeMatch(data.regulation, matchId.current, { ...response, history, stage: place }, chosen);
+  const keep = (response, chosen = matchTeam, history = [], around = setting) => storeMatch(data.regulation, matchId.current, { ...response, history, ...around }, chosen);
 
   const resume = () => run(async () => {
     setMatchData(await loadData(saved.match.pool).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); }));
     matchId.current = saved.id;
     setMatch(saved.match);
-    setStage(saved.match.stage);
+    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null });
     setMatchTeam(saved.team);
     show(saved.match.options?.type === 'select' ? 'selection' : 'battle');
     setSaved(null);
@@ -182,18 +181,17 @@ export default function App() {
     show('result');
   }
 
-  async function open(chosen, { level = difficulty, from = pool, against = cpuSlot === null || teams[cpuSlot].length < TEAM_SIZE.min ? undefined : teams[cpuSlot] } = {}) {
+  async function open(chosen, { level = difficulty, from = pool, against = teams[cpuSlot]?.length >= TEAM_SIZE.min ? teams[cpuSlot] : null } = {}) {
     if (saved && !warned) {
       setWarned(true);
       throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
     }
-    const response = await startMatch(chosen, level, from, against);
+    const response = await startMatch(chosen, level, from, against ?? undefined);
     matchId.current = `${Date.now()}-${Math.random()}`;
-    const place = drawStage(stageChoice, stage);
-    setStage(place);
-    follow(response, chosen, place);
+    const around = { stage: drawStage(stageChoice, setting.stage), cpuTeam: against };
+    setSetting(around);
+    follow(response, chosen, around);
     setMatchTeam(chosen);
-    setCpuTeam(against);
     setMatchData(await loadData(from));
     setSaved(null);
     show('selection');
@@ -255,20 +253,20 @@ export default function App() {
           <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
           <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
           <TeamEditor key={`${pool}-${slot}`} data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
-          <TeamText key={`${pool}-text-${slot}`} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
+          <TeamText key={pool} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
         </main>
       )}
 
       {screen === 'selection' && (
-        <SelectionScreen data={matchData} stage={stage} match={match} busy={busy} error={error} onDecide={decide} onLeave={leave} />
+        <SelectionScreen data={matchData} stage={setting.stage} match={match} busy={busy} error={error} onDecide={decide} onLeave={leave} />
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={matchData} stage={stage} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
+        <BattleScreen data={matchData} stage={setting.stage} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
       )}
 
       {screen === 'result' && (
-        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam, { level: match.difficulty, from: match.pool, against: cpuTeam })} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam, { level: match.difficulty, from: match.pool, against: setting.cpuTeam })} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );
