@@ -13,7 +13,8 @@ const LIMITS = {
   match: 20 * 60_000,
 };
 
-// Doing nothing for this many decisions in a row loses the match.
+// Doing nothing for this many turns in a row loses the match. Sending in a
+// replacement belongs to the turn it happens in, so it isn't counted again.
 const MAX_IDLE = 2;
 
 // Showing a turn never takes this long; a longer gap means the page was asleep.
@@ -48,7 +49,8 @@ function readClock(actions) {
     if (action.phase === 'select') continue;
     clock.playerUsed += Math.min(action.ms, LIMITS.turn);
     clock.matchUsed += action.elapsed;
-    clock.idle = action.idle ? clock.idle + 1 : 0;
+    if (!action.idle) clock.idle = 0;
+    else if (action.phase === 'turn') clock.idle += 1;
   }
   return clock;
 }

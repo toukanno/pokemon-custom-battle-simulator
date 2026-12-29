@@ -326,11 +326,12 @@ function Combatant({ side, position, effect, roster }) {
 function MoveButton({ info, move, explaining, onClick }) {
   if (info.plain) return <button type="button" onClick={onClick}>{info.ja}</button>;
   const matchup = effectivenessInfo(move.effectiveness);
+  const type = move.type ?? info.type; // abilities, forms and the weather can change it
   return (
-    <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[info.type] }} disabled={move.disabled} onClick={onClick}>
+    <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[type] }} disabled={move.disabled} onClick={onClick}>
       <strong>{info.ja}</strong>
       <span className={`arena-matchup ${matchup?.tone ?? ''}`}>{matchup ? <><span aria-hidden="true">{matchup.mark}</span> {matchup.label}</> : categoryJa('status')}</span>
-      <small>{typeJa(info.type)}{info.category !== 'status' && `・${categoryJa(info.category)}`}{info.power > 0 && `・威力${info.power}`}{info.accuracy ? `・命中${info.accuracy}` : ''}</small>
+      <small>{typeJa(type)}{info.category !== 'status' && `・${categoryJa(info.category)}`}{info.power > 0 && `・威力${info.power}`}{info.accuracy ? `・命中${info.accuracy}` : ''}</small>
       {move.maxPp && <span className="arena-pp">PP {move.pp}/{move.maxPp}</span>}
       {explaining && <small className="arena-move-note">{info.note ?? '追加の効果はない。'}</small>}
     </button>

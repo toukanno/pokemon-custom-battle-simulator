@@ -29,7 +29,7 @@ function ActiveDetails({ data, member, title, known }) {
   const unknown = known ? 'なし' : 'まだ不明';
   const boosts = Object.entries(member.boosts).map(([stat, stages]) => `${BOOST_LABELS[stat]}${stages > 0 ? '+' : ''}${stages}`);
   const item = data.items[member.item];
-  const itemName = item?.ja ?? (member.lostItem ? `なし（${data.items[member.lostItem].ja}を使用済み）` : unknown);
+  const itemName = item?.ja ?? (member.lostItem ? `なし（${data.items[member.lostItem].ja}はもうない）` : unknown);
   const moves = member.moves.map((move) => data.moves[move.id ?? move]).filter(Boolean);
   return (
     <section>

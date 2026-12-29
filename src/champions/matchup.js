@@ -1,32 +1,53 @@
 const { dex } = require('./dex');
 
-const cache = new Map();
 const title = (type) => type[0].toUpperCase() + type.slice(1);
+
+// Abilities that turn Normal moves into another type.
+const CHANGES_NORMAL = { pixilate: 'fairy', aerilate: 'flying', refrigerate: 'ice', dragonize: 'dragon' };
+const WEATHER_TYPES = { sunnyday: 'fire', raindance: 'water', sandstorm: 'rock', snowscape: 'ice' };
+const TERRAIN_TYPES = { electricterrain: 'electric', grassyterrain: 'grass', mistyterrain: 'fairy', psychicterrain: 'psychic' };
+const RAGING_BULL_TYPES = { taurospaldeacombat: 'fighting', taurospaldeablaze: 'fire', taurospaldeaaqua: 'water' };
 
 function typeMultiplier(moveType, defenderTypes) {
   if (!dex.getImmunity(moveType, defenderTypes)) return 0;
   return 2 ** dex.getEffectiveness(moveType, defenderTypes);
 }
 
-/**
- * Type matchup of a move against a Pokémon's types: 0, 0.25, 0.5, 1, 2 or 4,
- * or null for moves that deal no damage. Abilities are left out on purpose,
- * because showing their effect would give away an ability not yet seen.
- */
-function matchup(moveId, defenderTypes) {
-  const key = `${moveId}/${defenderTypes.join()}`;
-  if (cache.has(key)) return cache.get(key);
+/** The weather a Pokémon's own moves are used in. */
+const weatherOf = (state, attacker) => (attacker?.ability === 'megasol' ? 'sunnyday' : state.weather?.id);
+
+/** The type a move has when this Pokémon ({ species, ability }) uses it now. */
+function typeOf(moveId, attacker, state) {
   const move = dex.moves.get(moveId);
-  let result = null;
-  if (move.category !== 'Status') {
-    const types = defenderTypes.map(title);
-    result = moveId === 'struggle' ? 1 : typeMultiplier(move.type, types);
-    if (moveId === 'freezedry' && types.includes('Water')) result *= 4;
-    if (moveId === 'flyingpress') result *= typeMultiplier('Flying', types);
-    if (move.ohko || move.damage || move.damageCallback) result = result === 0 ? 0 : 1;
-  }
-  cache.set(key, result);
+  if (moveId === 'weatherball') return WEATHER_TYPES[weatherOf(state, attacker)] ?? CHANGES_NORMAL[attacker.ability] ?? 'normal';
+  if (moveId === 'terrainpulse') return state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean) ?? CHANGES_NORMAL[attacker.ability] ?? 'normal';
+  if (moveId === 'ragingbull') return RAGING_BULL_TYPES[attacker.species] ?? 'normal';
+  if (moveId === 'aurawheel') return attacker.species === 'morpekohangry' ? 'dark' : 'electric';
+  if (moveId === 'struggle' || !move.exists) return 'normal';
+  if (attacker.ability === 'liquidvoice' && move.flags.sound) return 'water';
+  const type = move.type.toLowerCase();
+  return type === 'normal' && move.category !== 'Status' ? CHANGES_NORMAL[attacker.ability] ?? type : type;
+}
+
+/**
+ * How well a move works against a Pokémon's types: 0, 0.25, 0.5, 1, 2 or 4, or
+ * null for moves that deal no damage. The defender's ability is left out on
+ * purpose, because showing its effect would give away one not yet seen.
+ */
+function effectivenessOf(moveId, attacker, defenderTypes, state) {
+  const move = dex.moves.get(moveId);
+  // A Pokémon that has to rest is offered a move that doesn't exist, "recharge".
+  if (move.category === 'Status' || !move.exists) return null;
+  if (moveId === 'struggle') return 1;
+  const type = title(typeOf(moveId, attacker, state));
+  let types = defenderTypes.map(title);
+  if (attacker.ability === 'scrappy' && ['Normal', 'Fighting'].includes(type)) types = types.filter((entry) => entry !== 'Ghost');
+  if (type === 'Ground' && state.fields.some(({ id }) => id === 'gravity')) types = types.filter((entry) => entry !== 'Flying');
+  let result = typeMultiplier(type, types);
+  if (moveId === 'freezedry' && types.includes('Water')) result *= 4;
+  if (moveId === 'flyingpress') result *= typeMultiplier('Flying', types);
+  if (move.ohko || move.damage || move.damageCallback) return result === 0 ? 0 : 1;
   return result;
 }
 
-module.exports = { matchup, typeMultiplier };
+module.exports = { typeMultiplier, CHANGES_NORMAL, typeOf, weatherOf, effectivenessOf };

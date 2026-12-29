@@ -1,5 +1,5 @@
 const { dex } = require('./dex');
-const { matchup, typeMultiplier } = require('./matchup');
+const { CHANGES_NORMAL, typeOf, weatherOf, effectivenessOf } = require('./matchup');
 
 /**
  * Average damage of a move from what one player can know, near enough to rank
@@ -24,7 +24,6 @@ const TYPE_BOOSTS = {
   fairyaura: { fairy: 4 / 3 },
 };
 const PINCH = { blaze: 'fire', torrent: 'water', overgrow: 'grass', swarm: 'bug' };
-const CHANGES_NORMAL = { pixilate: 'fairy', aerilate: 'flying', refrigerate: 'ice', dragonize: 'dragon' };
 const FLAG_BOOSTS = { toughclaws: ['contact', 1.3], ironfist: ['punch', 1.2], strongjaw: ['bite', 1.5], megalauncher: ['pulse', 1.5], sharpness: ['slicing', 1.5], punkrock: ['sound', 1.3] };
 const TYPE_ITEMS = {
   silkscarf: 'normal', charcoal: 'fire', mysticwater: 'water', magnet: 'electric', miracleseed: 'grass', nevermeltice: 'ice', blackbelt: 'fighting',
@@ -34,7 +33,6 @@ const TYPE_ITEMS = {
 const TERRAIN_TYPES = { electricterrain: 'electric', grassyterrain: 'grass', psychicterrain: 'psychic' };
 const SPEED_WEATHER = { swiftswim: 'raindance', chlorophyll: 'sunnyday', sandrush: 'sandstorm', slushrush: 'snowscape' };
 
-const weatherOf = (state, attacker) => (attacker?.ability === 'megasol' ? 'sunnyday' : state.weather?.id);
 const hasField = (state, id) => state.fields.some((field) => field.id === id);
 const isGrounded = (pokemon) => !pokemon.types.includes('flying') && !['levitate', 'eelevate'].includes(pokemon.ability) && pokemon.item !== 'airballoon';
 const weightOf = (pokemon) => dex.species.get(pokemon.species).weighthg / 10;
@@ -85,20 +83,12 @@ function powerOf(move, attacker, defender, state) {
   }
 }
 
-function typeOf(move, attacker, state) {
-  if (move.id === 'weatherball') return { sunnyday: 'fire', raindance: 'water', sandstorm: 'rock', snowscape: 'ice' }[weatherOf(state, attacker)] ?? 'normal';
-  const type = move.type.toLowerCase();
-  return type === 'normal' && CHANGES_NORMAL[attacker.ability] ? CHANGES_NORMAL[attacker.ability] : type;
-}
-
 function estimate(moveId, attacker, defender, state) {
   const move = dex.moves.get(moveId);
   if (move.category === 'Status') return 0;
-  const type = typeOf(move, attacker, state);
+  const type = typeOf(moveId, attacker, state);
   const defenderAbility = attacker.ability === 'moldbreaker' ? null : defender.ability;
-  let effectiveness = type === move.type.toLowerCase() ? matchup(moveId, defender.types) : typeMultiplier(title(type), defender.types.map(title));
-  // Scrappy and the like: Normal and Fighting moves reach Ghosts.
-  if (!effectiveness && attacker.ability === 'scrappy' && ['normal', 'fighting'].includes(type)) effectiveness = matchup(moveId, defender.types.filter((entry) => entry !== 'ghost'));
+  const effectiveness = effectivenessOf(moveId, attacker, defender.types, state);
   if (!effectiveness) return 0;
   if (IMMUNE[defenderAbility] === type || (type === 'ground' && defender.item === 'airballoon')) return 0;
   if (defenderAbility === 'soundproof' && move.flags.sound) return 0;

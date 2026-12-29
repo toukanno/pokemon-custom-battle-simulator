@@ -4,7 +4,7 @@ const { dex, format } = require('./dex');
 const { BattleLog } = require('./battleLog');
 const { TEAM_SIZE, PICK_SIZE, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
-const { matchup } = require('./matchup');
+const { typeOf, effectivenessOf } = require('./matchup');
 const cpu = require('./cpu');
 
 /**
@@ -38,7 +38,7 @@ function decode(token) {
     return null;
   }
   const isChoice = (choice) => typeof choice === 'string' && /^(team [1-6]{3}|move [a-z0-9]+( mega)?|switch [1-6])$/.test(choice);
-  const isTurn = (turn) => turn && ['select', 'turn'].includes(turn.phase) && Boolean(readTime(turn)) &&
+  const isTurn = (turn) => turn && ['select', 'turn', 'switch'].includes(turn.phase) && Boolean(readTime(turn)) &&
     Array.isArray(turn.choices) && turn.choices.every((entry) => Array.isArray(entry) && ['p1', 'p2'].includes(entry[0]) && isChoice(entry[1]));
   const valid = match?.version === VERSION &&
     Array.isArray(match.seed) && match.seed.length === 4 && match.seed.every((part) => Number.isInteger(part) && part >= 0 && part < 65536) &&
@@ -60,7 +60,7 @@ class Table {
       p1: { name: 'player', team: toSimulatorTeam(match.player) },
       p2: { name: 'opponent', team: toSimulatorTeam(match.opponent) },
     }, dex);
-    this.logs = { p1: new BattleLog('p1'), p2: new BattleLog('p2') };
+    this.logs = { p1: new BattleLog('p1', match.player), p2: new BattleLog('p2', match.opponent) };
     this.readPosition = 0;
     this.result = null;
     for (const turn of match.turns) {
@@ -137,7 +137,8 @@ function describeOwnTeam(table) {
       index, boosts, effects,
       hp: pokemon.hp, maxHp: pokemon.maxhp, status: pokemon.fainted ? null : pokemon.status || null, fainted: pokemon.fainted,
       item: pokemon.item || null, ability: pokemon.ability,
-      stats: { ...pokemon.storedStats },
+      // A copied Pokémon's exact stats would give away its points and nature.
+      stats: { ...(pokemon.transformed ? pokemon.baseStoredStats : pokemon.storedStats) },
       moves: pokemon.moveSlots.map((slot) => ({ id: slot.id, pp: slot.pp, maxPp: slot.maxpp })),
     };
   });
@@ -159,6 +160,8 @@ function describeOptions(table) {
   const [active] = request.active;
   const { state } = table.logs.p1;
   const opponent = state.opponent.team[state.opponent.active];
+  const [{ species, ability }] = side.active;
+  const own = { species: species.id, ability };
   return {
     type: 'move',
     canMega: Boolean(active.canMegaEvo),
@@ -166,7 +169,8 @@ function describeOptions(table) {
     switches: active.trapped ? [] : bench,
     moves: active.moves.map((move) => ({
       id: move.id, pp: move.pp ?? null, maxPp: move.maxpp ?? null, disabled: Boolean(move.disabled),
-      effectiveness: opponent && !opponent.fainted ? matchup(move.id, opponent.types) : null,
+      type: typeOf(move.id, own, state),
+      effectiveness: opponent && !opponent.fainted ? effectivenessOf(move.id, own, opponent.types, state) : null,
     })),
   };
 }
@@ -294,7 +298,9 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
     return respond(next, new Table(next));
   }
 
-  const phase = table.request('p1').teamPreview ? 'select' : 'turn';
+  const request = table.request('p1');
+  if (!request) throw new MatchError(400, '対戦の履歴が正しくありません。');
+  const phase = request.teamPreview ? 'select' : request.forceSwitch ? 'switch' : 'turn';
   const { ms, elapsed, late } = measure(time, phase, describeClock(readClock(match.turns)), action.type === 'timeout');
   const turn = { phase, ms, elapsed, ...(late && { idle: true }), choices: [] };
   const next = { ...match, turns: [...match.turns, turn] };
