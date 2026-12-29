@@ -1,60 +1,57 @@
-const { buildCatalog, buildBattlePreview, buildTurnSimulation } = require('../server');
+const { createServer } = require('../server');
+const handler = require('../api/index');
+const { TEAM } = require('./champions/helpers');
 
-describe('server helpers', () => {
-  test('buildCatalog exposes pokedex entries with BST', () => {
-    const catalog = buildCatalog();
-    const charizard = catalog.find((entry) => entry.id === 'charizard');
+describe('the HTTP server', () => {
+  let server;
+  let base;
+  beforeAll(async () => {
+    server = createServer();
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  afterAll(() => new Promise((resolve) => { server.close(resolve); }));
 
-    expect(Array.isArray(catalog)).toBe(true);
-    expect(charizard).toBeDefined();
-    expect(charizard.baseStatTotal).toBe(534);
-    expect(charizard.moveOptions.length).toBeGreaterThan(0);
+  const post = (path, body) => fetch(base + path, { method: 'POST', body });
+
+  test('plays a match over HTTP', async () => {
+    const started = await post('/api/champions/start', JSON.stringify({ team: TEAM }));
+    expect(started.status).toBe(200);
+    expect(started.headers.get('cache-control')).toBe('no-store');
+    const { battleId } = await started.json();
+    const turn = await post('/api/champions/turn', JSON.stringify({ battleId, action: { type: 'select', order: [0, 1, 2] } }));
+    expect((await turn.json()).options.type).toBe('move');
   });
 
-  test('buildBattlePreview returns intel for valid teams', () => {
-    const result = buildBattlePreview({
-      playerTeam: [
-        { species: 'charizard', moves: ['flamethrower', 'dragonClaw', 'earthquake', 'protect'] },
-      ],
-      opponentTeam: [
-        { species: 'venusaur', moves: ['leafBlade', 'toxic', 'recover', 'earthquake'] },
-      ],
-    });
-
-    expect(result.statusCode).toBe(200);
-    expect(result.payload.battleState.turn).toBe(0);
-    expect(result.payload.intel.bestMoves[0].moveId).toBe('flamethrower');
+  test('answers bad requests without failing', async () => {
+    expect((await post('/api/champions/start', '{')).status).toBe(400);
+    expect((await post('/api/champions/start', '[]')).status).toBe(400);
+    expect((await post('/api/champions/start', 'x'.repeat(1_000_001))).status).toBe(413);
+    expect((await post('/api/champions/constructor', '{}')).status).toBe(404);
+    expect((await fetch(`${base}/api/champions/start`)).status).toBe(404);
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+    expect((await fetch(`${base}/`, { method: 'DELETE' })).status).toBe(405);
   });
 
-  test('buildTurnSimulation executes one turn and returns log', () => {
-    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
-
-    const result = buildTurnSimulation({
-      playerTeam: [
-        { species: 'pikachu', moves: ['quickAttack', 'thunderbolt', 'ironTail', 'protect'] },
-      ],
-      opponentTeam: [
-        { species: 'gengar', moves: ['shadowBall', 'thunderbolt', 'toxic', 'protect'] },
-      ],
-      playerAction: { type: 'move', moveId: 'quickAttack' },
-      opponentAction: { type: 'move', moveId: 'shadowBall' },
-    });
-
-    randomSpy.mockRestore();
-
-    expect(result.statusCode).toBe(200);
-    expect(result.payload.battleState.turn).toBe(1);
-    expect(result.payload.log).toContain('Pikachu used Quick Attack!');
-    expect(result.payload.log.some((entry) => entry.includes('damage'))).toBe(true);
+  test('serves nothing outside the public files', async () => {
+    for (const path of ['/server.js', '/package.json', '/..%2fpackage.json', '/src/champions/match.js']) {
+      expect((await fetch(base + path)).status).toBe(404);
+    }
   });
+});
 
-  test('buildBattlePreview rejects invalid team payload', () => {
-    const result = buildBattlePreview({
-      playerTeam: [{ species: 'missingno', moves: ['tackle'] }],
-      opponentTeam: [{ species: 'pikachu', moves: ['thunderbolt'] }],
-    });
-
-    expect(result.statusCode).toBe(400);
-    expect(result.payload.error).toMatch(/Invalid team payload/);
-  });
+test('the Vercel function answers like the server', async () => {
+  const call = async (request) => {
+    const answer = { headers: {} };
+    const response = {
+      setHeader: (name, value) => { answer.headers[name] = value; },
+      status: (code) => { answer.status = code; return response; },
+      json: (payload) => { answer.payload = payload; return response; },
+    };
+    await handler(request, response);
+    return answer;
+  };
+  expect(await call({ method: 'POST', url: '/api/champions/random-team', body: {} })).toMatchObject({ status: 200 });
+  expect(await call({ method: 'POST', url: '/api/champions/start', body: '{' })).toMatchObject({ status: 400 });
+  expect(await call({ method: 'POST', url: '/api/champions/turn', body: { battleId: 'x' } })).toMatchObject({ status: 400 });
 });

@@ -2,7 +2,7 @@
   "name": "pokemon-custom-battle-simulator",
   "version": "1.0.0",
   "description": "A custom Pokemon battle simulator",
-  "main": "src/index.js",
+  "main": "src/battleApi.js",
   "scripts": {
     "test": "jest",
     "test:coverage": "jest --coverage",

@@ -23,14 +23,14 @@
 ├─ server.js                      # 手元で動かす HTTP サーバー
 ├─ src/
 │  ├─ battleApi.js                # API の振り分け
-│  ├─ champions/                  # 今の対戦
-│  │  ├─ match.js                 # 対戦の進行と battleId
-│  │  ├─ battleLog.js             # 見せてよい情報と日本語の文
-│  │  ├─ clock.js                 # 時間制限
-│  │  ├─ team.js                  # 編成の検査とおまかせ編成
-│  │  ├─ cpu.js                   # CPU の行動
-│  │  └─ data.json                # 自動生成のデータ
-│  └─ ...                         # 以前の自作エンジン
+│  └─ champions/
+│     ├─ match.js                 # 対戦の進行と battleId
+│     ├─ battleLog.js             # 見せてよい情報と日本語の文
+│     ├─ battleText.js            # 決まった言い回し
+│     ├─ clock.js                 # 時間制限
+│     ├─ team.js                  # 編成の検査とおまかせ編成
+│     ├─ cpu.js                   # CPU の行動
+│     └─ data.json                # 自動生成のデータ
 ├─ scripts/generate-champions-data.js
 └─ tests/
 ```
@@ -81,7 +81,7 @@ Node.js 22.12 以上でセットアップし、起動後に `http://localhost:30
 
 どちらも、次の `battleId`、盤面 `view`、できる行動 `options`、残り時間 `clock`、演出用の `events`、結果 `result` を返します。
 
-以前の対戦の API（`/api/battle/*`、`/api/pokedex`、`/api/moves`、`/api/teams/validate`）はまだ残っていますが、画面からは使っていません。
+使えない行動には 409 を返します。相手の特性で交代できないときは `details.trapped`、技が封じられているときは `details.disabled` に技の ID が入ります。
 
 ## 開発コマンド
 
