@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
-import { PICK_SIZE, megaForms } from '../utils/champions';
+import { PICK_SIZE, megaForms, spriteUrls } from '../utils/champions';
 import { typeJa } from '../utils/ja';
 import { stageImage, stageOf } from '../utils/stages';
 import useDecisionClock from '../utils/useDecisionClock';
-import './SelectionScreen.css';
 
 // What the server worked out from types alone: 2 is as good as it gets, -2 as bad.
 const MATCHUPS = [
@@ -33,6 +32,14 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
   const locked = busy || expired;
   useEffect(() => { onExpire.current = (ms) => onDecide({ type: 'timeout', order, ms }); });
   const { player, opponent } = match.view;
+
+  // The battle shows the team from behind, so those pictures are fetched meanwhile.
+  useEffect(() => {
+    for (const { species, item } of match.view.player.team) {
+      const mega = megaForms(data, species).find(({ stone }) => stone === item)?.form;
+      for (const { sprite } of [data.species[species], mega].filter(Boolean)) new Image().src = spriteUrls(sprite, true)[0];
+    }
+  }, [data, match.view.player.team]);
 
   const matchups = hints ? match.options?.matchups : null;
 

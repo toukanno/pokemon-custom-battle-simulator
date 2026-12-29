@@ -48,9 +48,9 @@ export const megaForms = (data, speciesId) => Object.entries(data.items)
 
 export const totalPoints = (points) => Object.values(points).reduce((sum, value) => sum + value, 0);
 
-// PokeAPI's pictures. GitHub turns a visitor away for a while after many of them
-// at once, so a CDN that serves the same repository comes second.
-const SPRITE_HOSTS = ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites', 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites'];
+// PokeAPI's pictures, from a CDN that serves their repository. GitHub itself comes
+// second: it is slower, and turns a visitor away after many pictures at once.
+const SPRITE_HOSTS = ['https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites'];
 const from = (path) => SPRITE_HOSTS.map((host) => `${host}/${path}.png`);
 /** Where to look for a picture, one address after the other. Not every Pokémon has a back view. */
 export const spriteUrls = (id, back = false) => [...(back ? from(`pokemon/back/${id}`) : []), ...from(`pokemon/${id}`), '/battle-mark.svg'];
