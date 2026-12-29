@@ -1,5 +1,6 @@
 const { dex, createValidator } = require('./dex');
 const data = require('./data.json');
+const { RANKING } = require('./usage');
 
 const TEAM_SIZE = { min: 3, max: 6 };
 const PICK_SIZE = 3;
@@ -89,27 +90,53 @@ function shuffle(list, random) {
   return result;
 }
 
-/** A random legal team built from each species' default set. */
-function createRandomTeam(random = Math.random) {
+const megaStones = new Map();
+for (const [id, item] of Object.entries(data.items)) {
+  for (const species of Object.keys(item.mega ?? {})) megaStones.set(species, [...(megaStones.get(species) ?? []), id]);
+}
+const rankOf = new Map(RANKING.map((entry, index) => [entry.species, { ...entry, rank: index + 1 }]));
+// Without these the set makes no sense, so there is no replacement for them.
+const ESSENTIAL_ITEMS = new Set(['toxicorb', 'flameorb', 'lightclay']);
+
+/** The stone a species usually holds, and how many of its users, in percent, have one. */
+function usualStone(speciesId) {
+  const stones = megaStones.get(speciesId) ?? [];
+  const usual = rankOf.get(speciesId);
+  if (!stones.length) return { stones, share: 0 };
+  if (usual?.item === 'mega') return { stones, stone: stones[0], share: usual.share };
+  return stones.includes(usual?.item) ? { stones, stone: usual.item, share: usual.share } : { stones, stone: stones[0], share: 10 };
+}
+
+/**
+ * A random legal team built from each species' default sets. Species that are
+ * used more come up more often: `likeness` 0 draws all alike, and the higher
+ * it is, the more a team resembles those of ranked matches.
+ */
+function createRandomTeam(random = Math.random, likeness = 1) {
   const team = [];
   const numbers = new Set();
   const items = new Set();
-  const megaStones = new Map();
-  for (const [id, item] of Object.entries(data.items)) {
-    for (const species of Object.keys(item.mega ?? {})) megaStones.set(species, [...(megaStones.get(species) ?? []), id]);
-  }
+  // Drawing without replacement, weighted by rank.
+  const order = Object.entries(data.species)
+    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((rankOf.get(entry[0])?.rank ?? RANKING.length) + 8) ** likeness }))
+    .sort((a, b) => a.key - b.key).map(({ entry }) => entry);
 
-  for (const [speciesId, species] of shuffle(Object.entries(data.species), random)) {
+  for (const [speciesId, species] of order) {
     if (team.length === TEAM_SIZE.max) break;
     const { items: preferred, ...set } = species.set;
-    const total = species.stats.reduce((sum, value) => sum + value, 0);
-    const stones = megaStones.get(speciesId) ?? [];
+    const { stones, stone, share } = usualStone(speciesId);
     const needsMega = !team.some(({ item }) => data.items[item]?.mega);
-    if (numbers.has(species.num) || set.moves.length < 4 || (total < 480 && !(needsMega && stones.length))) continue;
+    if (numbers.has(species.num) || set.moves.length < 4) continue;
     // The last place is kept for a Pokémon that can Mega Evolve.
-    if (team.length === TEAM_SIZE.max - 1 && needsMega && !stones.length) continue;
-    const pool = needsMega && stones.length ? shuffle(stones, random) : [...preferred, 'leftovers', 'sitrusberry', 'focussash', 'lumberry', 'scopelens', 'shellbell'];
-    const item = pool.find((id) => !items.has(id));
+    const last = team.length === TEAM_SIZE.max - 1;
+    if (last && needsMega && !stones.length) continue;
+    // Nearly always seen with its stone, and the team already has one.
+    if (!needsMega && share >= 80) continue;
+    const roll = random() * 100;
+    const mega = !needsMega || !stones.length ? null : roll < share || (last && stones.length === 1) ? stone
+      : stones.length > 1 && (last || share >= 60) ? stones.find((id) => id !== stone) : null;
+    const item = mega ?? [...preferred, ...(ESSENTIAL_ITEMS.has(preferred[0]) ? [] : ['leftovers', 'sitrusberry', 'focussash', 'lumberry', 'scopelens', 'shellbell'])]
+      .find((id) => !items.has(id));
     if (!item) continue;
     numbers.add(species.num);
     items.add(item);

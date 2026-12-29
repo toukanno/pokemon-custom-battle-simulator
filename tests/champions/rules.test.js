@@ -3,6 +3,7 @@ const { dex, format } = require('../../src/champions/dex');
 const { checkTeam, createRandomTeam, toSimulatorTeam } = require('../../src/champions/team');
 const { effectivenessOf, isBlocked } = require('../../src/champions/matchup');
 const data = require('../../src/champions/data.json');
+const { RANKING, commonSet } = require('../../src/champions/usage');
 const { TEAM, member, seededRandom } = require('./helpers');
 
 const change = (index, patch) => TEAM.map((entry, i) => (i === index ? { ...entry, ...patch } : entry));
@@ -159,6 +160,9 @@ describe('data', () => {
     for (const [species, { set: { items, ...set } }] of Object.entries(data.species)) {
       const others = TEAM.filter((entry) => data.species[entry.species].num !== data.species[species].num && entry.item !== items[0]).slice(0, 2);
       expect([species, checkTeam([{ species, item: items[0], ...set }, ...others]).errors]).toEqual([species, undefined]);
+      for (const [stone, megaSet] of Object.entries(data.species[species].megaSets ?? {})) {
+        expect([stone, checkTeam([{ species, item: stone, ...megaSet }, ...others.map((entry) => ({ ...entry, item: null }))]).errors]).toEqual([stone, undefined]);
+      }
     }
   });
 
@@ -201,18 +205,46 @@ test('a matchup counts only abilities and items that were seen', () => {
   expect(isBlocked('flamethrower', me, { ability: 'levitate', item: null }, calm)).toBe(false);
 });
 
+const PIVOTS = ['uturn', 'voltswitch', 'flipturn']; // used to leave, not for their damage
+
 test('default sets fit the Pokémon', () => {
   for (const [id, { set, types, moves }] of Object.entries(data.species)) {
     const attacks = set.moves.map((move) => data.moves[move]).filter(({ category }) => category !== 'status');
-    if (id !== 'ditto') expect([id, attacks.length >= 2]).toEqual([id, true]);
-    const stat = set.points.atk ? 'physical' : 'special';
-    expect([id, attacks.every(({ category }) => category === stat || id === 'ditto')]).toEqual([id, true]);
+    if (id !== 'ditto') expect([id, attacks.length >= 1]).toEqual([id, true]);
+    // The nature never lowers what the set attacks with.
+    const { minus } = dex.natures.get(set.nature);
+    if (!commonSet(id)) expect([id, attacks.some(({ category }, index) => !PIVOTS.includes(set.moves[index]) && category === { atk: 'physical', spa: 'special' }[minus])]).toEqual([id, false]);
     if (types.includes('ghost')) expect(set.moves).not.toContain('curse');
     expect(set.moves).toHaveLength(Math.min(4, moves.length));
   }
   expect(data.species.azumarill.set).toMatchObject({ ability: 'hugepower', points: { atk: 32 } });
   expect(data.species.aegislash.set.moves).toContain('kingsshield');
   expect(data.species.pidgeot.megaSets.pidgeotite.points.spa).toBe(32);
+  // What ranked matches are built around.
+  expect(data.species.kingambit.set).toMatchObject({ ability: 'supremeoverlord', moves: expect.arrayContaining(['suckerpunch']) });
+  expect(data.species.gliscor.set).toMatchObject({ ability: 'poisonheal', items: ['toxicorb'] });
+  expect(data.species.skarmory.set).toMatchObject({ nature: 'impish', points: { hp: 32, def: 32 } });
+  // A Choice item or an Assault Vest leaves no room for status moves.
+  for (const [id, { set }] of Object.entries(data.species)) {
+    if (!['choiceband', 'choicespecs', 'choicescarf', 'assaultvest'].includes(set.items[0]) || ['ditto', 'gholdengo'].includes(id)) continue;
+    expect([id, set.moves.filter((move) => data.moves[move].category === 'status')]).toEqual([id, []]);
+  }
+});
+
+test('the more a random team follows the ranking, the more of the top it has', () => {
+  const top = new Set(RANKING.slice(0, 30).map(({ species }) => species));
+  const random = seededRandom(7);
+  const share = (likeness) => {
+    const teams = Array.from({ length: 60 }, () => createRandomTeam(random, likeness));
+    for (const team of teams) {
+      expect(checkTeam(team).errors).toBeUndefined();
+      expect(team.filter(({ item }) => data.items[item].mega)).toHaveLength(1);
+    }
+    return teams.flat().filter(({ species }) => top.has(species)).length / teams.length;
+  };
+  const [any, usual, strong] = [0, 1, 1.5].map(share);
+  expect(usual).toBeGreaterThan(any + 0.8);
+  expect(strong).toBeGreaterThan(usual + 0.5);
 });
 
 test('the matchup shown follows abilities, forms, the weather and Gravity', () => {

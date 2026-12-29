@@ -50,8 +50,10 @@ export const backSpriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/
 export const itemSpriteUrl = (name) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${name}.png`;
 
 export function createMember(data, speciesId, team) {
-  const { items, ...set } = data.species[speciesId].set;
+  const { stone, megaSets, set: { items, ...set } } = data.species[speciesId];
   const taken = team.map(({ item }) => item);
+  // Only one can Mega Evolve in a match, so only the first gets its stone.
+  if (stone && !taken.some((item) => data.items[item]?.mega)) return { species: speciesId, item: stone, ...structuredClone(megaSets[stone]) };
   return { species: speciesId, item: items.find((id) => !taken.includes(id)) ?? null, ...structuredClone(set) };
 }
 
