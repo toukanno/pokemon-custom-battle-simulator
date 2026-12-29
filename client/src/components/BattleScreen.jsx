@@ -94,7 +94,7 @@ function promptFor(match, plan = []) {
  * { total, auto, load(step), onPlay(match) }. With `shared` one of two people at
  * the same device chooses, or both watch: { label, onWatched, onChoose(action) }.
  */
-export default function BattleScreen({ data, stage, initialMatch, review = null, shared = null, replaces = false, onProgress, onLeave, onEnd }) {
+export default function BattleScreen({ data, stage, initialMatch, review = null, shared = null, series = null, replaces = false, onProgress, onLeave, onEnd }) {
   const [match, setMatch] = useState(initialMatch);
   const [scene, setScene] = useState(initialMatch.events[0]?.state ?? initialMatch.view);
   const [panel, setPanel] = useState('menu');
@@ -476,7 +476,7 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
                     {advice.revision !== match.revision && <button type="button" disabled={advice.used >= HINTS} onClick={ask}>ヒントを聞く（残り{HINTS - advice.used}回）</button>}
                   </div>
                 )}
-                <BattleDetails data={data} view={match.view} />
+                <BattleDetails data={data} view={match.view} series={series} />
                 <BackButton onClick={() => open('menu')} />
               </>
             )}

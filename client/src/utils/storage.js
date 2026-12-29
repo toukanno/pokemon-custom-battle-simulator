@@ -98,6 +98,10 @@ export function storePast(entry) {
   return list;
 }
 
+const LENGTH = 'champions-length';
+export const readLength = () => (read(LENGTH) === 'series' ? 'series' : 'single');
+export const storeLength = (length) => write(LENGTH, length);
+
 const QUIZ = 'champions-quiz';
 
 /** What was answered in the quiz: { [scene]: whether it was the best choice }. */
