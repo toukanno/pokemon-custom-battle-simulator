@@ -312,6 +312,7 @@
 .arena-move-info { display: flex; flex-wrap: wrap; column-gap: .6em; }
 .arena-move-info span { white-space: nowrap; }
 .arena-controls .arena-move-note { grid-column: 1 / -1; color: var(--text-2); font-size: .78rem; font-weight: 400; line-height: 1.45; }
+.arena-damage { display: block; color: var(--accent-ink); font-weight: 700; }
 .arena-matchup { align-self: start; justify-self: end; padding: 0 .5em; border-radius: 4px; background: var(--match-even); color: #fff; font-size: max(10.5px, .7em); white-space: nowrap; }
 .arena-matchup.great { background: var(--match-great); color: #fff; }
 .arena-matchup.good { background: var(--match-good); color: var(--ink); }

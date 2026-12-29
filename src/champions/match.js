@@ -7,6 +7,7 @@ const { STYLES, DEFAULT_STYLE, isStyle, checkTeam, toSimulatorTeam, createRandom
 const { describeSlots, writeChoice, plainChoices } = require('./doubles');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
 const { IMMUNE, typeOf, typeMultiplier, effectivenessOf, isBlocked } = require('./matchup');
+const { damageHint } = require('./hint');
 const cpu = require('./cpu');
 const cpuDoubles = require('./cpuDoubles');
 
@@ -226,6 +227,7 @@ function describeOptions(table) {
       id: move.id, pp: move.pp ?? null, maxPp: move.maxpp ?? null, disabled: Boolean(move.disabled),
       type: typeOf(move.id, own, state),
       effectiveness: opponent && !opponent.fainted ? shownEffectiveness(move.id, own, opponent, state) : null,
+      damage: damageHint(move.id, pokemon, state.player.team[state.player.active], opponent, state),
     })),
   };
 }

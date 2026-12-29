@@ -1,3 +1,4 @@
+const { damageHint } = require('./hint');
 const { typeOf, effectivenessOf, isBlocked } = require('./matchup');
 
 /**
@@ -10,6 +11,7 @@ const { typeOf, effectivenessOf, isBlocked } = require('./matchup');
 
 // Moves of these kinds are aimed by hand. All the others know where they go.
 const AIMED = new Set(['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf']);
+const SPREAD = new Set(['allAdjacent', 'allAdjacentFoes']); // these hit everyone, each for less
 const PLACES = [0, 1];
 const other = (position) => 1 - position;
 
@@ -66,12 +68,14 @@ function describeSlots(table, sideId) {
     const types = pokemon.getTypes().map((type) => type.toLowerCase());
     const user = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types, tera: pokemon.terastallized?.toLowerCase(), effects: shown.player[position]?.effects };
     const moves = active.moves.map((move) => {
-      const places = placesFor(move.target, position, isThere).map((place) => {
+      const reach = placesFor(move.target, position, isThere);
+      const places = reach.map((place) => {
         const target = shown[place.side][place.position];
         const effectiveness = effectivenessOf(move.id, user, target, state);
         // Telepathy and the like keep an ally's attack away. The own side is known.
         const safe = place.side === 'player' && effectiveness && target.ability === 'telepathy';
-        return { ...place, effectiveness: effectiveness && (safe || isBlocked(move.id, user, target, state)) ? 0 : effectiveness };
+        const hint = place.side === 'opponent' && damageHint(move.id, pokemon, shown.player[position], target, state, { doubles: true, shared: SPREAD.has(move.target) && reach.length > 1 });
+        return { ...place, ...(hint && { damage: hint }), effectiveness: effectiveness && (safe || isBlocked(move.id, user, target, state)) ? 0 : effectiveness };
       });
       return {
         id: move.id, pp: move.pp ?? null, maxPp: move.maxpp ?? null, disabled: Boolean(move.disabled),
