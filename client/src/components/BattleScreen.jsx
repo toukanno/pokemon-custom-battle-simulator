@@ -323,7 +323,7 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
               <section key={side} aria-label={side === 'player' ? '自分のポケモン' : '相手のポケモン'}>
                 {members.map((member, i) => member && <Combatant key={i} member={member} side={side} position={i} effect={effect?.side === side && (effect.position ?? 0) === i ? effect : null} />)}
                 <div className={`arena-huds ${side}`}>
-                  {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'} choosing={places > 1 && phase === 'choosing' && !result && !review && side === 'player' && i === place}
+                  {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'} choosing={places > 1 && phase === 'choosing' && !result && side === 'player' && i === place}
                     party={i === members.findIndex(Boolean) ? partyOf(scene[side], picks, side === 'player' && match.view.player.team) : null} />)}
                 </div>
               </section>
