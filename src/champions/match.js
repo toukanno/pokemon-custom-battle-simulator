@@ -1,6 +1,7 @@
 const { randomInt } = require('node:crypto');
 const { Battle, extractChannelMessages } = require('@pkmn/sim');
-const { dex, format } = require('./dex');
+const { RULES } = require('./dex');
+const { DEFAULT_POOL, isPool } = require('./catalog');
 const { BattleLog } = require('./battleLog');
 const { TEAM_SIZE, PICK_SIZE, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
@@ -37,16 +38,16 @@ function decode(token) {
   } catch {
     return null;
   }
-  const isChoice = (choice) => typeof choice === 'string' && /^(team [1-6]{3}|move [a-z0-9]+( mega)?|switch [1-6])$/.test(choice);
+  const isChoice = (choice) => typeof choice === 'string' && /^(team [1-6]{3}|move [a-z0-9]+( mega| terastallize)?|switch [1-6])$/.test(choice);
   const isTurn = (turn) => turn && ['select', 'turn', 'switch'].includes(turn.phase) && Boolean(readTime(turn)) &&
     Array.isArray(turn.choices) && turn.choices.every((entry) => Array.isArray(entry) && ['p1', 'p2'].includes(entry[0]) && isChoice(entry[1]));
   const valid = match?.version === VERSION &&
     Array.isArray(match.seed) && match.seed.length === 4 && match.seed.every((part) => Number.isInteger(part) && part >= 0 && part < 65536) &&
-    cpu.isDifficulty(match.difficulty) && [undefined, true].includes(match.forfeited) &&
+    (match.pool === undefined || isPool(match.pool)) && cpu.isDifficulty(match.difficulty) && [undefined, true].includes(match.forfeited) &&
     Array.isArray(match.turns) && match.turns.every(isTurn) &&
     match.turns.reduce((sum, turn) => sum + turn.choices.length, 0) <= MAX_CHOICES;
   if (!valid) return null;
-  const [player, opponent] = [checkTeam(match.player), checkTeam(match.opponent)];
+  const [player, opponent] = [checkTeam(match.player, match.pool), checkTeam(match.opponent, match.pool)];
   if (player.errors || opponent.errors) return null;
   return { ...match, player: player.team, opponent: opponent.team };
 }
@@ -55,6 +56,7 @@ function decode(token) {
 class Table {
   constructor(match) {
     this.match = match;
+    const { dex, format } = RULES[match.pool ?? DEFAULT_POOL];
     this.battle = new Battle({
       formatid: format.id, format, seed: match.seed.join(','),
       p1: { name: 'player', team: toSimulatorTeam(match.player) },
@@ -145,6 +147,7 @@ function describeOwnTeam(table) {
       index, boosts, effects,
       hp: pokemon.hp, maxHp: pokemon.maxhp, status: pokemon.fainted ? null : pokemon.status || null, fainted: pokemon.fainted,
       item: pokemon.item || null, ability: pokemon.ability,
+      ...(table.match.pool === 'all' && { teraType: pokemon.teraType.toLowerCase() }),
       // A copied Pokémon's exact stats would give away its points and nature.
       stats: { ...(pokemon.transformed ? pokemon.baseStoredStats : pokemon.storedStats) },
       moves: pokemon.moveSlots.map((slot) => ({ id: slot.id, pp: slot.pp, maxPp: slot.maxpp })),
@@ -194,10 +197,11 @@ function describeOptions(table) {
   const { state } = table.logs.p1;
   const opponent = state.opponent.team[state.opponent.active];
   const [pokemon] = side.active;
-  const own = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()), effects: state.player.team[state.player.active]?.effects };
+  const own = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()), tera: pokemon.terastallized?.toLowerCase(), effects: state.player.team[state.player.active]?.effects };
   return {
     type: 'move',
     canMega: Boolean(active.canMegaEvo),
+    ...(active.canTerastallize && { canTera: active.canTerastallize.toLowerCase() }),
     trapped: Boolean(active.trapped),
     switches: active.trapped ? [] : bench,
     moves: active.moves.map((move) => ({
@@ -222,6 +226,7 @@ function respond(match, table, events = []) {
     battleId: encode(match),
     revision: match.turns.length,
     difficulty: match.difficulty,
+    pool: match.pool ?? DEFAULT_POOL,
     view: {
       turn: state.turn,
       weather: state.weather,
@@ -246,16 +251,17 @@ function respond(match, table, events = []) {
 // The stronger the CPU, the closer its team is to what ranked matches look like.
 const TEAM_LIKENESS = { easy: 0.3, normal: 1, hard: 1.5 };
 
-function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY } = {}, random = Math.random) {
+function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL } = {}, random = Math.random) {
+  if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
   if (!cpu.isDifficulty(difficulty)) throw new MatchError(400, '難易度が正しくありません。');
-  const player = checkTeam(team);
+  const player = checkTeam(team, pool);
   if (player.errors) throw new MatchError(400, player.errors[0], player.errors);
-  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty]) } : checkTeam(opponentTeam);
+  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty], pool) } : checkTeam(opponentTeam, pool);
   if (opponent.errors) throw new MatchError(400, opponent.errors[0], opponent.errors);
 
   const match = {
     version: VERSION, seed: Array.from({ length: 4 }, () => randomInt(65536)), difficulty,
-    player: player.team, opponent: opponent.team, turns: [],
+    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }),
   };
   return respond(match, new Table(match));
 }
@@ -279,7 +285,8 @@ function toChoice(table, action) {
     const move = options.moves.find(({ id }) => id === action.move);
     if (!move || move.disabled) throw new MatchError(400, 'その技は使えません。');
     if (action.mega && !options.canMega) throw new MatchError(400, '今はメガシンカできません。');
-    return `move ${move.id}${action.mega ? ' mega' : ''}`;
+    if (action.tera && !options.canTera) throw new MatchError(400, '今はテラスタルできません。');
+    return `move ${move.id}${action.mega ? ' mega' : action.tera ? ' terastallize' : ''}`;
   }
   throw new MatchError(400, 'その行動はできません。');
 }

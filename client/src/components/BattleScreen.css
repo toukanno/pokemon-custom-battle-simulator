@@ -130,7 +130,25 @@
 .arena-figure.raise, .arena-figure.heal { animation: arena-lift .42s ease both; }
 .arena-figure.switch, .arena-figure.form { animation: arena-arrive .52s cubic-bezier(.2,1.3,.4,1) both; }
 .arena-figure.faint { animation: arena-faint .85s ease-in both; }
-.arena-figure.mega { animation: arena-mega 1.7s ease both; }
+.arena-figure.mega, .arena-figure.tera { animation: arena-mega 1.7s ease both; }
+
+/* A Terastallized Pokémon stands among crystals in the colour of its new type. */
+.arena-model.terastallized img { filter: drop-shadow(0 0 .14em #fff) drop-shadow(0 0 .5em var(--tera)) saturate(1.2) brightness(1.06); }
+.arena-model.terastallized::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 4%;
+  bottom: -5%;
+  left: 4%;
+  height: 46%;
+  background: linear-gradient(105deg, #ffffffd9 0 12%, var(--tera) 34%, #ffffffa6 47%, var(--tera) 63%, #ffffffbf 80%, var(--tera));
+  clip-path: polygon(0 74%, 7% 38%, 13% 76%, 19% 14%, 27% 78%, 34% 48%, 40% 82%, 50% 60%, 59% 84%, 67% 42%, 73% 78%, 82% 6%, 88% 74%, 94% 34%, 100% 78%, 84% 100%, 16% 100%);
+  opacity: .82;
+  animation: arena-crystal 2.8s ease-in-out infinite;
+}
+@keyframes arena-crystal { 50% { opacity: .58; filter: brightness(1.25); } }
+.arena-hud-title .tera-badge { flex: none; padding: 0 .55em; border-radius: 3px; font-family: inherit; font-size: max(9.5px, .62em); letter-spacing: 0; text-shadow: 0 1px 1px #0007; }
 
 /* Over the Pokémon, under their names and HP. */
 .arena-canvas { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -459,7 +477,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arena-figure, .arena-weather, .arena-weather::before, .arena-terrain { animation: none !important; }
+  .arena-figure, .arena-model.terastallized::before, .arena-weather, .arena-weather::before, .arena-terrain { animation: none !important; }
   .arena-pop, .arena-pop.banner { animation: none; transform: translate(-50%, -30%); }
   .arena-hp-fill { transition: none; }
 }
@@ -496,7 +514,10 @@
 .arena-controls .arena-move-note { grid-column: 1 / -1; color: #1f3026; font-size: .78rem; font-weight: 400; line-height: 1.4; }
 
 .arena-controls .arena-mega { display: flex; align-items: center; justify-content: center; gap: .5em; border-color: #8b5f9c; background: #ece0ef; }
-.arena-controls .arena-mega[aria-pressed='true'] { background: linear-gradient(100deg, #f7b6d2, #f6dd9c, #b5e3d8); box-shadow: 0 0 0 2px #8b5f9c; }
+.arena-controls .arena-tera { border-color: var(--tera); background: #e3eef0; }
+.arena-controls .arena-tera b { background: #35606b; }
+.arena-controls .arena-tera[aria-pressed='true'] { background: linear-gradient(100deg, #fff, color-mix(in srgb, var(--tera) 55%, #fff), #fff); box-shadow: 0 0 0 2px var(--tera); }
+.arena-controls .arena-mega:not(.arena-tera)[aria-pressed='true'] { background: linear-gradient(100deg, #f7b6d2, #f6dd9c, #b5e3d8); box-shadow: 0 0 0 2px #8b5f9c; }
 
 .arena-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: .35em .5em; color: #24382d; font-size: .82rem; }
 .arena-details h3 { font-size: .9rem; }

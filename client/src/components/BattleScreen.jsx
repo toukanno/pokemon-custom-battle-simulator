@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BattleDetails, { FieldSummary } from './BattleDetails';
 import Countdown from './Countdown';
+import TypeBadge from './TypeBadge';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import { sound } from '../audio/player';
 import { playTurn } from '../utils/api';
@@ -24,8 +25,9 @@ const NOTHING_BLOCKED = { trapped: false, moves: [] };
 const MAX_PLAYBACK = 60_000;
 // A second tap this soon was meant for the button that was there before.
 const DOUBLE_TAP = 250;
-// When the light of a Mega Evolution bursts, and the new form can be seen.
-const MEGA_REVEAL = 900;
+// When the light of a Mega Evolution, or the crystal around a Pokémon, bursts and the new form can be seen.
+const REVEAL = 900;
+const CHANGES = new Set(['mega', 'tera']);
 const TERRAINS = ['electricterrain', 'grassyterrain', 'psychicterrain', 'mistyterrain'];
 
 const wait = (ms, control) => new Promise((resolve) => {
@@ -70,6 +72,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const [phase, setPhase] = useState('showing'); // showing -> choosing -> sending -> showing
   const [skipped, setSkipped] = useState(false);
   const [mega, setMega] = useState(false);
+  const [tera, setTera] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const [error, setError] = useState(null);
   const [blocked, setBlocked] = useState(NOTHING_BLOCKED);
@@ -100,16 +103,16 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     for (const [index, event] of events.entries()) {
       if (!fastForward.current) {
         const cue = cueFor(events, index, (id) => moveInfo(data, id));
-        if (cue.kind !== 'mega' || still) setScene(event.state);
+        if (!CHANGES.has(cue.kind) || still) setScene(event.state);
         setEffect(cue.kind && { ...cue, key: `${response.revision}-${index}` });
         if (event.type !== 'turn') setMessage(event.text);
         if (!still) fx.current?.play(cue);
         sound.cue(cue);
-        if (cue.kind === 'mega' && !still) {
-          await wait(MEGA_REVEAL, releaseWait);
+        if (CHANGES.has(cue.kind) && !still) {
+          await wait(REVEAL, releaseWait);
           if (!current()) return;
           setScene(event.state);
-          if (!fastForward.current) await wait(cue.time - MEGA_REVEAL, releaseWait);
+          if (!fastForward.current) await wait(cue.time - REVEAL, releaseWait);
         } else await wait(still ? Math.min(cue.time, 620) : cue.time, releaseWait);
         if (!current()) return;
       }
@@ -119,6 +122,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     setScene(response.view);
     setEffect(null);
     setMega(false);
+    setTera(false);
     const giveUp = givingUp.current && !response.result;
     setPanel(giveUp ? 'forfeit' : 'menu');
     givingUp.current = false;
@@ -226,12 +230,14 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
 
   const terrain = scene.fields.find(({ id }) => TERRAINS.includes(id));
   const own = activeMember(match.view.player);
+  // テラバースト becomes a move of the Tera type once the change is chosen.
+  const typeAfter = (move) => (tera && options.canTera && move.id === 'terablast' ? { ...move, type: options.canTera } : move);
   const megaForm = own && megaForms(data, own.species).find(({ stone }) => stone === own.item)?.form;
 
   return (
     <main className="arena-shell">
       <header className="arena-heading">
-        <h2>海風アリーナ</h2>
+        <h2>海風アリーナ{data.tera && <span className="pool-mark">全ポケモン</span>}</h2>
         <div className="arena-clocks">
           {matchLeft - used <= SHOW_MATCH_TIME && !result && <Countdown label="試合" ms={matchLeft - used} urgentBelow={60_000} />}
           {phase !== 'showing' && !result && <Countdown label="選択" ms={Math.min(clock.turn, matchLeft) - used} ticking />}
@@ -276,10 +282,15 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
                     <span aria-hidden="true">✦</span>メガシンカ<b>{mega ? 'する' : 'しない'}</b><small>{megaForm ? `特性は${data.abilities[megaForm.ability]}になる` : '技の前に変化'}</small>
                   </button>
                 )}
+                {options.canTera && (
+                  <button type="button" className="arena-mega arena-tera" style={{ '--tera': TYPE_COLORS[options.canTera] }} aria-pressed={tera} onClick={() => setTera(!tera)}>
+                    <span aria-hidden="true">◆</span>テラスタル<b>{tera ? 'する' : 'しない'}</b><small>{options.canTera === 'stellar' ? 'ステラの力をまとう' : `${typeJa(options.canTera)}タイプになる`}</small>
+                  </button>
+                )}
                 <div className={`arena-command-grid ${explaining ? 'explaining' : ''}`}>
                   {options.moves.map((move) => (
-                    <MoveButton key={move.id} info={moveInfo(data, move.id)} move={move} explaining={explaining}
-                      onClick={() => act({ type: 'move', move: move.id, mega: mega && options.canMega })} />
+                    <MoveButton key={move.id} info={moveInfo(data, move.id)} move={typeAfter(move)} explaining={explaining}
+                      onClick={() => act({ type: 'move', move: move.id, mega: mega && options.canMega, tera: tera && Boolean(options.canTera) })} />
                   ))}
                 </div>
                 <div className="arena-command-grid">
@@ -355,7 +366,7 @@ function Combatant({ side, position, effect, roster }) {
   return (
     <section className={`arena-combatant ${position}`} aria-label={isPlayer ? '自分のポケモン' : '相手のポケモン'}>
       <div className="arena-platform" aria-hidden="true" />
-      <div className="arena-model" aria-hidden="true">
+      <div className={`arena-model ${member.tera ? 'terastallized' : ''}`} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
         <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-strong={current?.big || current?.strength >= 1.7} data-fainted={member.fainted && current?.kind !== 'faint'}>
           <PokemonSprite sprite={member.sprite} size={128} back={isPlayer} />
         </div>
@@ -365,6 +376,7 @@ function Combatant({ side, position, effect, roster }) {
       <div className="arena-hud">
         <div className="arena-hud-title">
           <strong>{member.ja}</strong>
+          {member.tera && <TypeBadge type={member.tera} className="tera-badge" />}
           <span>{{ M: '♂', F: '♀' }[member.gender] ?? ''}</span>
         </div>
         <div className="arena-hp">

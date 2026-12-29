@@ -68,6 +68,9 @@
   letter-spacing: 0.5px;
 }
 
+/* Says that a match isn't the regulation's. */
+.pool-mark { display: inline-block; margin-left: .7em; padding: .15em .6em; border: 1px solid #7fb8c4; border-radius: 4px; background: #234450; color: #d4f1f7; font-size: .75rem; font-weight: 700; letter-spacing: .02em; vertical-align: middle; white-space: nowrap; }
+
 /* ============ Result Screen ============ */
 .result-screen {
   flex: 1;
@@ -255,6 +258,7 @@ main:focus, .editor-panel:focus { outline: none; }
 .difficulty-picker label:has(:checked) { border-color: var(--accent); background: #35503a; }
 .difficulty-picker label:has(:focus-visible) { outline: 2px solid #f3d188; outline-offset: 2px; }
 .difficulty-picker input { position: absolute; opacity: 0; }
+.difficulty-picker.pool-picker { grid-template-columns: repeat(2, 1fr); }
 .difficulty-picker strong { display: block; }
 .difficulty-picker small { display: block; color: var(--text-secondary); }
 

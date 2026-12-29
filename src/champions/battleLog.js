@@ -1,5 +1,5 @@
 const { dex } = require('./dex');
-const data = require('./data.json');
+const { all: data } = require('./catalog');
 const { START, END, ACTIVATE, STANCE, FIELD_START, FIELD_END, fill } = require('./battleText');
 
 /**
@@ -15,11 +15,12 @@ const STATUS_NAMES = { brn: 'やけど', par: 'まひ', slp: 'ねむり', frz: '
 const TYPE_NAMES = {
   normal: 'ノーマル', fire: 'ほのお', water: 'みず', electric: 'でんき', grass: 'くさ', ice: 'こおり',
   fighting: 'かくとう', poison: 'どく', ground: 'じめん', flying: 'ひこう', psychic: 'エスパー', bug: 'むし',
-  rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン', dark: 'あく', steel: 'はがね', fairy: 'フェアリー',
+  rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン', dark: 'あく', steel: 'はがね', fairy: 'フェアリー', stellar: 'ステラ',
 };
 const WEATHER = {
   sunnyday: { ja: '晴れ', item: 'heatrock' }, raindance: { ja: '雨', item: 'damprock' },
-  sandstorm: { ja: '砂嵐', item: 'smoothrock' }, snowscape: { ja: '雪', item: 'icyrock' }, snow: { ja: '雪', item: 'icyrock' },
+  sandstorm: { ja: '砂嵐', item: 'smoothrock' }, snowscape: { ja: '雪', item: 'icyrock' }, hail: { ja: 'あられ', item: 'icyrock' },
+  desolateland: { ja: '強い日差し' }, primordialsea: { ja: '強い雨' }, deltastream: { ja: '乱気流' }, snow: { ja: '雪', item: 'icyrock' },
 };
 const FIELDS = {
   electricterrain: 'エレキフィールド', grassyterrain: 'グラスフィールド', mistyterrain: 'ミストフィールド',
@@ -43,6 +44,8 @@ const EFFECTS = {
   trapped: '逃げられない状態', healreplacement: '回復の願い', typechange: 'タイプ変化', typeadd: 'タイプ追加',
   struggle: 'わるあがき', recoil: '反動', healblock: '回復封じ', recharge: '反動', flinch: 'ひるみ', partiallytrapped: '拘束', stockpile: 'たくわえる', dynamax: 'ダイマックス',
 };
+// Which stat こだいかっせい and クォークチャージ have raised is part of the effect's name.
+const PARADOX = /^(protosynthesis|quarkdrive)(atk|def|spa|spd|spe)$/;
 const toId = (text) => (text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const clone = (value) => (value === undefined ? value : structuredClone(value));
 
@@ -59,6 +62,8 @@ function effectName(text) {
   // Only Mimikyu's broken disguise is named by the Pokémon it turns into.
   if (kind === 'pokemon') return id.startsWith('mimikyu') ? data.abilities.disguise : speciesInfo(id).ja;
   if (/^fallen\d$/.test(id)) return `${data.abilities.supremeoverlord}（倒れた味方${id.at(-1)}）`;
+  const [, paradox, stat] = PARADOX.exec(id) ?? [];
+  if (paradox) return `${data.abilities[paradox]}（${STAT_NAMES[stat]}）`;
   if (/^stockpile\d$/.test(id)) return `たくわえる×${id.at(-1)}`;
   return EFFECTS[id] ?? STATUS_NAMES[id] ?? FIELDS[id] ?? SIDE_CONDITIONS[id]?.ja ?? WEATHER[id]?.ja ??
     data.moves[id]?.ja ?? data.items[id]?.ja ?? data.abilities[id] ?? text.replace(/^(item|ability|move): /, '');
@@ -72,6 +77,7 @@ const abilityName = (name) => data.abilities[toId(name)] ?? GIVEN_ABILITIES[toId
 function speciesInfo(id) {
   if (data.species[id]) return data.species[id];
   if (data.megas[id]) return data.megas[id];
+  if (data.forms[id]) return data.forms[id];
   // A form that only exists in battle, such as Aegislash's blade form.
   const species = dex.species.get(id);
   const base = data.species[dex.species.get(species.battleOnly && typeof species.battleOnly === 'string'
@@ -85,6 +91,8 @@ const ABILITY_FIRST = new Set(['-status', '-immune', '-start', '-fail']);
 const DELAYED_ATTACKS = new Set(['futuresight', 'doomdesire']);
 const STEALS = new Set(['magician', 'pickpocket', 'thief', 'covet']);
 
+const PARTS_OF_AS_ONE = new Set(['unnerve', 'chillingneigh', 'grimneigh']);
+
 /** Notes what a Pokémon goes back to when it leaves the field. */
 function rememberHome(pokemon) {
   const { species, ja, sprite, types, ability } = pokemon;
@@ -97,6 +105,13 @@ function changeAbility(pokemon, name, before) {
   if (!pokemon.abilityChanged && data.abilities[toId(before)]) home.ability = toId(before);
   pokemon.abilityChanged = true;
   pokemon.ability = data.abilities[toId(name)] ? toId(name) : null;
+}
+
+/** The Tera type takes the place of a Pokémon's own, which still make its moves stronger. ステラ changes none. */
+function terastallize(pokemon, tera) {
+  const own = pokemon.baseTypes && pokemon.tera ? pokemon.baseTypes : pokemon.types;
+  Object.assign(pokemon, { tera, baseTypes: [...own], types: tera === 'stellar' ? [...own] : [tera] });
+  if (pokemon.home) pokemon.home.types = [...pokemon.types];
 }
 
 class BattleLog {
@@ -156,6 +171,8 @@ class BattleLog {
     const id = dex.species.get(name).id;
     const { ja, sprite, types } = speciesInfo(id);
     Object.assign(pokemon, { species: id, ja, sprite, types: [...types], gender: rest.find((part) => /^[MF]$/.test(part)) ?? null });
+    const tera = rest.find((part) => part.startsWith('tera:'));
+    if (tera) terastallize(pokemon, toId(tera.slice(5)));
   }
 
   setCondition(pokemon, condition) {
@@ -174,7 +191,8 @@ class BattleLog {
     const { pokemon } = target;
     // An item that was used up is named as the cause of what it did, but it's gone.
     if (effect.kind === 'item' && data.items[effect.id] && !(pokemon.item === null && pokemon.lostItem === effect.id)) pokemon.item = effect.id;
-    if (effect.kind === 'ability' && data.abilities[effect.id]) {
+    // じんばいったい shows itself through the two abilities it is made of.
+    if (effect.kind === 'ability' && data.abilities[effect.id] && !(pokemon.ability?.startsWith('asone') && PARTS_OF_AS_ONE.has(effect.id))) {
       pokemon.ability = effect.id;
       if (pokemon.home && !pokemon.abilityChanged) pokemon.home.ability = effect.id;
     }
@@ -324,8 +342,14 @@ const HANDLERS = {
     const pokemon = { seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], used: [], item: null, ability: null };
     this.setSpecies(pokemon, details);
     if (sideId === this.viewer) {
-      const { item, ability } = this.ownTeam[team.length] ?? {};
+      const { species, item, ability } = this.ownTeam[team.length] ?? {};
+      if (species) this.setSpecies(pokemon, `${data.species[species].name}, ${details}`);
       Object.assign(pokemon, { item: item ?? null, ability: ability ?? null });
+    } else if (details.split(', ')[0].endsWith('-*')) {
+      // Which of its forms it is can't be told yet, so neither can what sets them apart.
+      const { num } = data.species[pokemon.species];
+      const forms = Object.values(data.species).filter((entry) => entry.num === num);
+      pokemon.types = pokemon.types.filter((type) => forms.every(({ types }) => types.includes(type)));
     }
     team.push(pokemon);
   },
@@ -375,6 +399,15 @@ const HANDLERS = {
     if (mega) this.reveal(target, { kind: 'ability', id: mega.ability });
     this.state[target.key].megaUsed = true;
     this.push('mega', target, `${target.key === 'opponent' ? '相手の' : ''}${this.changedFrom}は${target.pokemon.ja}にメガシンカした！`);
+  },
+  '-primal'({ args: [, item], target }) {
+    this.reveal(target, { kind: 'item', id: toId(item) });
+    this.push('form', target, `${target.key === 'opponent' ? '相手の' : ''}${this.changedFrom}は${target.pokemon.ja}の姿になった！`);
+  },
+  '-terastallize'({ args: [, type], target }) {
+    terastallize(target.pokemon, toId(type));
+    this.state[target.key].teraUsed = true;
+    this.push('tera', target, `${this.nameOf(target)}は${TYPE_NAMES[toId(type)]}タイプにテラスタルした！`, { tera: toId(type) });
   },
   '-transform'({ target, args: [, into] }) {
     const copied = this.find(into)?.pokemon;
@@ -532,6 +565,12 @@ const HANDLERS = {
       this.push('form', target, `${this.nameOf(target)}${types?.length === 0 ? 'のタイプがなくなった！' : `は${target.pokemon.types.map((type) => TYPE_NAMES[type]).join('・')}タイプに変わった！`}`);
       return;
     }
+    if (PARADOX.test(effect.id)) {
+      this.addEffect(target.pokemon, effect.id, effectName(name));
+      const [, ability, stat] = PARADOX.exec(effect.id);
+      this.push('effect', target, `${this.nameOf(target)}は${data.abilities[ability]}で${STAT_NAMES[stat]}が高まった！`);
+      return;
+    }
     if (effect.id === 'typeadd') {
       const type = detail.toLowerCase();
       rememberHome(target.pokemon);
@@ -552,7 +591,7 @@ const HANDLERS = {
     if (!target?.pokemon) return;
     const { id } = parseEffect(name);
     if (id === 'typechange' && target.pokemon.home && !target.pokemon.transformed) target.pokemon.types = [...target.pokemon.home.types];
-    target.pokemon.effects = target.pokemon.effects.filter((entry) => entry.id !== id && !(id === 'stockpile' && /^stockpile\d$/.test(entry.id)));
+    target.pokemon.effects = target.pokemon.effects.filter((entry) => entry.id !== id && !(id === 'stockpile' && /^stockpile\d$/.test(entry.id)) && PARADOX.exec(entry.id)?.[1] !== id);
     if (!silent) this.say('effect', target, END[id] ?? '{0}の{1}の効果が切れた！', effectName(name));
   },
   '-singleturn'({ args: [, name], target }) {
@@ -581,7 +620,8 @@ const HANDLERS = {
     this.reveal(target, parseEffect(name));
     this.push('guard', target, `${this.nameOf(target)}は${effectName(name)}で防いだ！`);
   },
-  '-ability'({ args: [, name, before], target, of, from }) {
+  '-ability'({ args: [, shown, before], target, of, from }) {
+    const name = shown === 'As One' ? `As One (${target.pokemon.species.endsWith('ice') ? 'Glastrier' : 'Spectrier'})` : shown;
     if (from) changeAbility(target.pokemon, name, before);
     else this.reveal(target, { kind: 'ability', id: toId(name) });
     if (from?.id === 'trace') this.reveal(of, { kind: 'ability', id: toId(name) });

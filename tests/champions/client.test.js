@@ -171,7 +171,7 @@ test('every bar of the music is full and can be played', () => {
 test('every cue that is drawn has a sound', () => {
   const { types, silent } = runInClient(`
     const kinds = ['hurt', 'faint', 'mega', 'switch', 'form', 'heal', 'raise', 'lower', 'guard', 'press', 'hurry'];
-    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'ailment', status: 'par' },
+    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'tera', element: 'fire' }, { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'ailment', status: 'par' },
       ...input.flatMap((element) => ['physical', 'special', 'status'].map((kind) => ({ kind, element, lands: true })))];
     const fine = (layer) => layer.from > 0 && layer.to > 0 && layer.time > 0 && layer.gain > 0 && layer.at >= 0;
     return { types: input.length, silent: cues.filter((cue) => { const layers = client.soundsFor(cue); return !layers.length || !layers.every(fine); }) };`,

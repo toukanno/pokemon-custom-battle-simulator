@@ -3,7 +3,7 @@
 
 const other = (side) => (side === 'player' ? 'opponent' : 'player');
 // Another action begins here; what came before belongs to the last move.
-const NEXT_ACTION = new Set(['move', 'turn', 'switch', 'mega', 'cant']);
+const NEXT_ACTION = new Set(['move', 'turn', 'switch', 'mega', 'tera', 'cant']);
 
 /** Lets the HP fall before the remark on how well it hit, as players are used to. */
 export function arrange(events) {
@@ -91,6 +91,7 @@ export function cueFor(events, index, moveInfo) {
   }
   if (type === 'faint') return { kind: 'faint', side, time: 1000 };
   if (type === 'mega') return { kind: 'mega', side, time: 1700 };
+  if (type === 'tera') return { kind: 'tera', side, element: event.tera, time: 1700 };
   if (type === 'switch') return { kind: 'switch', side, time: 700 };
   if (type === 'heal') return { kind: 'heal', side, amount: event.amount, time: 560 };
   if (type === 'stat') return { kind: event.stages < 0 ? 'lower' : 'raise', side, time: 520 };

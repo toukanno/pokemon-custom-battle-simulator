@@ -7,7 +7,9 @@ const statuses = { brn: 'やけど', par: 'まひ', slp: 'ねむり', frz: 'こ�
 const categories = { physical: '物理', special: '特殊', status: '変化' };
 
 export const TYPES = Object.keys(types);
-export const typeJa = (type) => types[type] ?? type;
+// ステラ is a Tera type only; no Pokémon is of it by nature.
+export const TERA_TYPES = [...TYPES, 'stellar'];
+export const typeJa = (type) => (type === 'stellar' ? 'ステラ' : types[type] ?? type);
 export const categoryJa = (category) => categories[category] ?? category;
 export const statusJa = (status) => statuses[status] ?? status;
 

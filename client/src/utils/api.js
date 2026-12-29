@@ -1,3 +1,5 @@
+import { DEFAULT_POOL, mergeData } from './pools.js';
+
 // A turn takes the server a fraction of a second; the rest is a slow start or network.
 const PATIENCE = 15_000;
 
@@ -20,11 +22,15 @@ async function post(path, payload) {
   throw Object.assign(new Error(body?.error ?? '対戦データを取得できませんでした。もう一度お試しください。'), { details: body?.details });
 }
 
-/** Every Pokémon, move, ability and item of the regulation, loaded once. */
-export async function loadData() {
-  return (await import('../../../src/champions/data.json')).default;
+const loaded = {};
+
+/** Every Pokémon, move, ability and item of a pool, loaded once. The bigger one only when somebody wants it. */
+export async function loadData(pool = DEFAULT_POOL) {
+  loaded[DEFAULT_POOL] ??= (await import('../../../src/champions/data.json')).default;
+  if (pool !== DEFAULT_POOL) loaded[pool] ??= mergeData(loaded[DEFAULT_POOL], (await import('../../../src/champions/data-all.json')).default);
+  return loaded[pool];
 }
 
-export const fetchRandomTeam = async () => (await post('/api/champions/random-team', {})).team;
-export const startMatch = (team, difficulty) => post('/api/champions/start', { team, difficulty });
+export const fetchRandomTeam = async (pool) => (await post('/api/champions/random-team', { pool })).team;
+export const startMatch = (team, difficulty, pool) => post('/api/champions/start', { team, difficulty, pool });
 export const playTurn = (battleId, action) => post('/api/champions/turn', { battleId, action });

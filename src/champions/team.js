@@ -1,5 +1,5 @@
 const { dex, createValidator } = require('./dex');
-const data = require('./data.json');
+const { all, POOLS, DEFAULT_POOL } = require('./catalog');
 const { RANKING } = require('./usage');
 
 const TEAM_SIZE = { min: 3, max: 6 };
@@ -7,12 +7,17 @@ const PICK_SIZE = 3;
 const MAX_POINTS = 66;
 const MAX_POINTS_PER_STAT = 32;
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+const TERA_TYPES = [
+  'normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon',
+  'dark', 'steel', 'fairy', 'stellar',
+];
 
 const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const has = (table, id) => typeof id === 'string' && Object.hasOwn(table, id);
 
 /** Returns a clean copy of one team member, or a message saying what's wrong. */
-function checkMember(input) {
+function checkMember(input, pool) {
+  const data = POOLS[pool];
   if (!isRecord(input) || !has(data.species, input.species)) return { error: '使えないポケモンが含まれています。' };
   const species = data.species[input.species];
   const fail = (message) => ({ error: `${species.ja}：${message}` });
@@ -20,6 +25,9 @@ function checkMember(input) {
   if (!species.abilities.includes(input.ability)) return fail('この特性は持てません。');
   if (input.item !== null && input.item !== undefined && !has(data.items, input.item)) return fail('この持ち物は使えません。');
   if (typeof input.nature !== 'string' || !dex.natures.get(input.nature).exists) return fail('性格が正しくありません。');
+  // Some forms exist only with their item, which nothing else can use.
+  const { users } = data.items[input.item] ?? {};
+  if ((species.items && !species.items.includes(input.item)) || (users && !users.includes(input.species))) return fail('この持ち物では使えません。');
   const { moves } = input;
   if (!Array.isArray(moves) || moves.length < 1 || moves.length > 4 || new Set(moves).size !== moves.length) {
     return fail('技は1〜4個で、重複なしにしてください。');
@@ -33,30 +41,38 @@ function checkMember(input) {
   }
   if (values.reduce((sum, value) => sum + value, 0) > MAX_POINTS) return fail(`能力ポイントは合計${MAX_POINTS}までです。`);
 
+  let tera = null;
+  if (pool === 'all') {
+    tera = input.tera ?? data.tera[input.species];
+    if (!TERA_TYPES.includes(tera) || (species.tera && species.tera !== tera)) return fail('このテラスタイプにはできません。');
+  }
+
   return {
     member: {
       species: input.species, ability: input.ability, item: input.item ?? null, nature: input.nature.toLowerCase(),
-      points: Object.fromEntries(STATS.map((stat, index) => [stat, values[index]])), moves: [...moves],
+      points: Object.fromEntries(STATS.map((stat, index) => [stat, values[index]])), moves: [...moves], ...(tera && { tera }),
     },
   };
 }
 
-/** Checks a whole team against the regulation. */
-function checkTeam(input) {
+/** Checks a whole team against the regulation, or against what the pool with every Pokémon allows. */
+function checkTeam(input, pool = DEFAULT_POOL) {
   if (!Array.isArray(input) || input.length < TEAM_SIZE.min || input.length > TEAM_SIZE.max) {
     return { errors: [`ポケモンは${TEAM_SIZE.min}〜${TEAM_SIZE.max}匹選んでください。`] };
   }
-  const checked = input.map(checkMember);
+  const checked = input.map((member) => checkMember(member, pool));
   const errors = checked.flatMap(({ error }) => error ?? []);
   if (errors.length) return { errors };
 
   const team = checked.map(({ member }) => member);
   // Forms share a Pokédex number, so two Rotom forms count as the same Pokémon.
-  const numbers = team.map(({ species }) => data.species[species].num);
+  const numbers = team.map(({ species }) => all.species[species].num);
   if (new Set(numbers).size !== numbers.length) errors.push('同じポケモンは1匹までです。');
   const items = team.flatMap(({ item }) => item ?? []);
   if (new Set(items).size !== items.length) errors.push('同じ持ち物は1つまでです。');
   if (errors.length) return { errors };
+
+  if (pool === 'all') return { team };
 
   // The simulator knows rules this file doesn't, such as moves that can't be
   // combined, so it has the last word.
@@ -69,7 +85,7 @@ function checkTeam(input) {
 function toSimulatorTeam(team) {
   return team.map((member, index) => ({
     name: String(index),
-    species: data.species[member.species].name,
+    species: all.species[member.species].name,
     ability: dex.abilities.get(member.ability).name,
     item: member.item ? dex.items.get(member.item).name : '',
     moves: member.moves.map((id) => dex.moves.get(id).name),
@@ -77,6 +93,7 @@ function toSimulatorTeam(team) {
     evs: { ...member.points },
     ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
     level: 50,
+    ...(member.tera && { teraType: dex.types.get(member.tera).name }),
     gender: '',
   }));
 }
@@ -91,17 +108,19 @@ function shuffle(list, random) {
 }
 
 const megaStones = new Map();
-for (const [id, item] of Object.entries(data.items)) {
+for (const [id, item] of Object.entries(all.items)) {
   for (const species of Object.keys(item.mega ?? {})) megaStones.set(species, [...(megaStones.get(species) ?? []), id]);
 }
-const rankOf = new Map(RANKING.map((entry, index) => [entry.species, { ...entry, rank: index + 1 }]));
+const usageOf = new Map(RANKING.map((entry) => [entry.species, entry]));
+const placesOf = (ids) => new Map(ids.map((id, index) => [id, index + 1]));
+const PLACES = { champions: placesOf(RANKING.map(({ species }) => species)), all: placesOf(all.rank) };
 // Without these the set makes no sense, so there is no replacement for them.
 const ESSENTIAL_ITEMS = new Set(['toxicorb', 'flameorb', 'lightclay']);
 
 /** The stone a species usually holds, and how many of its users, in percent, have one. */
 function usualStone(speciesId) {
   const stones = megaStones.get(speciesId) ?? [];
-  const usual = rankOf.get(speciesId);
+  const usual = usageOf.get(speciesId);
   if (!stones.length) return { stones, share: 0 };
   if (usual?.item === 'mega') return { stones, stone: stones[0], share: usual.share };
   return stones.includes(usual?.item) ? { stones, stone: usual.item, share: usual.share } : { stones, stone: stones[0], share: 10 };
@@ -112,13 +131,17 @@ function usualStone(speciesId) {
  * used more come up more often: `likeness` 0 draws all alike, and the higher
  * it is, the more a team resembles those of ranked matches.
  */
-function createRandomTeam(random = Math.random, likeness = 1) {
+function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POOL) {
+  const data = POOLS[pool];
+  const places = PLACES[pool];
   const team = [];
   const numbers = new Set();
   const items = new Set();
   // Drawing without replacement, weighted by rank.
   const order = Object.entries(data.species)
-    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((rankOf.get(entry[0])?.rank ?? RANKING.length) + 8) ** likeness }))
+    // Of every Pokémon there is, most have never been a choice in battle.
+    .filter(([id]) => pool === DEFAULT_POOL || places.has(id))
+    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((places.get(entry[0]) ?? places.size) + 8) ** likeness }))
     .sort((a, b) => a.key - b.key).map(({ entry }) => entry);
 
   for (const [speciesId, species] of order) {
@@ -135,17 +158,17 @@ function createRandomTeam(random = Math.random, likeness = 1) {
     const roll = random() * 100;
     const mega = !needsMega || !stones.length ? null : roll < share || (last && stones.length === 1) ? stone
       : stones.length > 1 && (last || share >= 60) ? stones.find((id) => id !== stone) : null;
-    const item = mega ?? [...preferred, ...(ESSENTIAL_ITEMS.has(preferred[0]) ? [] : ['leftovers', 'sitrusberry', 'focussash', 'lumberry', 'scopelens', 'shellbell'])]
+    const item = mega ?? [...preferred, ...(ESSENTIAL_ITEMS.has(preferred[0]) || species.items ? [] : ['leftovers', 'sitrusberry', 'focussash', 'lumberry', 'scopelens', 'shellbell'])]
       .find((id) => !items.has(id));
     if (!item) continue;
     numbers.add(species.num);
     items.add(item);
-    team.push({ species: speciesId, item, ...structuredClone(species.megaSets?.[item] ?? set) });
+    team.push({ species: speciesId, item, ...structuredClone(species.megaSets?.[item] ?? set), ...(pool === 'all' && { tera: data.tera[speciesId] }) });
   }
   return shuffle(team, random);
 }
 
 module.exports = {
-  TEAM_SIZE, PICK_SIZE, MAX_POINTS, MAX_POINTS_PER_STAT, STATS,
+  TEAM_SIZE, PICK_SIZE, TERA_TYPES, MAX_POINTS, MAX_POINTS_PER_STAT, STATS,
   checkTeam, toSimulatorTeam, createRandomTeam, shuffle,
 };

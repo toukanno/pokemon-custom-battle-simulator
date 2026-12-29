@@ -38,7 +38,8 @@ function ActiveDetails({ data, member, title, known, megaUsed }) {
     <section>
       <h3>{title}：{member.ja}</h3>
       <dl>
-        <dt>タイプ</dt><dd>{member.types.map(typeJa).join('・')}</dd>
+        <dt>タイプ</dt><dd>{member.types.map(typeJa).join('・')}{member.tera && <Note text={`${typeJa(member.tera)}にテラスタル中。もとは${member.baseTypes.map(typeJa).join('・')}`} />}</dd>
+        {member.teraType && !member.tera && <><dt>テラス</dt><dd>{typeJa(member.teraType)}</dd></>}
         <dt>特性</dt><dd>{data.abilities[member.ability] ?? unknown}<Note text={data.abilityNotes[member.ability]} /></dd>
         {megas.map(({ stone, form }) => (
           <Fragment key={stone}><dt>メガ後</dt><dd>{!known && !member.item && `${form.ja}なら `}{data.abilities[form.ability]}<Note text={data.abilityNotes[form.ability]} /></dd></Fragment>
@@ -66,7 +67,7 @@ export default function BattleDetails({ data, view }) {
             <li key={index} className={member.fainted ? 'fainted' : member.seen ? 'seen' : ''}>
               <PokemonSprite sprite={member.sprite} size={40} />
               <small>{member.ja}</small>
-              <small>{member.types.map(typeJa).join('・')}</small>
+              <small>{member.types.map(typeJa).join('・')}{member.tera && '（テラスタル）'}</small>
               <small>{member.fainted ? 'ひんし' : member.seen ? `${member.hp}%${member.status ? `・${statusJa(member.status)}` : ''}` : '未確認'}</small>
             </li>
           ))}

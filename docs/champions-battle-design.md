@@ -182,6 +182,16 @@ CPU の難易度設定（#31）が main に入ったので始める。1つずつ
 | スカウト、VP での育成 | 対戦のルールではない。最初から自由に編成できるほうが遊びやすい |
 | Unreal Engine への移行 | ブラウザ書き出しは実験的で、ダウンロードも重い。ルールの再現には効かない |
 
+## 全ポケモンのモード
+
+本家にはない遊び方なので、レギュレーションとは切り離してある。初期設定はレギュレーションのみで、そちらの動きは変わらない。
+
+- 足すデータは `data-all.json` だけに置き、画面は切り替えたときに初めて読み込む。サーバーは対戦ごとに `pool` で規則を選ぶ
+- 足したポケモンは、出ている中でいちばん新しい本編の技を覚える。技の数値は対戦エンジンの `champions` にある値、能力ポイントと時間は本家のまま
+- テラスタルは1対戦1回。メガシンカも1回あり、同じポケモンが両方することはない。相手のテラスタイプは使うまで見せない
+- 一覧の順番は、ポケモンSV のランクバトル（2026年5月、HOME の集計）、このレギュレーションの使用率、Showdown の National Dex（2026年12月）、SV の2023年11月をまとめたもの。出どころは `src/champions/usageAll.js`
+- 入れていないもの: メガレックウザ、Zワザ、ウルトラネクロズマ、ダイマックス、見た目だけの姿違い
+
 ## 9. 情報源
 
 - ルールと時間: [Bulbapedia M-A](https://bulbapedia.bulbagarden.net/wiki/Regulation_Set_M-A)、[Serebii M-B](https://www.serebii.net/pokemonchampions/rankedbattle/regulationm-b.shtml)、[ポケスト M-D](https://pokest.com/guide/regulation-md)、[ゲームエイト](https://game8.jp/pokemon-champions/764029)、[ChampDex](https://champdex.com/guides/format-rules)

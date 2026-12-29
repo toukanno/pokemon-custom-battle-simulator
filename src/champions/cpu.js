@@ -1,5 +1,5 @@
 const { dex } = require('./dex');
-const data = require('./data.json');
+const { all: data } = require('./catalog');
 const { typeMultiplier } = require('./matchup');
 const { estimate, speedOf, hasField, isGrounded, title } = require('./estimate');
 const { shuffle, PICK_SIZE } = require('./team');
@@ -30,8 +30,8 @@ const hasEffect = (pokemon, id) => pokemon.effects.some((effect) => effect.id ==
 const CHOICE_ITEMS = new Set(['choiceband', 'choicespecs', 'choicescarf']);
 const RECOVERY = new Set(['synthesis', 'moonlight', 'morningsun', 'shoreup', 'strengthsap']);
 const HAZARDS = { stealthrock: 1, spikes: 3, toxicspikes: 2, stickyweb: 1 };
-const WEATHER_SETTERS = { drought: 'sunnyday', drizzle: 'raindance', sandstream: 'sandstorm', snowwarning: 'snowscape' };
-const TERRAIN_SETTERS = { electricsurge: 'electricterrain', grassysurge: 'grassyterrain', psychicsurge: 'psychicterrain' };
+const WEATHER_SETTERS = { orichalcumpulse: 'sunnyday', drought: 'sunnyday', drizzle: 'raindance', sandstream: 'sandstorm', snowwarning: 'snowscape' };
+const TERRAIN_SETTERS = { hadronengine: 'electricterrain', mistysurge: 'mistyterrain', electricsurge: 'electricterrain', grassysurge: 'grassyterrain', psychicsurge: 'psychicterrain' };
 const STATUS_IMMUNE = {
   brn: ['waterveil', 'waterbubble', 'thermalexchange', 'purifyingsalt'], par: ['limber', 'purifyingsalt'], slp: ['insomnia', 'vitalspirit', 'sweetveil', 'purifyingsalt'],
   psn: ['immunity', 'purifyingsalt'], tox: ['immunity', 'purifyingsalt'],
@@ -41,8 +41,10 @@ const STATUS_IMMUNE = {
 
 /** One of its own. If it can still Mega Evolve, it is judged by its Mega form. */
 function own(pokemon, seen, megaAvailable) {
+  const tera = pokemon.terastallized?.toLowerCase();
+  const types = pokemon.types.map((type) => type.toLowerCase());
   const base = {
-    species: pokemon.species.id, types: pokemon.types.map((type) => type.toLowerCase()), stats: { hp: pokemon.maxhp, ...pokemon.storedStats },
+    species: pokemon.species.id, types: tera && tera !== 'stellar' ? [tera] : types, ...(tera && { tera, baseTypes: types }), stats: { hp: pokemon.maxhp, ...pokemon.storedStats },
     hp: pokemon.hp, status: pokemon.status || null, boosts: { ...pokemon.boosts }, item: pokemon.item || null, ability: pokemon.ability,
     moves: pokemon.moveSlots.filter((slot) => slot.pp > 0 && !slot.disabled).map((slot) => slot.id), effects: seen?.effects ?? [],
   };
@@ -59,7 +61,7 @@ function foe(pokemon) {
   const [hp, atk, def, spa, spd, spe] = known?.stats ?? Object.values(dex.species.get(pokemon.species).baseStats);
   const quick = spe >= 60;
   const stats = {
-    hp: hp + 75 + (quick ? 4 : 32), atk: atk + 20 + (atk >= spa ? 32 : 0), def: def + 20, spa: spa + 20 + (spa > atk ? 32 : 0), spd: spd + 20,
+    hp: hp === 1 ? 1 : hp + 75 + (quick ? 4 : 32), atk: atk + 20 + (atk >= spa ? 32 : 0), def: def + 20, spa: spa + 20 + (spa > atk ? 32 : 0), spd: spd + 20,
     spe: Math.floor((spe + 20 + (quick ? 32 : 0)) * (quick ? 1.05 : 1)),
   };
   // An ability is known without being seen if the species has no other.
@@ -443,6 +445,14 @@ function chooseTeam(table, sideId, careless, random) {
   return `team ${order.map((index) => index + 1).join('')}`;
 }
 
+// How much better a turn has to look for a Pokémon to Terastallize: it can be done once, so the last one standing waits for nothing.
+const TERA_WORTH = [0.02, 0.1, 0.18];
+// Their form after it is much stronger, which the estimate doesn't see.
+const GROWS_WITH_TERA = /^(terapagos|ogerpon)/;
+
+/** The same Pokémon after it has Terastallized. */
+const terastallized = (pokemon, tera) => ({ ...pokemon, tera, baseTypes: pokemon.types, types: tera === 'stellar' ? pokemon.types : [tera] });
+
 function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   const request = table.request(sideId);
   const careless = random() < CARELESS_RATES[difficulty];
@@ -471,11 +481,22 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   const mega = active.canMegaEvo && (!careless || random() < 0.5) ? ' mega' : '';
   // Recharging and Struggle aren't choices.
   if (usable.length === 1 && !data.moves[usable[0].id]) return `move ${usable[0].id}`;
-  if (careless || !enemy || !usable.length) return `move ${pick(usable.length ? usable : active.moves, random).id}${mega}`;
+  const tera = active.canTerastallize?.toLowerCase();
+  if (careless || !enemy || !usable.length) return `move ${pick(usable.length ? usable : active.moves, random).id}${mega || (tera && random() < 0.25 ? ' terastallize' : '')}`;
 
   const me = own(current, state.player.team[state.player.active], Boolean(active.canMegaEvo));
   const context = { state: active.canMegaEvo ? fieldWith(state, me.ability) : state, acted: current.activeMoveActions > 0, guarded: Boolean(current.volatiles.stall), enemyMove: table.side(sideId).foe.active[0]?.lastMove?.id, ownMove: current.lastMove?.id };
-  const ranked = rankMoves(usable.map(({ id }) => id), me, enemy, context, bench);
+  const ids = usable.map(({ id }) => id);
+  let ranked = rankMoves(ids, me, enemy, context, bench);
+  let change = mega;
+  if (tera) {
+    const after = rankMoves(ids, terastallized(me, tera), enemy, context, bench);
+    const gain = after[0].value - ranked[0].value + (GROWS_WITH_TERA.test(me.species) ? 0.2 : 0);
+    if (gain > TERA_WORTH[Math.min(bench.length, 2)]) {
+      ranked = after;
+      change = ' terastallize';
+    }
+  }
   // Between moves that are as good as each other, don't be predictable.
   const move = pick(ranked.filter(({ value }) => value > ranked[0].value - 0.04), random);
   if (bench.length && !active.trapped && !active.maybeTrapped) {
@@ -483,7 +504,7 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
     // Coming in only to leave again gives the player free hits.
     if (best.value > move.value + (current.activeTurns <= 1 ? 0.3 : 0)) return `switch ${best.slot}`;
   }
-  return `move ${move.id}${mega}`;
+  return `move ${move.id}${change}`;
 }
 
 module.exports = { DIFFICULTIES, DEFAULT_DIFFICULTY, isDifficulty, choose };

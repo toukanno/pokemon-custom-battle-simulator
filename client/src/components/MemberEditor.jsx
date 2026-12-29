@@ -3,17 +3,20 @@ import MovePicker from './MovePicker';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import {
-  MAX_POINTS, MAX_POINTS_PER_STAT, NATURES, STATS, calculateStats, megaForms, natureLabel, totalPoints,
+  MAX_POINTS, MAX_POINTS_PER_STAT, NATURES, STATS, calculateStats, canHold, megaForms, natureLabel, totalPoints,
 } from '../utils/champions';
-import { moveSummary } from '../utils/ja';
+import { TERA_TYPES, moveSummary, typeJa } from '../utils/ja';
 
 function groupItems(data, speciesId) {
   const own = [];
   const others = [];
+  // Some forms are nothing without their item.
+  const fixed = data.species[speciesId].items;
+  if (fixed) return { own, fixed, others: fixed.map((id) => [id, data.items[id]]) };
   for (const [id, item] of Object.entries(data.items)) {
     if (item.mega) {
       if (item.mega[speciesId]) own.push([id, item]);
-    } else others.push([id, item]);
+    } else if (canHold(data, speciesId, id)) others.push([id, item]);
   }
   others.sort(([, a], [, b]) => a.ja.localeCompare(b.ja, 'ja'));
   return { own, others };
@@ -40,7 +43,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
   const stats = calculateStats(species.stats, member.points, member.nature);
   const nature = NATURES.find(({ id }) => id === member.nature);
   const left = MAX_POINTS - totalPoints(member.points);
-  const { own, others } = groupItems(data, member.species);
+  const { own, others, fixed } = groupItems(data, member.species);
   const megas = megaForms(data, member.species);
   const mega = data.megas[data.items[member.item]?.mega?.[member.species]];
   const patch = (changes) => onChange({ ...member, ...changes });
@@ -112,7 +115,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
             <span className="with-icon">
               <ItemSprite item={data.items[member.item]} size={28} />
               <select value={member.item ?? ''} aria-describedby="item-note" onChange={(event) => patch({ item: event.target.value || null })}>
-                <option value="">なし</option>
+                {!fixed && <option value="">なし</option>}
                 {own.length > 0 && <optgroup label="メガシンカ">{own.map(itemOption)}</optgroup>}
                 <optgroup label="持ち物">{others.map(itemOption)}</optgroup>
               </select>
@@ -125,6 +128,20 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
             {NATURES.map((entry) => <option key={entry.id} value={entry.id}>{natureLabel(entry)}</option>)}
           </select>
         </label>
+        {member.tera && (
+          <div>
+            <label>テラスタイプ
+              <span className="with-icon">
+                <TypeBadge type={member.tera} />
+                <select value={member.tera} disabled={Boolean(species.tera)} aria-describedby="tera-note" onChange={(event) => patch({ tera: event.target.value })}>
+                  {TERA_TYPES.map((type) => <option key={type} value={type}>{typeJa(type)}</option>)}
+                </select>
+              </span>
+            </label>
+            <small id="tera-note" className="effect-note">{species.tera ? 'このポケモンのテラスタイプは決まっている。'
+              : member.tera === 'stellar' ? 'タイプは変わらず、いろいろなタイプの技が1回ずつ強くなる。' : `対戦中に1回だけ、${typeJa(member.tera)}タイプになれる。${mega ? 'メガシンカする石を持っている間は使えない。' : ''}`}</small>
+          </div>
+        )}
       </div>
 
       <div className="editor-moves">
