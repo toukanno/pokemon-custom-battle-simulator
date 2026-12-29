@@ -30,6 +30,7 @@
 │     ├─ clock.js                 # 時間制限
 │     ├─ team.js                  # 編成の検査とおまかせ編成
 │     ├─ cpu.js                   # CPU の行動
+│     ├─ estimate.js              # CPU が使うダメージの見積もり
 │     └─ data.json                # 自動生成のデータ
 ├─ scripts/generate-champions-data.js
 └─ tests/

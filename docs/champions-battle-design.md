@@ -122,6 +122,7 @@ turns: [
 
 エンジンの記録には、両者が見てよい行だけを取り出す仕組みがある。画面用の情報はその行だけから組み立てるので、隠した情報が混ざる余地がない。
 CPU も同じ仕組みで自分に見える情報だけを使い、プレイヤーの行動を見る前に自分の行動を決める。難易度は #31 の3段階を引き継ぐ。
+「つよい」は、技と交代のそれぞれについて「そのまま殴り合ったらどちらが先に倒れるか」を先読みし、減らせるHPと減らされるHPの差が一番いい手を選ぶ。「ふつう」は4割、「やさしい」は毎回、考えずに選ぶ。
 `battleId` は暗号化しないので、中を開けば相手の情報は読める。CPU 戦だけなので許し、対人戦を足すときに直す。
 
 ## 5. 画面の流れ
@@ -173,6 +174,7 @@ CPU の難易度設定（#31）が main に入ったので始める。1つずつ
 
 - ルールと時間: [Bulbapedia M-A](https://bulbapedia.bulbagarden.net/wiki/Regulation_Set_M-A)、[Serebii M-B](https://www.serebii.net/pokemonchampions/rankedbattle/regulationm-b.shtml)、[ポケスト M-D](https://pokest.com/guide/regulation-md)、[ゲームエイト](https://game8.jp/pokemon-champions/764029)、[ChampDex](https://champdex.com/guides/format-rules)
 - 引き分けの仕様: [AUTOMATON](https://automaton-media.com/articles/newsjp/20260408-435416/)
+- 技、特性、メガシンカの調整: Serebii の [技](https://serebii.net/pokemonchampions/updatedattacks.shtml)、[特性](https://serebii.net/pokemonchampions/updatedabilities.shtml)、[新しい特性](https://serebii.net/pokemonchampions/newabilities.shtml)、[メガシンカ](https://serebii.net/pokemonchampions/megaabilities.shtml)。`tests/champions/changes.test.js` で突き合わせている
 - 状態異常: [Serebii](https://serebii.net/pokemonchampions/statusconditions.shtml)
 - 計算と PP: [Smogon の検証](https://smogon.com/forums/threads/champions-battle-mechanics-research.3780372/)、[Pikalytics](https://www.pikalytics.com/ai/guides/stat-points)
 - 画面と放置の扱い: [ファミ通の体験会記事](https://www.famitsu.com/article/202603/69796)、[役割論理専用wiki](https://w.atwiki.jp/yakuwarironri66/pages/2069.html)、[攻略Wikiのメガシンカ解説](https://gamerch.com/pokemonchampions/980795)
