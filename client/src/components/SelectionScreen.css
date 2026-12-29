@@ -48,6 +48,7 @@
 
 @media (max-width: 700px) {
   .selection { width: calc(100% - 16px); margin-top: 10px; padding-bottom: 116px; }
+  .selection:has(.error-message) { padding-bottom: 190px; }
   .selection-heading .countdown { display: none; }
   .selection-actions .countdown { display: flex; flex: 1 1 100%; justify-content: center; }
   .selection-sides { grid-template-columns: minmax(0, 1fr); gap: 10px; }

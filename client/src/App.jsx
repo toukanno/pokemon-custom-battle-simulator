@@ -146,7 +146,12 @@ export default function App() {
         <h1><i aria-hidden="true" /> ポケモン対戦シミュレーター</h1>
       </header>
 
-      {error && ['setup', 'failed', 'result'].includes(screen) && <div className="error-message app-error" role="alert">{error}</div>}
+      {error && ['setup', 'failed', 'result'].includes(screen) && (
+        <div className="error-message app-error" role="alert">
+          {error}
+          <button type="button" aria-label="メッセージを閉じる" onClick={() => setError(null)}>×</button>
+        </div>
+      )}
 
       {screen === 'loading' && (
         <div className="loading" role="status"><div className="loading-spinner" />データを読み込み中…</div>
