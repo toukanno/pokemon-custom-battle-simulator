@@ -461,6 +461,9 @@
 .arena-matchup.weak { background: #c3cfd9; color: #26343f; }
 .arena-matchup.none { background: #4c5650; color: #fff; }
 
+.arena-command-grid.explaining { grid-template-columns: minmax(0, 1fr); }
+.arena-controls .arena-move-note { grid-column: 1 / -1; color: #1f3026; font-size: .78rem; font-weight: 400; line-height: 1.4; }
+
 .arena-controls .arena-mega { display: flex; align-items: center; justify-content: center; gap: .5em; border-color: #8b5f9c; background: #ece0ef; }
 .arena-controls .arena-mega[aria-pressed='true'] { background: linear-gradient(100deg, #f7b6d2, #f6dd9c, #b5e3d8); box-shadow: 0 0 0 2px #8b5f9c; }
 
@@ -468,6 +471,7 @@
 .arena-details h3 { font-size: .9rem; }
 .arena-details dl { display: grid; grid-template-columns: auto 1fr; gap: 1px .7em; }
 .arena-details dt { color: #4c6152; }
+.arena-details dd small { display: block; font-size: .92em; font-weight: 400; line-height: 1.4; }
 .arena-details section:last-child { grid-column: 1 / -1; }
 .arena-foes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; list-style: none; }
 .arena-foes li { display: grid; justify-items: center; opacity: .6; text-align: center; line-height: 1.25; }

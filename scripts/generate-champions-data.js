@@ -1,6 +1,7 @@
 /**
  * Writes src/champions/data.json: every Pokémon, move, ability and item that
- * can be used in the current regulation, with Japanese names.
+ * can be used in the current regulation, with Japanese names and descriptions
+ * (descriptions.js).
  *
  *   node scripts/generate-champions-data.js <directory with PokeAPI's CSV files>
  *
@@ -12,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { dex, REGULATION, createValidator } = require('../src/champions/dex');
 const { recommendSet } = require('../src/champions/recommend');
+const { ABILITIES, ITEMS, describeMove } = require('./descriptions');
 
 const JAPANESE = new Set(['1', '11']); // Kana, and kanji mixed with kana
 
@@ -89,13 +91,19 @@ function generate(csvDirectory) {
     return name;
   };
 
-  const data = { regulation: REGULATION, species: {}, megas: {}, moves: {}, abilities: {}, items: {} };
+  const noteOf = (notes, id) => {
+    if (!notes[id]) throw new Error(`No description for ${id}`);
+    return notes[id];
+  };
+
+  const data = { regulation: REGULATION, species: {}, megas: {}, moves: {}, abilities: {}, abilityNotes: {}, items: {} };
   const validator = createValidator();
   const allMoves = dex.moves.all().filter((move) => usable(move) && move.id !== 'struggle');
 
   const addAbility = (name) => {
     const { id } = dex.abilities.get(name);
     data.abilities[id] = nameOf(abilityNames, id);
+    data.abilityNotes[id] = noteOf(ABILITIES, id);
     return id;
   };
   const describe = (species) => ({
@@ -135,6 +143,7 @@ function generate(csvDirectory) {
   const learnable = new Set(Object.values(data.species).flatMap((entry) => entry.moves));
   for (const move of allMoves) {
     if (!learnable.has(move.id)) continue;
+    const note = describeMove(move);
     data.moves[move.id] = {
       ja: nameOf(moveNames, move.id),
       type: move.type.toLowerCase(),
@@ -143,6 +152,7 @@ function generate(csvDirectory) {
       accuracy: move.accuracy === true ? null : move.accuracy,
       pp: move.noPPBoosts ? move.pp : (move.pp / 5 + 1) * 4,
       priority: move.priority,
+      ...(note && { note }),
     };
   }
 
@@ -154,7 +164,7 @@ function generate(csvDirectory) {
     data.items[item.id] = {
       ja: nameOf(itemNames, item.id),
       sprite: itemSprites[item.id] ?? null,
-      ...(megaStone && { mega: Object.fromEntries(megaStone) }),
+      ...(megaStone ? { mega: Object.fromEntries(megaStone) } : { note: noteOf(ITEMS, item.id) }),
     };
   }
 

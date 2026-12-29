@@ -52,6 +52,7 @@ export default function MovePicker({ data, species, moves, onConfirm, onClose })
                 <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 4} onChange={() => toggle(id)} />
                 <span className="move-list-name"><strong>{move.ja}</strong><TypeBadge type={move.type} /></span>
                 <small>{moveSummary(move)}</small>
+                {move.note && <small className="effect-note">{move.note}</small>}
               </label>
             </li>
           );
