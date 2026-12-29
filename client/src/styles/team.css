@@ -160,7 +160,7 @@
 .challenge-card > div:first-child { flex: 1 1 260px; }
 .challenge-card h3 { font-size: var(--size-m); }
 .challenge-card h3 small { margin-left: .8em; color: var(--accent-ink); font-size: var(--size-xs); }
-.challenge-card p { color: var(--text-2); font-size: var(--size-s); }
+.challenge-card p { margin-top: 4px; color: var(--text-2); font-size: var(--size-s); }
 .challenge-buttons { display: flex; gap: 8px; }
 .challenge-result { justify-content: flex-start; }
 .recruit-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: min(100%, 860px); margin: 8px 0; text-align: left; }
@@ -243,7 +243,7 @@
   .recruit-sides section { padding: 10px; }
   /* The team is what a phone should show soon, so each setting takes one line. */
   .setup-settings { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
-  .setup-settings fieldset, .setup-settings .cpu-team { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); align-items: center; gap: 0 8px; margin: 0; }
+  .setup-settings fieldset, .setup-settings .cpu-team { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 0 8px; margin: 0; }
   .setup-settings legend { float: left; margin: 0; }
   .setup-settings legend, .setup-settings .cpu-team { font-size: .78rem; }
   .setup-settings .choice-note { display: none; }

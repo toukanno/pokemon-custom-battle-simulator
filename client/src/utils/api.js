@@ -40,6 +40,24 @@ export const startMatch = (team, { difficulty, pool, style, opponentTeam }) => p
 export const startDaily = () => post('/api/champions/daily', {});
 /** A match after its first `step` decisions, and what the last of them led to. */
 export const fetchReview = (battleId, step) => post('/api/champions/review', { battleId, step });
+/** The steps of one finished match, each fetched while the one before it is shown. */
+export function stepsOf(battleId, total) {
+  const fetched = new Map();
+  const fetch = (step) => {
+    if (!fetched.has(step)) {
+      const response = fetchReview(battleId, step);
+      fetched.set(step, response);
+      // A failed one is asked for again the next time.
+      response.catch(() => fetched.delete(step));
+    }
+    return fetched.get(step);
+  };
+  return (step) => {
+    const response = fetch(step);
+    if (step < total) response.then(() => fetch(step + 1).catch(() => {}), () => {});
+    return response;
+  };
+}
 /** Lets the CPU play a team against others, itself on both sides. */
 export const fetchTrials = async (team, { pool, style, games }) => (await post('/api/champions/trial', { team, pool, style, games })).games;
 /** What the CPU would do in the player's place, one action for each place of the field. */

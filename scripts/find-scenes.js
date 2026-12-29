@@ -9,6 +9,11 @@
  * and the CPU choosing everything after it. A scene is kept when the best
  * choice wins much more often than the next one. Nothing in it is taken from
  * anybody's match.
+ *
+ *   node scripts/find-scenes.js --finish scenes-1.json,scenes-2.json --keep 60 --out src/champions/scenes.json
+ *
+ * puts the finds together: sixty of them, the plain ones first, each with a
+ * game that was won after the best choice, so that its idea can be watched.
  */
 const fs = require('node:fs');
 const { Table, encode, reviewMatch, VERSION } = require('../src/champions/match');
@@ -27,15 +32,19 @@ const seed = Number(option('seed', 1));
 const random = seeded(seed);
 const newSeed = () => Array.from({ length: 4 }, () => Math.floor(random() * 65536));
 
-/** Lets the CPU play both sides on. Returns the winner's name. */
-function finish(table) {
+/** Lets the CPU play both sides on. Returns the winner's name, and writes what was chosen into `turns`. */
+function finish(table, turns = []) {
   for (let step = 0; step < 300 && !table.battle.ended; step += 1) {
     const sides = ['p1', 'p2'].filter((side) => table.request(side));
+    const { forceSwitch } = table.request(sides[0]);
     const plans = sides.map((side) => cpu.choose(table, 'hard', random, side));
-    sides.forEach((side, index) => {
-      if (!table.battle.choose(side, plans[index])) table.battle.choose(side, 'default');
+    const choices = sides.map((side, index) => {
+      if (table.battle.choose(side, plans[index])) return [side, plans[index]];
+      table.battle.choose(side, 'default');
+      return [side, 'default'];
     });
     table.readLog();
+    turns.push({ phase: forceSwitch ? 'switch' : 'turn', ms: 0, elapsed: 0, choices });
   }
   return table.battle.winner;
 }
@@ -85,6 +94,46 @@ function playToScene() {
     match.turns.push({ phase: teamPreview ? 'select' : forceSwitch ? 'switch' : 'turn', ms: 0, elapsed: 0, choices });
   }
   return null;
+}
+
+/** The decisions of a game that is won after the given choice, with the match's own luck. */
+function winningLine(match, choice) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const table = new Table(match);
+    const answer = cpu.choose(table, 'hard', random, 'p2');
+    if (!table.battle.choose('p1', choice) || !table.battle.choose('p2', answer)) continue;
+    table.readLog();
+    const turns = [{ phase: 'turn', ms: 0, elapsed: 0, choices: [['p1', choice], ['p2', answer]] }];
+    if (finish(table, turns) === 'player' && !turns.some(({ choices }) => choices.some(([, made]) => made === 'default'))) return turns;
+  }
+  return null;
+}
+
+/** 0 when the best choice is the strongest attack, 1 for a switch, 2 for anything else. */
+function subtlety({ match, answers: [best] }) {
+  if (best.type === 'switch') return 1;
+  const { options } = reviewMatch({ battleId: encode(match), step: match.turns.length });
+  const strength = ({ damage }) => (damage ? damage[0] + damage[1] : 0);
+  const strongest = [...options.moves].sort((a, b) => strength(b) - strength(a))[0];
+  return strongest.id === best.move ? 0 : 2;
+}
+
+if (option('finish')) {
+  const gap = ({ answers: [best, second] }) => best.share - second.share;
+  const scenes = option('finish').split(',').flatMap((file) => JSON.parse(fs.readFileSync(file, 'utf8'))).flatMap((scene) => {
+    const all = choicesOf(scene.match);
+    const best = all.find(({ action }) => action.type === scene.answers[0].type && action.move === scene.answers[0].move && action.index === scene.answers[0].index && Boolean(action.mega) === Boolean(scene.answers[0].mega));
+    const line = all.length === scene.answers.length && winningLine(scene.match, best.choice);
+    return line ? [{ ...scene, line, kind: subtlety(scene) }] : [];
+  }).sort((a, b) => a.kind - b.kind || gap(b) - gap(a));
+  // Not too many of the plain ones.
+  const kept = Number(option('keep', 60));
+  const plain = scenes.filter(({ kind }) => kind === 0);
+  const others = scenes.filter(({ kind }) => kind > 0).slice(0, kept);
+  const chosen = [...plain.slice(0, Math.max(kept - others.length, Math.round(kept / 3))), ...others].slice(0, kept);
+  fs.writeFileSync(option('out', 'scenes.json'), `${JSON.stringify(chosen.map(({ match, answers, line }) => ({ match, answers, line })))}\n`);
+  console.log(`kept ${chosen.length} of ${scenes.length}: ${[0, 1, 2].map((kind) => chosen.filter((scene) => scene.kind === kind).length).join(' + ')}`);
+  process.exit();
 }
 
 const rank = (list) => list.filter(({ share }) => share !== null).sort((a, b) => b.share - a.share);

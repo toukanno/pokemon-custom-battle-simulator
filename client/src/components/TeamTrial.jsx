@@ -40,7 +40,7 @@ export default function TeamTrial({ data, team, pool, style, min, onWatch, busy 
     setError(null);
     try {
       const [game] = await fetchTrials(team, { pool, style, games: 1 });
-      if (alive.current) onWatch({ battleId: game.battleId, pool, style, team, stage: null, cpuTeam: null }, true);
+      if (alive.current) onWatch({ battleId: game.battleId, pool, style, team, stage: null, cpuTeam: null }, { auto: true });
     } catch (failure) {
       if (alive.current) setError(failure.message);
     }
