@@ -48,8 +48,8 @@ test('the labels of the natures match what they do', () => {
 });
 
 test('the limits are the same on both sides', () => {
-  const limits = runInClient('return { size: client.TEAM_SIZE, pick: client.PICK_SIZE, points: client.MAX_POINTS, perStat: client.MAX_POINTS_PER_STAT };');
-  expect(limits).toEqual({ size: server.TEAM_SIZE, pick: server.PICK_SIZE, points: server.MAX_POINTS, perStat: server.MAX_POINTS_PER_STAT });
+  const limits = runInClient('return { size: client.TEAM_SIZE, points: client.MAX_POINTS, perStat: client.MAX_POINTS_PER_STAT };');
+  expect(limits).toEqual({ size: server.TEAM_SIZE, points: server.MAX_POINTS, perStat: server.MAX_POINTS_PER_STAT });
 });
 
 test('a team built by hand is accepted by the server', () => {
@@ -209,4 +209,27 @@ test('a team survives being written out as text and read back', () => {
   expect(result.odd.changes).toEqual(['ガブリアスのハイドロポンプ', 'ガブリアスの努力値の一部']);
   expect(result.empty.errors).toHaveLength(1);
   expect(result.wrong.errors[0]).toContain('ポリゴン2');
+});
+
+test('the styles of a match are the same on both sides', () => {
+  const styles = runInClient('return client.STYLES;', null, 'styles.js');
+  expect(Object.fromEntries(styles.map(({ id, places, picks, min }) => [id, { places, picks, min }]))).toEqual(server.STYLES);
+});
+
+test('in double battles a Pokémon starts with what is usual there', () => {
+  const doubles = require('../../src/champions/data-doubles.json');
+  const got = runInClient('const next = client.withDoubles(data, input); return { set: next.species.incineroar?.set, before: data.species.incineroar?.set, same: next.species.incineroar?.moves.length === data.species.incineroar?.moves.length, known: next.rank.every((id) => next.species[id]), first: next.rank[0] };', doubles, 'styles.js');
+  expect(got).toMatchObject({ set: doubles.sets.incineroar, same: true, known: true });
+  expect(got.set).not.toEqual(got.before);
+  expect(doubles.rank).toContain(got.first);
+});
+
+test('a hit in a double battle is drawn where it lands', () => {
+  const event = (type, side, position, extra) => ({ type, side, position, text: '', ...extra });
+  const events = [
+    event('move', 'player', 1, { move: 'rockslide', targets: [{ side: 'opponent', position: 0 }, { side: 'opponent', position: 1 }] }),
+    event('miss', 'opponent', 0), event('damage', 'opponent', 1, { damage: 20, state: { opponent: { active: 0, actives: [0, 1], team: [{ hp: 100, maxHp: 100 }, { hp: 80, maxHp: 100 }] } } }),
+  ];
+  const cue = runInClient(`return client.cueFor(input, 0, () => ({ type: 'rock', category: 'physical', power: 75 }));`, events, 'cues.js');
+  expect(cue).toMatchObject({ kind: 'physical', side: 'player', position: 1, lands: true, targets: events[0].targets });
 });

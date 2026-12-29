@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
-import { PICK_SIZE, megaForms, spriteUrls } from '../utils/champions';
+import { megaForms, spriteUrls } from '../utils/champions';
 import { typeJa } from '../utils/ja';
 import { stageImage, stageOf } from '../utils/stages';
+import { styleOf } from '../utils/styles';
 import useDecisionClock from '../utils/useDecisionClock';
 
 // What the server worked out from types alone: 2 is as good as it gets, -2 as bad.
@@ -26,6 +27,7 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
   const [order, setOrder] = useState([]);
   const [hints, setHints] = useState(readHints);
   const onExpire = useRef(null);
+  const { picks, places } = styleOf(match.style);
   const limit = match.limits.selection;
   const { used, expired, readTime } = useDecisionClock({ limit, decision: match.battleId, paused: busy, onExpire });
   const countdown = <Countdown label="残り" ms={limit - used} ticking />;
@@ -54,7 +56,7 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
 
   function toggle(index) {
     setOrder((current) => (current.includes(index) ? current.filter((entry) => entry !== index)
-      : current.length < PICK_SIZE ? [...current, index] : current));
+      : current.length < picks ? [...current, index] : current));
   }
 
   return (
@@ -62,7 +64,7 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
       <header className="selection-heading">
         <div>
           <h2>選出</h2>
-          <p>出す順に{PICK_SIZE}匹選んでください。1匹目が最初に出ます。{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
+          <p>出す順に{picks}匹選んでください。{places > 1 ? '最初の2匹が先に並びます。' : '1匹目が最初に出ます。'}{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
         </div>
         {/* Shown here, the picture is ready when the battle opens. */}
         <span className="selection-stage" style={{ backgroundImage: `url('${stageImage(stage)}')` }}><span>{stageOf(stage).ja}</span></span>
@@ -94,7 +96,7 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
               const mega = megaForms(data, member.species).find(({ stone }) => stone === member.item)?.form;
               return (
                 <li key={member.index}>
-                  <button type="button" aria-pressed={position >= 0} disabled={locked || (position < 0 && order.length === PICK_SIZE)}
+                  <button type="button" aria-pressed={position >= 0} disabled={locked || (position < 0 && order.length === picks)}
                     onClick={() => toggle(member.index)}>
                     <span className="pick-number">{position >= 0 ? position + 1 : ''}<span className="visually-hidden">{position >= 0 ? '番目' : '未選択'}</span></span>
                     <PokemonSprite sprite={member.sprite} size={64} />
@@ -132,9 +134,9 @@ export default function SelectionScreen({ data, stage, match, busy, error, onDec
         {countdown}
         <button type="button" className="secondary" disabled={busy} onClick={onLeave}>編成に戻る</button>
         <button type="button" className="secondary" disabled={locked || order.length === 0} onClick={() => setOrder([])}>選び直す</button>
-        <button type="button" className="decide" disabled={busy || (order.length < PICK_SIZE && !expired)}
+        <button type="button" className="decide" disabled={busy || (order.length < picks && !expired)}
           onClick={() => onDecide({ type: expired ? 'timeout' : 'select', order, ms: readTime() })}>
-          {busy ? '準備中…' : expired ? 'もう一度送る' : order.length < PICK_SIZE ? `あと${PICK_SIZE - order.length}匹` : 'この3匹で始める'}
+          {busy ? '準備中…' : expired ? 'もう一度送る' : order.length < picks ? `あと${picks - order.length}匹` : `この${picks}匹で始める`}
         </button>
       </footer>
     </main>

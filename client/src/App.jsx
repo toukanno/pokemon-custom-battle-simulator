@@ -12,11 +12,12 @@ import TeamText from './components/TeamText';
 import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
 import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
-import { TEAM_SIZE, cleanTeam } from './utils/champions';
+import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
 import { DEFAULT_POOL, POOLS } from './utils/pools';
-import { TEAM_SLOTS, forgetMatch, readMatch, readPool, readStage, readTeams, storeMatch, storePool, storeSelected, storeStage, storeTeam, storeTeams, watchTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, readMatch, readPool, readStage, readStyle, readTeams, storeMatch, storePool, storeSelected, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
 import { drawStage } from './utils/stages';
+import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
 const DAMAGE_CALCULATOR = 'https://pokemon-damage-calculator-three.vercel.app';
 
@@ -25,6 +26,9 @@ export default function App() {
   // Which Pokémon can be used, and everything there is to know about them.
   const [pool, setPool] = useState(DEFAULT_POOL);
   const [data, setData] = useState(null);
+  // One against one, or two against two.
+  const [style, setStyle] = useState(readStyle);
+  const { picks, min } = styleOf(style);
   const [teams, setTeams] = useState(() => Array.from({ length: TEAM_SLOTS }, () => []));
   const [slot, setSlot] = useState(0);
   const team = teams[slot];
@@ -52,7 +56,8 @@ export default function App() {
   useEffect(() => {
     const chosen = readPool();
     // Without the bigger pool, for example when offline, the regulation is still there.
-    loadData(chosen).then((loaded) => [chosen, loaded], async () => [DEFAULT_POOL, await loadData()]).then(([usable, loaded]) => {
+    loadData(chosen, readStyle()).then((loaded) => [chosen, loaded, readStyle()], async () => [DEFAULT_POOL, await loadData(), DEFAULT_STYLE]).then(([usable, loaded, played]) => {
+      setStyle(played);
       showPool(usable, loaded);
       setSaved(readMatch(loaded.regulation));
       setScreen('setup');
@@ -95,9 +100,17 @@ export default function App() {
   }
 
   const changePool = (next) => run(async () => {
-    const loaded = await loadData(next).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
+    const loaded = await loadData(next, style).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
     showPool(next, loaded);
     storePool(next);
+  });
+
+  // The teams stay; what is usual for a Pokémon differs.
+  const changeStyle = (next) => run(async () => {
+    const loaded = await loadData(pool, next).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
+    setData(loaded);
+    setStyle(next);
+    storeStyle(next);
   });
 
   function changeTeam(next) {
@@ -179,12 +192,12 @@ export default function App() {
     show('result');
   }
 
-  async function open(chosen, { level = difficulty, from = pool, against = teams[cpuSlot]?.length >= TEAM_SIZE.min ? teams[cpuSlot] : null } = {}) {
+  async function open(chosen, { level = difficulty, from = pool, as = style, against = teams[cpuSlot]?.length >= min ? teams[cpuSlot] : null } = {}) {
     if (saved && !warned) {
       setWarned(true);
       throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
     }
-    const response = await startMatch(chosen, level, from, against ?? undefined);
+    const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, opponentTeam: against ?? undefined });
     matchId.current = `${Date.now()}-${Math.random()}`;
     const around = { stage: drawStage(stageChoice, setting.stage), cpuTeam: against };
     setSetting(around);
@@ -195,10 +208,10 @@ export default function App() {
     show('selection');
   }
   const begin = (chosen, options) => run(() => open(chosen, options));
-  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool)));
+  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style)));
   // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
   const quickMatch = () => run(async () => {
-    const chosen = saved && !warned ? null : await fetchRandomTeam(pool);
+    const chosen = saved && !warned ? null : await fetchRandomTeam(pool, style);
     await open(chosen);
     if (team.length === 0) changeTeam(chosen);
   });
@@ -232,7 +245,7 @@ export default function App() {
           <section className="setup-intro">
             <div>
               <h2>対戦の準備</h2>
-              <p>6匹まで編成して、3匹を選んで戦うシングルバトル。<span className="nowrap">{pool === DEFAULT_POOL ? `レギュレーション ${data.regulation}` : '全ポケモン・テラスタルあり'}</span></p>
+              <p>6匹まで編成して、{picks}匹を選んで戦う{styleOf(style).label}。<span className="nowrap">{pool === DEFAULT_POOL ? `レギュレーション ${data.regulation}` : '全ポケモン・テラスタルあり'}</span></p>
             </div>
             <button type="button" className="quick-match" disabled={busy} onClick={quickMatch}>
               {busy ? '準備中…' : 'おまかせですぐ対戦'}
@@ -247,14 +260,15 @@ export default function App() {
           )}
           <div className="setup-columns">
             <section className="setup-settings" aria-label="対戦の設定">
+              <ChoiceRow legend="対戦形式" name="style" choices={STYLES} value={style} onChange={changeStyle} disabled={busy} />
               <ChoiceRow legend="使えるポケモン" name="pool" choices={POOLS} value={pool} onChange={changePool} disabled={busy} />
               <ChoiceRow legend="CPUの強さ" name="difficulty" choices={DIFFICULTIES} value={difficulty} onChange={setDifficulty} disabled={busy} />
-              <CpuTeamPicker teams={teams} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
+              <CpuTeamPicker teams={teams} min={min} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
               <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
             </section>
             <div className="setup-team">
               <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
-              <TeamEditor key={`${pool}-${slot}`} data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
+              <TeamEditor key={`${pool}-${slot}`} data={data} min={min} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
               <TeamText key={pool} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
             </div>
           </div>
@@ -270,7 +284,7 @@ export default function App() {
       )}
 
       {screen === 'result' && (
-        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam, { level: match.difficulty, from: match.pool, against: setting.cpuTeam })} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, against: setting.cpuTeam })} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );

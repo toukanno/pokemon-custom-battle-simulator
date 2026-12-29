@@ -118,17 +118,20 @@ class BattleLog {
   /**
    * @param {'p1'|'p2'} viewer the side whose point of view this is
    * @param {{item, ability}[]} team that side's own Pokémon, whose items and abilities it knows
+   * @param {number} places how many Pokémon each side has on the field
    */
-  constructor(viewer, team = []) {
+  constructor(viewer, team = [], places = 1) {
     this.viewer = viewer;
+    this.places = places;
     this.ownTeam = team;
     this.events = [];
     this.lastUser = null;
     this.changedFrom = null; // the name before the last change of form
     this.state = {
       turn: 0, weather: null, fields: [],
-      player: { active: null, conditions: [], team: [] },
-      opponent: { active: null, conditions: [], team: [] },
+      // `active` is the first of `actives`: the team index in each place of the field.
+      player: { active: null, actives: Array(places).fill(null), conditions: [], team: [] },
+      opponent: { active: null, actives: Array(places).fill(null), conditions: [], team: [] },
     };
   }
 
@@ -146,20 +149,42 @@ class BattleLog {
   }
 
   find(ident) {
-    const match = /^(p[12])[a-z]?: (\d+)$/.exec(ident ?? '');
+    const match = /^(p[12])([a-z]?): (\d+)$/.exec(ident ?? '');
     if (!match) return null;
-    const key = this.sideKey(match[1]);
-    return { key, index: Number(match[2]), pokemon: this.state[key].team[Number(match[2])] };
+    const [, side, place, index] = match;
+    const key = this.sideKey(side);
+    return { key, index: Number(index), position: place ? place.charCodeAt(0) - 97 : undefined, pokemon: this.state[key].team[Number(index)] };
   }
 
-  active(key) {
-    const { active, team } = this.state[key];
-    return { key, index: active, pokemon: team[active] };
+  /** The Pokémon of a side that are on the field. */
+  activesOf(key) {
+    const { actives, team } = this.state[key];
+    return actives.flatMap((index) => team[index] ?? []);
   }
 
-  addEffect(pokemon, id, ja) {
+  place(key, position, index) {
+    const side = this.state[key];
+    side.actives[position] = index;
+    side.active = side.actives[0];
+  }
+
+  /** Whoever was kept from switching is free once the one that did it is gone. */
+  release(key, index) {
+    const by = `${key}${index}`;
+    for (const pokemon of this.activesOf(key === 'player' ? 'opponent' : 'player')) {
+      pokemon.effects = pokemon.effects.filter((effect) => effect.id !== 'trapped' || (this.places > 1 && effect.by !== by));
+    }
+  }
+
+  addEffect(pokemon, id, ja, more) {
     if (DELAYED_ATTACKS.has(id) || pokemon.effects.some((entry) => entry.id === id)) return;
-    pokemon.effects.push({ id, ja });
+    pokemon.effects.push({ id, ja, ...more });
+  }
+
+  /** Where a move goes: each place that a move with several targets reaches, or the one it is aimed at. */
+  targetsOf(ident, spread) {
+    const places = typeof spread === 'string' ? spread.split(',') : [/^(p[12][a-z]): /.exec(ident ?? '')?.[1]];
+    return places.filter(Boolean).map((place) => ({ side: this.sideKey(place), position: place.charCodeAt(2) - 97 }));
   }
 
   nameOf(target) {
@@ -201,7 +226,7 @@ class BattleLog {
   push(type, target, text, extra) {
     if (!text) return;
     this.events.push({
-      type, side: target?.key ?? null, text, ...extra, state: this.snapshot(),
+      type, side: target?.key ?? null, text, ...(this.places > 1 && target?.position >= 0 && { position: target.position }), ...extra, state: this.snapshot(),
     });
   }
 
@@ -277,14 +302,11 @@ function unmask(side, index) {
   side.team[index] = before;
 }
 
-/** Whoever was kept from switching is free once the other Pokémon is gone. */
-function release(pokemon) {
-  if (pokemon) pokemon.effects = pokemon.effects.filter(({ id }) => id !== 'trapped');
-}
-
 function enter({ args: [, details, condition], target, from }, how) {
   const side = this.state[target.key];
-  const previous = side.team[side.active];
+  const { position } = target;
+  const before = side.actives[position];
+  const previous = side.team[before];
   let passed = { boosts: {}, effects: [] };
   if (previous) {
     if (from?.id === 'batonpass') passed = { boosts: previous.boosts, effects: previous.effects.filter(({ id }) => !dex.conditions.get(id).noCopy) };
@@ -293,11 +315,11 @@ function enter({ args: [, details, condition], target, from }, how) {
     Object.assign(previous, previous.home, { boosts: {}, effects: [], home: undefined, abilityChanged: false, transformed: false });
   }
   if (side.team[target.index]?.fainted) unmask(side, target.index);
-  release(this.active(target.key === 'player' ? 'opponent' : 'player').pokemon);
-  side.active = target.index;
+  this.release(target.key, before);
+  this.place(target.key, position, target.index);
   const known = side.team[target.index];
   // Kept in case this turns out to be another Pokémon in disguise.
-  side.beforeEntry = clone(known);
+  side.beforeEntry = { ...side.beforeEntry, [position]: clone(known) };
   side.team[target.index] = { moves: [], item: null, ability: null, ...known, ...passed, used: [], seen: true };
   const pokemon = side.team[target.index];
   this.setSpecies(pokemon, details);
@@ -365,20 +387,32 @@ const HANDLERS = {
   },
   switch(context) { enter.call(this, context, 'switch'); },
   drag(context) { enter.call(this, context, 'drag'); },
+  swap({ args: [, place], target }) {
+    const { actives, beforeEntry } = this.state[target.key];
+    const [from, to] = [actives.indexOf(target.index), Number(place)];
+    if (beforeEntry) [beforeEntry[from], beforeEntry[to]] = [beforeEntry[to], beforeEntry[from]];
+    const other = actives[to];
+    this.place(target.key, to, target.index);
+    this.place(target.key, from, other);
+    this.push('switch', { ...target, position: to }, `${this.nameOf(target)}は味方と場所を入れ替わった！`);
+  },
   replace({ args: [, details], target }) {
     // What was seen since the switch happened to this Pokémon, not to the one it posed as.
     const side = this.state[target.key];
-    const disguise = side.team[side.active];
+    const { position } = target;
+    const posing = side.actives[position];
+    const beforeEntry = side.beforeEntry?.[position];
+    const disguise = side.team[posing];
     const { hp, maxHp, status, fainted, boosts, effects } = disguise;
-    const before = side.beforeEntry ?? disguise;
+    const before = beforeEntry ?? disguise;
     const pokemon = side.team[target.index];
     Object.assign(pokemon, {
       hp, maxHp, status, fainted, boosts, effects, moves: [...new Set([...pokemon.moves, ...disguise.used])].slice(0, 4), used: disguise.used, seen: true,
       ability: 'illusion', item: disguise.item === before.item ? pokemon.item : disguise.item,
     });
     this.setSpecies(pokemon, details);
-    if (side.active !== target.index && side.beforeEntry) side.team[side.active] = side.beforeEntry;
-    side.active = target.index;
+    if (posing !== target.index && beforeEntry) side.team[posing] = beforeEntry;
+    this.place(target.key, position, target.index);
     this.push('form', target, `変装が解けて、${this.nameOf(target)}が正体を現した！`);
   },
   detailschange({ args: [, details], target: { pokemon } }) {
@@ -416,7 +450,7 @@ const HANDLERS = {
     Object.assign(target.pokemon, { transformed: true, sprite: copied.sprite, types: [...copied.types], boosts: { ...copied.boosts } });
     this.push('form', target, `${this.nameOf(target)}は${copied.ja}に変身した！`);
   },
-  move({ args: [, name], target, tags }) {
+  move({ args: [, name, into], target, tags }) {
     const id = toId(name);
     this.lastUser = target;
     // Moves called by another move, such as Metronome, aren't part of its set.
@@ -424,7 +458,7 @@ const HANDLERS = {
       if (!target.pokemon.moves.includes(id)) target.pokemon.moves.push(id);
       target.pokemon.used.push(id); // since it came in, in case this is a disguise
     }
-    this.push('move', target, `${this.nameOf(target)}の${data.moves[id]?.ja ?? (id === 'struggle' ? 'わるあがき' : name)}！`, { move: id });
+    this.push('move', target, `${this.nameOf(target)}の${data.moves[id]?.ja ?? (id === 'struggle' ? 'わるあがき' : name)}！`, { move: id, ...(this.places > 1 && { targets: this.targetsOf(into, tags.spread) }) });
     if (tags.notarget) this.push('notice', target, 'しかし、相手がいない……');
   },
   cant({ args: [, reason, move], target: named, of }) {
@@ -443,8 +477,8 @@ const HANDLERS = {
     this.push('cant', target, texts[id] ?? blocked, { reason: id });
   },
   faint({ target }) {
-    Object.assign(target.pokemon, { hp: 0, fainted: true, status: null, beforeFaint: this.state[target.key].beforeEntry });
-    release(this.active(target.key === 'player' ? 'opponent' : 'player').pokemon);
+    Object.assign(target.pokemon, { hp: 0, fainted: true, status: null, beforeFaint: this.state[target.key].beforeEntry?.[target.position] });
+    this.release(target.key, target.index);
     this.push('faint', target, `${this.nameOf(target)}は倒れた！`);
   },
   '-damage': changeHp,
@@ -471,7 +505,7 @@ const HANDLERS = {
   },
   '-clearboost'({ target }) { target.pokemon.boosts = {}; this.push('stat', target, `${this.nameOf(target)}の能力変化が元に戻った！`); },
   '-clearallboost'() {
-    for (const side of [this.state.player, this.state.opponent]) if (side.team[side.active]) side.team[side.active].boosts = {};
+    for (const pokemon of [...this.activesOf('player'), ...this.activesOf('opponent')]) pokemon.boosts = {};
     this.push('stat', null, '全員の能力変化が元に戻った！');
   },
   '-clearpositiveboost'({ target }) {
@@ -532,11 +566,12 @@ const HANDLERS = {
     const key = this.sideKey(sideId);
     const { id } = parseEffect(name);
     const info = SIDE_CONDITIONS[id] ?? { ja: effectName(name) };
-    const { conditions, team, active } = this.state[key];
+    const { conditions } = this.state[key];
     const existing = conditions.find((condition) => condition.id === id);
     if (existing) existing.layers = Math.min((existing.layers ?? 1) + 1, info.layers ?? 1);
     else {
-      const extended = info.screen && team[active]?.item === 'lightclay';
+      const user = this.places > 1 && this.lastUser?.key === key ? this.lastUser.pokemon : this.activesOf(key)[0];
+      const extended = info.screen && user?.item === 'lightclay';
       conditions.push({ id, ja: info.ja, ...(info.turns && { turns: extended ? 8 : info.turns }), ...(info.layers && { layers: 1 }) });
     }
     this.push('field', { key }, `${key === 'player' ? '味方' : '相手'}の場に${info.ja}！`);
@@ -604,7 +639,7 @@ const HANDLERS = {
     if (!target || !name) return;
     const effect = parseEffect(name);
     if (dex.moves.get(effect.id).volatileStatus === 'partiallytrapped') this.addEffect(target.pokemon, effect.id, effectName(name));
-    if (effect.id === 'trapped') this.addEffect(target.pokemon, 'trapped', EFFECTS.trapped);
+    if (effect.id === 'trapped') this.addEffect(target.pokemon, 'trapped', EFFECTS.trapped, this.places > 1 && this.lastUser && { by: `${this.lastUser.key}${this.lastUser.index}` });
     if (tags.ability && this.find(detail)) changeAbility(this.find(detail).pokemon, effect.name, tags.ability);
     if (effect.id === 'skillswap' && detail && of) {
       changeAbility(target.pokemon, detail, other);
@@ -637,7 +672,8 @@ const HANDLERS = {
     if (from && STEALS.has(from.id) && of) {
       // Pickpocket's line names the thief twice, once as [of].
       if (from.id !== 'pickpocket') Object.assign(of.pokemon, { item: null, lostItem: id });
-      const victim = from.id === 'pickpocket' ? this.active(target.key === 'player' ? 'opponent' : 'player') : of;
+      const other = target.key === 'player' ? 'opponent' : 'player';
+      const victim = from.id !== 'pickpocket' ? of : this.places > 1 && this.lastUser ? this.lastUser : { key: other, pokemon: this.activesOf(other)[0] };
       this.push('item', target, `${this.nameOf(target)}は${this.nameOf(victim)}から${item}を奪った！`);
     } else if (['trick', 'switcheroo'].includes(from?.id)) this.push('item', target, `${this.nameOf(target)}は${item}を受け取った！`);
     else if (['recycle', 'harvest', 'pickup'].includes(from?.id)) this.push('item', target, `${this.nameOf(target)}は${item}を${from.id === 'pickup' ? '拾った' : '取り戻した'}！`);

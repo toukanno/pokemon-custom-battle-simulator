@@ -117,6 +117,9 @@ const STANCE = {
   ragepowder: '{0}は注目を集めた！',
   quickguard: '{0}は素早い攻撃に備えた！',
   wideguard: '{0}は広い範囲の攻撃に備えた！',
+  helpinghand: '{0}は味方に助けてもらう！',
+  allyswitch: '',
+  spotlight: '{0}は注目を集めた！',
 };
 
 const FIELD_START = {

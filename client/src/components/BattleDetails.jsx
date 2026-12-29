@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import PokemonSprite from './PokemonSprite';
-import { BOOST_LABELS, STATS, activeMember, megaForms } from '../utils/champions';
+import { BOOST_LABELS, STATS, activeMembers, megaForms } from '../utils/champions';
 import { statusJa, typeJa } from '../utils/ja';
 
 const describe = ({ ja, turns, layers }) => `${ja}${layers > 1 ? `×${layers}` : ''}${turns > 0 ? `（あと${turns}）` : ''}`;
@@ -58,8 +58,8 @@ function ActiveDetails({ data, member, title, known, megaUsed }) {
 export default function BattleDetails({ data, view }) {
   return (
     <div className="arena-details">
-      <ActiveDetails data={data} member={activeMember(view.opponent)} title="相手" known={false} megaUsed={view.opponent.megaUsed} />
-      <ActiveDetails data={data} member={activeMember(view.player)} title="自分" known megaUsed={view.player.megaUsed} />
+      {activeMembers(view.opponent).map((member, i) => <ActiveDetails key={`opponent${i}`} data={data} member={member} title="相手" known={false} megaUsed={view.opponent.megaUsed} />)}
+      {activeMembers(view.player).map((member, i) => <ActiveDetails key={`player${i}`} data={data} member={member} title="自分" known megaUsed={view.player.megaUsed} />)}
       <section>
         <h3>相手のチーム</h3>
         <ul className="arena-foes">

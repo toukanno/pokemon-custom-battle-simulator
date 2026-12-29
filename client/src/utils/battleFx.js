@@ -64,10 +64,12 @@ export default class BattleFx {
       this.canvas.height = Math.round(box.height * ratio);
     }
     this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.spots = Object.fromEntries(['player', 'opponent'].map((side) => {
-      const model = this.canvas.parentElement.querySelector(`.arena-combatant.${side} .arena-model`)?.getBoundingClientRect();
-      if (!model) return [side, { x: box.width * (side === 'player' ? 0.25 : 0.71), y: box.height * 0.5, size: box.width * 0.25, floor: box.height * 0.6 }];
-      return [side, { x: model.left - box.left + model.width / 2, y: model.top - box.top + model.height * 0.56, size: model.width, floor: model.bottom - box.top - model.height * 0.06 }];
+    // One for each side, and in a double battle one for each place of it.
+    this.spots = Object.fromEntries(['player', 'opponent', 'player0', 'player1', 'opponent0', 'opponent1'].map((spot) => {
+      const [, side, place = 0] = /^(\D+)(\d)?$/.exec(spot);
+      const model = this.canvas.parentElement.querySelector(`.arena-combatant.${side}.place-${place} .arena-model`)?.getBoundingClientRect();
+      if (!model) return [spot, { x: box.width * (side === 'player' ? 0.25 : 0.71), y: box.height * 0.5, size: box.width * 0.25, floor: box.height * 0.6 }];
+      return [spot, { x: model.left - box.left + model.width / 2, y: model.top - box.top + model.height * 0.56, size: model.width, floor: model.bottom - box.top - model.height * 0.06 }];
     }));
   }
 
@@ -274,6 +276,7 @@ export default class BattleFx {
 
   /** Dims the scene, so that what is bright stands out. */
   dim(time, alpha = 0.45, color = '#08101c') {
+    if (this.dimmed) return;
     this.layer(time, (ctx, t) => {
       ctx.globalAlpha = alpha * Math.min(1, t * 6, (1 - t) * 4);
       ctx.fillStyle = color;
@@ -414,7 +417,14 @@ export default class BattleFx {
     if (!cue?.kind) return;
     this.measure();
     if (!this.width) return;
-    this[cue.kind]?.(cue);
+    const spotOf = (side, position) => (position === undefined ? side : `${side}${position}`);
+    const side = spotOf(cue.side, cue.position);
+    // A move that hits several is drawn on each of them.
+    (cue.targets ?? [{ side: cue.target }]).forEach((target, i) => {
+      this.dimmed = i > 0;
+      this[cue.kind]?.({ ...cue, side, target: spotOf(target.side, target.position) });
+    });
+    this.dimmed = false;
     this.start();
   }
 
@@ -623,10 +633,10 @@ export default class BattleFx {
     this.burst(spot.x, spot.floor ?? spot.y, element, 22 * scale, { speed: 300, size: 11, up: 260 });
   }
 
-  physical({ target, element, lands, big, time }) {
+  physical({ side, target, element, lands, big, time }) {
     const spot = this.spots[target];
     const { colors } = ELEMENTS[element];
-    const from = this.spots[target === 'player' ? 'opponent' : 'player'];
+    const from = this.spots[side];
     const scale = big ? 1.4 : 1;
     this.dim(time, big ? 0.6 : 0.38);
     this.gather(from, element, 240);
