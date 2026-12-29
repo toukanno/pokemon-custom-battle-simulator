@@ -42,7 +42,7 @@ function decode(token) {
     Array.isArray(turn.choices) && turn.choices.every((entry) => Array.isArray(entry) && ['p1', 'p2'].includes(entry[0]) && isChoice(entry[1]));
   const valid = match?.version === VERSION &&
     Array.isArray(match.seed) && match.seed.length === 4 && match.seed.every((part) => Number.isInteger(part) && part >= 0 && part < 65536) &&
-    cpu.isDifficulty(match.difficulty) &&
+    cpu.isDifficulty(match.difficulty) && [undefined, true].includes(match.forfeited) &&
     Array.isArray(match.turns) && match.turns.every(isTurn) &&
     match.turns.reduce((sum, turn) => sum + turn.choices.length, 0) <= MAX_CHOICES;
   if (!valid) return null;
@@ -68,7 +68,7 @@ class Table {
       this.readLog();
     }
     this.readLog();
-    if (match.turns.length) this.result = judgeClock(readClock(match.turns));
+    this.result = match.forfeited ? { winner: 'opponent', reason: 'forfeit' } : judgeClock(readClock(match.turns));
   }
 
   choose(side, choice) {
@@ -253,8 +253,8 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
   const shown = table.logs.p1.events.length;
 
   if (action.type === 'forfeit') {
-    table.result = { winner: 'opponent', reason: 'forfeit' };
-    return respond(match, table);
+    const next = { ...match, forfeited: true };
+    return respond(next, new Table(next));
   }
 
   const phase = table.request('p1').teamPreview ? 'select' : 'turn';
@@ -273,7 +273,7 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
   table.result = judgeClock(readClock(next.turns));
   if (table.result) return respond(next, table);
 
-  let choice = late ? defaultChoice(table, action) : toChoice(table, action);
+  const choice = late ? defaultChoice(table, action) : toChoice(table, action);
   // The CPU answers before the player's choice is entered, so it can't react to it.
   const cpuFirst = [];
   if (table.request('p2')) {

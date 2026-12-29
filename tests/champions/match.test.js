@@ -178,7 +178,10 @@ describe('playing', () => {
   });
 
   test('giving up ends the match', () => {
-    expect(act(begin(), { type: 'forfeit' }).result).toEqual({ winner: 'opponent', reason: 'forfeit' });
+    const match = act(begin(), { type: 'forfeit' });
+    expect(match).toMatchObject({ result: { winner: 'opponent', reason: 'forfeit' }, options: null, events: [] });
+    // The returned token remembers it, so the match can't be picked up again.
+    expect(post('turn', { battleId: match.battleId, action: { type: 'move', move: 'protect', ms: 1 } }).statusCode).toBe(409);
   });
 
   test.each(cpu.DIFFICULTIES)('matches against the %s CPU run to the end with readable messages', (difficulty) => {
