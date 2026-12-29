@@ -146,7 +146,7 @@ function residual(pokemon, state) {
   if (state.weather?.id === 'sandstorm' && !types.some((type) => ['rock', 'ground', 'steel'].includes(type)) && !['sandveil', 'sandrush', 'sandforce', 'overcoat'].includes(ability)) share += 1 / 16;
   if (item === 'leftovers') share -= 1 / 16;
   if (hasEffect(pokemon, 'aquaring') || hasEffect(pokemon, 'ingrain')) share -= 1 / 16;
-  if (hasField(state, 'grassyterrain') && isGrounded(pokemon)) share -= 1 / 16;
+  if (hasField(state, 'grassyterrain') && isGrounded(pokemon, state)) share -= 1 / 16;
   return share * stats.hp;
 }
 
@@ -203,8 +203,8 @@ const withEffect = (pokemon, id) => ({ ...pokemon, effects: [...pokemon.effects,
 function canStatus(status, enemy, me, state, move) {
   if (enemy.status || hasEffect(enemy, 'substitute') || state.opponent.conditions.some(({ id }) => id === 'safeguard')) return false;
   if (STATUS_IMMUNE[status].includes(enemy.ability) || enemy.ability === 'goodasgold') return false;
-  if (hasField(state, 'mistyterrain') && isGrounded(enemy)) return false;
-  if (status === 'slp' && hasField(state, 'electricterrain') && isGrounded(enemy)) return false;
+  if (hasField(state, 'mistyterrain') && isGrounded(enemy, state)) return false;
+  if (status === 'slp' && hasField(state, 'electricterrain') && isGrounded(enemy, state)) return false;
   if (move.flags.powder && (enemy.types.includes('grass') || enemy.ability === 'overcoat')) return false;
   if (move.id === 'thunderwave' && enemy.types.includes('ground')) return false;
   if (me.ability === 'corrosion' && ['psn', 'tox'].includes(status)) return true;
@@ -353,12 +353,12 @@ function aftermath(bench, enemy, context) {
 }
 
 /** HP lost to hazards on the way in. */
-function hazardDamage(pokemon, conditions) {
+function hazardDamage(pokemon, state) {
   if (pokemon.ability === 'magicguard') return 0;
   let share = 0;
-  for (const { id, layers } of conditions) {
+  for (const { id, layers } of state.player.conditions) {
     if (id === 'stealthrock') share += typeMultiplier('Rock', pokemon.types.map(title)) / 8;
-    if (id === 'spikes' && isGrounded(pokemon)) share += [0, 1 / 8, 1 / 6, 1 / 4][layers ?? 1];
+    if (id === 'spikes' && isGrounded(pokemon, state)) share += [0, 1 / 8, 1 / 6, 1 / 4][layers ?? 1];
   }
   return share * pokemon.stats.hp;
 }
@@ -374,7 +374,7 @@ function switchValue(next, me, enemy, context) {
   const aimed = seen.map((id) => ({ id, damage: estimate(id, enemy, me, context.state) })).sort((a, b) => b.damage - a.damage)[0];
   const worst = threats(foeNow, next, state).steady;
   const hit = aimed && aimed.damage > 0 ? 0.6 * estimate(aimed.id, foeNow, next, state) + 0.4 * worst : worst * 0.8;
-  const hp = next.hp - hit - hazardDamage(next, state.player.conditions);
+  const hp = next.hp - hit - hazardDamage(next, state);
   if (hp <= 0) return -lost(next.hp, 0, next) - KNOCKOUT - SWITCH_COST;
   return race({ ...next, hp }, foeNow, inside) - lost(next.hp, hp, next) - SWITCH_COST;
 }
@@ -424,7 +424,7 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
 
   if (request.forceSwitch) {
     if (careless || reviving || !enemy) return `switch ${pick(bench, random).slot}`;
-    const worth = ({ known }) => race({ ...known, hp: Math.max(1, known.hp - hazardDamage(known, state.player.conditions)) }, enemy, { state: fieldWith(state, known.ability) });
+    const worth = ({ known }) => race({ ...known, hp: Math.max(1, known.hp - hazardDamage(known, state)) }, enemy, { state: fieldWith(state, known.ability) });
     return `switch ${bench.map((entry) => ({ slot: entry.slot, value: worth(entry) })).sort((a, b) => b.value - a.value)[0].slot}`;
   }
 

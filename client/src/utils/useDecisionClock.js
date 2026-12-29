@@ -42,8 +42,12 @@ export default function useDecisionClock({ limit, decision, paused, onExpire }) 
       }
     };
     const timer = setInterval(update, TICK);
-    update();
-    return () => clearInterval(timer);
+    // Not at once: if the time is already up, `onExpire` still belongs to the last render.
+    const first = setTimeout(update, 0);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(first);
+    };
   }, [limit, decision, paused, onExpire]);
 
   const readTime = useCallback(() => Date.now() - run.current.startedAt, []);

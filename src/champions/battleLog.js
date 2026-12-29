@@ -208,7 +208,9 @@ class BattleLog {
     const from = typeof tags.from === 'string' ? parseEffect(tags.from) : null;
     const of = this.find(tags.of);
     // For healing, [of] is where the HP came from, not whose ability or item it is.
-    if (from && !['-ability', '-item', '-enditem'].includes(type)) this.reveal(type === '-heal' ? target : of ?? target, from);
+    // A Berry that was thrown or plucked heals someone who never held it.
+    const borrowed = type === '-heal' && of && from?.kind === 'item' && from.id !== 'shellbell';
+    if (from && !borrowed && !['-ability', '-item', '-enditem'].includes(type)) this.reveal(type === '-heal' ? target : of ?? target, from);
     const context = { args, tags, target, from, of, silent: Boolean(tags.silent) };
     if (from?.kind === 'ability' && ABILITY_FIRST.has(type) && !tags.silent) {
       const owner = of ?? target;
@@ -250,6 +252,11 @@ function unmask(side, index) {
   side.team[index] = before;
 }
 
+/** Whoever was kept from switching is free once the other Pokémon is gone. */
+function release(pokemon) {
+  if (pokemon) pokemon.effects = pokemon.effects.filter(({ id }) => id !== 'trapped');
+}
+
 function enter({ args: [, details, condition], target, from }, how) {
   const side = this.state[target.key];
   const previous = side.team[side.active];
@@ -261,6 +268,7 @@ function enter({ args: [, details, condition], target, from }, how) {
     Object.assign(previous, previous.home, { boosts: {}, effects: [], home: undefined, abilityChanged: false, transformed: false });
   }
   if (side.team[target.index]?.fainted) unmask(side, target.index);
+  release(this.active(target.key === 'player' ? 'opponent' : 'player').pokemon);
   side.active = target.index;
   const known = side.team[target.index];
   // Kept in case this turns out to be another Pokémon in disguise.
@@ -396,6 +404,7 @@ const HANDLERS = {
   },
   faint({ target }) {
     Object.assign(target.pokemon, { hp: 0, fainted: true, status: null, beforeFaint: this.state[target.key].beforeEntry });
+    release(this.active(target.key === 'player' ? 'opponent' : 'player').pokemon);
     this.push('faint', target, `${this.nameOf(target)}は倒れた！`);
   },
   '-damage': changeHp,
@@ -549,6 +558,7 @@ const HANDLERS = {
     if (!target || !name) return;
     const effect = parseEffect(name);
     if (dex.moves.get(effect.id).volatileStatus === 'partiallytrapped') this.addEffect(target.pokemon, effect.id, effectName(name));
+    if (effect.id === 'trapped') this.addEffect(target.pokemon, 'trapped', EFFECTS.trapped);
     if (tags.ability && this.find(detail)) changeAbility(this.find(detail).pokemon, effect.name, tags.ability);
     if (effect.id === 'skillswap' && detail && of) {
       changeAbility(target.pokemon, detail, other);
@@ -570,7 +580,7 @@ const HANDLERS = {
     if (from?.id === 'trace') this.reveal(of, { kind: 'ability', id: toId(name) });
     this.push('ability', target, `${this.nameOf(target)}の${abilityName(name)}！`);
   },
-  '-endability'({ target }) { changeAbility(target.pokemon, ''); this.push('ability', target, `${this.nameOf(target)}の特性が消えた！`); },
+  '-endability'({ target }) { changeAbility(target.pokemon, ''); this.addEffect(target.pokemon, 'gastroacid', '特性なし'); this.push('ability', target, `${this.nameOf(target)}の特性が消えた！`); },
   '-item'({ args: [, name], target, from, of }) {
     const id = toId(name);
     delete target.pokemon.lostItem;
@@ -579,7 +589,7 @@ const HANDLERS = {
     const item = data.items[id]?.ja ?? name;
     if (from && STEALS.has(from.id) && of) {
       // Pickpocket's line names the thief twice, once as [of].
-      if (from.id === 'magician') Object.assign(of.pokemon, { item: null, lostItem: id });
+      if (from.id !== 'pickpocket') Object.assign(of.pokemon, { item: null, lostItem: id });
       const victim = from.id === 'pickpocket' ? this.active(target.key === 'player' ? 'opponent' : 'player') : of;
       this.push('item', target, `${this.nameOf(target)}は${this.nameOf(victim)}から${item}を奪った！`);
     } else if (['trick', 'switcheroo'].includes(from?.id)) this.push('item', target, `${this.nameOf(target)}は${item}を受け取った！`);

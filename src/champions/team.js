@@ -113,7 +113,7 @@ function createRandomTeam(random = Math.random) {
     if (!item) continue;
     numbers.add(species.num);
     items.add(item);
-    team.push({ species: speciesId, item, ...structuredClone(set) });
+    team.push({ species: speciesId, item, ...structuredClone(species.megaSets?.[item] ?? set) });
   }
   return shuffle(team, random);
 }

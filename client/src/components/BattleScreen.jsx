@@ -17,6 +17,10 @@ const FORCED_MOVES = {
 const SHOW_MATCH_TIME = 5 * 60_000;
 const RESULT_LABELS = { player: '勝利！', opponent: '敗北…', draw: '引き分け' };
 const NOTHING_BLOCKED = { trapped: false, moves: [] };
+// The longest the server counts for showing a turn; a phone may have slept meanwhile.
+const MAX_PLAYBACK = 60_000;
+// A second tap this soon was meant for the button that was there before.
+const DOUBLE_TAP = 250;
 const LONG_EVENTS = new Set(['move', 'faint', 'switch', 'mega', 'form']);
 
 const wait = (ms, control) => new Promise((resolve) => {
@@ -76,7 +80,8 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const fastForward = useRef(false);
   const playback = useRef(0);
   const controls = useRef(null);
-  const moveFocus = useRef(false);
+  const moveFocus = useRef(true);
+  const openedAt = useRef(0);
   const onExpire = useRef(null);
 
   /** Shows a response event by event, then opens the next choice. */
@@ -105,7 +110,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     setMega(false);
     setPanel('menu');
     setBlocked(NOTHING_BLOCKED);
-    setPlayed(Date.now() - respondedAt.current);
+    setPlayed(Math.min(Date.now() - respondedAt.current, MAX_PLAYBACK));
     setMessage(promptFor(response));
     setPhase('choosing');
   }, [data]);
@@ -167,6 +172,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
 
   function open(next) {
     moveFocus.current = true;
+    openedAt.current = Date.now();
     setPanel(next);
     setMessage({
       fight: '使う技を選んでください。', switch: '交代するポケモンを選んでください。',
@@ -180,7 +186,12 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     releaseWait.current?.();
   }
 
-  const visible = phase !== 'choosing' ? phase : result ? 'result' : expired ? 'retry' : options.type === 'switch' ? 'switch' : panel;
+  function ignoreDoubleTap(event) {
+    if (Date.now() - openedAt.current < DOUBLE_TAP) event.stopPropagation();
+  }
+
+  const visible = phase !== 'choosing' ? phase : result ? 'result' : panel === 'forfeit' ? 'forfeit' : expired ? 'retry'
+    : options.type === 'switch' && panel !== 'details' ? 'switch' : panel;
 
   return (
     <main className="arena-shell">
@@ -211,7 +222,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
             {error && <p className="arena-error" role="alert">{error}</p>}
           </div>
 
-          <div className="arena-controls" ref={controls} role="group" aria-label="対戦の操作">
+          <div className="arena-controls" ref={controls} role="group" aria-label="対戦の操作" onClickCapture={ignoreDoubleTap}>
             {visible === 'menu' && (
               <div className="arena-command-grid">
                 <button type="button" className="arena-primary" onClick={() => open('fight')}><CommandIcon name="fight" />たたかう</button>
@@ -242,7 +253,12 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
             {visible === 'switch' && (
               <>
                 <Bench data={data} view={match.view} options={options} onPick={(index) => act({ type: 'switch', index })} />
-                {options.type === 'move' && <BackButton onClick={() => open('menu')} />}
+                {options.type === 'move' ? <BackButton onClick={() => open('menu')} /> : (
+                  <div className="arena-command-grid">
+                    <button type="button" onClick={() => open('details')}><CommandIcon name="intel" />状況</button>
+                    <button type="button" onClick={() => open('forfeit')}><CommandIcon name="leave" />ギブアップ</button>
+                  </div>
+                )}
               </>
             )}
             {visible === 'details' && (
@@ -258,7 +274,10 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
               </div>
             )}
             {visible === 'retry' && (
-              <button type="button" className="arena-primary arena-result" onClick={() => act({ type: 'timeout' })}>もう一度送る</button>
+              <>
+                <button type="button" className="arena-primary arena-result" onClick={() => act({ type: 'timeout' })}>もう一度送る</button>
+                <button type="button" className="arena-back" onClick={() => open('forfeit')}>ギブアップ</button>
+              </>
             )}
             {visible === 'showing' && !skipped && (
               <button type="button" className="arena-skip" onClick={skip}>演出をスキップ <span aria-hidden="true">»</span></button>
