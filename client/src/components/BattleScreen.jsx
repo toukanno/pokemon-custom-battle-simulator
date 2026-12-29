@@ -57,7 +57,7 @@ function promptFor(match) {
   return `${activeMember(match.view.player).ja}はどうする？`;
 }
 
-export default function BattleScreen({ data, initialMatch, onEnd }) {
+export default function BattleScreen({ data, initialMatch, onProgress, onLeave, onEnd }) {
   const [match, setMatch] = useState(initialMatch);
   const [scene, setScene] = useState(initialMatch.events[0]?.state ?? initialMatch.view);
   const [panel, setPanel] = useState('menu');
@@ -138,9 +138,15 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
     setError(null);
     try {
       const response = await playTurn(match.battleId, { ms: readTime(), ...action, elapsed: Date.now() - respondedAt.current });
+      onProgress(response);
       moveFocus.current = true;
       await show(response);
     } catch (failure) {
+      if (action.type === 'forfeit') {
+        // Giving up has to work even when the match can't go on.
+        onLeave();
+        return;
+      }
       const { trapped = false, disabled } = failure.details ?? {};
       setBlocked((now) => ({ trapped: now.trapped || trapped, moves: disabled ? [...now.moves, disabled] : now.moves }));
       setError(failure.message);
@@ -200,7 +206,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
             <span className="arena-dialogue-label">{{ showing: 'ターン進行', sending: '通信中' }[phase] ?? (result ? '対戦終了' : 'バトルコマンド')}</span>
             <p role="status" aria-atomic="true">{phase === 'sending' ? '通信中…' : message}</p>
             {phase === 'choosing' && !result && clock.idle > 0 && (
-              <p className="arena-warning">時間切れのため、自動で行動しました。続けてもう一度時間切れになると負けです。</p>
+              <p className="arena-warning">時間切れのため、自動で行動しました。{options.type === 'move' && '続けてもう一度時間切れになると負けです。'}</p>
             )}
             {error && <p className="arena-error" role="alert">{error}</p>}
           </div>
@@ -218,7 +224,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
               <>
                 {options.canMega && (
                   <button type="button" className="arena-mega" aria-pressed={mega} onClick={() => setMega(!mega)}>
-                    <span aria-hidden="true">✦</span>メガシンカ{mega ? 'する' : 'しない'}<small>技を選ぶと決まります</small>
+                    <span aria-hidden="true">✦</span>メガシンカ<b>{mega ? 'する' : 'しない'}</b><small>{mega ? 'このターン、技の前に変化' : '押すと切りかえ'}</small>
                   </button>
                 )}
                 <div className={`arena-command-grid ${explaining ? 'explaining' : ''}`}>
@@ -291,7 +297,7 @@ function Combatant({ side, position, effect, roster }) {
       <div className="arena-platform" aria-hidden="true" />
       <div className="arena-model" aria-hidden="true">
         <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-fainted={member.fainted && current?.kind !== 'faint'}>
-          <PokemonSprite sprite={member.sprite} size={128} />
+          <PokemonSprite sprite={member.sprite} size={128} back={isPlayer} />
         </div>
         {current && <i key={`fx-${current.key}`} className={`arena-fx ${current.kind}`} style={{ '--fx-color': current.color }} />}
       </div>
@@ -331,7 +337,12 @@ function MoveButton({ info, move, explaining, onClick }) {
     <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[type] }} disabled={move.disabled} onClick={onClick}>
       <strong>{info.ja}</strong>
       <span className={`arena-matchup ${matchup?.tone ?? ''}`}>{matchup ? <><span aria-hidden="true">{matchup.mark}</span> {matchup.label}</> : categoryJa('status')}</span>
-      <small>{typeJa(type)}{info.category !== 'status' && `・${categoryJa(info.category)}`}{info.power > 0 && `・威力${info.power}`}{info.accuracy ? `・命中${info.accuracy}` : ''}</small>
+      <small className="arena-move-info">
+        <span>{typeJa(type)}</span>
+        {info.category !== 'status' && <span>{categoryJa(info.category)}</span>}
+        {info.power > 0 && <span>威力{info.power}</span>}
+        {info.accuracy && <span>命中{info.accuracy}</span>}
+      </small>
       {move.maxPp && <span className="arena-pp">PP {move.pp}/{move.maxPp}</span>}
       {explaining && <small className="arena-move-note">{info.note ?? '追加の効果はない。'}</small>}
     </button>

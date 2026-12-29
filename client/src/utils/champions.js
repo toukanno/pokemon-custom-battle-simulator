@@ -42,6 +42,7 @@ export function calculateStats(baseStats, points, natureId) {
 export const totalPoints = (points) => Object.values(points).reduce((sum, value) => sum + value, 0);
 
 export const spriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+export const backSpriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
 export const itemSpriteUrl = (name) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${name}.png`;
 
 export function createMember(data, speciesId, team) {

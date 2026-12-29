@@ -8,24 +8,7 @@ import TeamEditor from './components/TeamEditor';
 import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
 import { cleanTeam } from './utils/champions';
 import { INITIAL_DIFFICULTY } from './utils/difficulty';
-
-const STORAGE_KEY = 'champions-team';
-
-function readStoredTeam() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function storeTeam(team) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(team));
-  } catch {
-    // Private browsing can refuse storage. The team still works for this visit.
-  }
-}
+import { readMatch, readTeam, storeMatch, storeTeam } from './utils/storage';
 
 export default function App() {
   const [screen, setScreen] = useState('loading');
@@ -35,6 +18,8 @@ export default function App() {
   const [match, setMatch] = useState(null);
   // The team of the current match, which isn't always the one being edited.
   const [matchTeam, setMatchTeam] = useState([]);
+  // A match left unfinished by closing or reloading the page.
+  const [saved, setSaved] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
@@ -42,7 +27,8 @@ export default function App() {
   useEffect(() => {
     loadData().then((loaded) => {
       setData(loaded);
-      setTeam(cleanTeam(loaded, readStoredTeam()));
+      setTeam(cleanTeam(loaded, readTeam()));
+      setSaved(readMatch(loaded.regulation));
       setScreen('setup');
     }).catch(() => {
       setError('データを読み込めませんでした。ページを再読み込みしてください。');
@@ -79,9 +65,29 @@ export default function App() {
     }
   }
 
+  /** Takes in a response, and keeps it for a visitor who has to come back. */
+  function follow(response, chosen = matchTeam) {
+    setMatch(response);
+    storeMatch(data.regulation, response, chosen);
+  }
+
+  function resume() {
+    setMatch(saved.match);
+    setMatchTeam(saved.team);
+    show(saved.match.options.type === 'select' ? 'selection' : 'battle');
+    setSaved(null);
+  }
+
+  function leave() {
+    setSaved(null);
+    storeMatch(data.regulation, null);
+    show('setup');
+  }
+
   async function open(chosen) {
-    setMatch(await startMatch(chosen, difficulty));
+    follow(await startMatch(chosen, difficulty), chosen);
     setMatchTeam(chosen);
+    setSaved(null);
     show('selection');
   }
   const begin = (chosen) => run(() => open(chosen));
@@ -89,7 +95,7 @@ export default function App() {
   // Leaves the edited team alone: a quick match shouldn't cost anyone their team.
   const quickMatch = () => run(async () => open(await fetchRandomTeam()));
   const decide = (action) => run(async () => {
-    setMatch(await playTurn(match.battleId, action));
+    follow(await playTurn(match.battleId, action));
     show('battle');
   });
 
@@ -110,23 +116,30 @@ export default function App() {
           <section className="setup-intro">
             <div>
               <h2>対戦の準備</h2>
-              <p>6匹まで編成して、3匹を選んで戦うシングルバトル。レギュレーション {data.regulation}</p>
+              <p>6匹まで編成して、3匹を選んで戦うシングルバトル。<span className="nowrap">レギュレーション {data.regulation}</span></p>
             </div>
             <button type="button" className="quick-match" disabled={busy} onClick={quickMatch}>
               {busy ? '準備中…' : 'おまかせですぐ対戦'}
             </button>
           </section>
+          {saved && (
+            <section className="setup-resume" aria-label="途中の対戦">
+              <p>途中の対戦があります。</p>
+              <button type="button" className="quick-match" disabled={busy} onClick={resume}>続きから対戦する</button>
+              <button type="button" className="secondary" disabled={busy} onClick={leave}>やめる</button>
+            </section>
+          )}
           <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />
           <TeamEditor data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
         </main>
       )}
 
       {screen === 'selection' && (
-        <SelectionScreen data={data} match={match} busy={busy} error={error} onDecide={decide} onLeave={() => show('setup')} />
+        <SelectionScreen data={data} match={match} busy={busy} error={error} onDecide={decide} onLeave={leave} />
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={data} initialMatch={match} onEnd={(finished) => { setMatch(finished); show('result'); }} />
+        <BattleScreen data={data} initialMatch={match} onLeave={leave} onProgress={(response) => storeMatch(data.regulation, response, matchTeam)} onEnd={(finished) => { setMatch(finished); show('result'); }} />
       )}
 
       {screen === 'result' && (
