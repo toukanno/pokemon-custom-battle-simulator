@@ -323,7 +323,7 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
               <section key={side} aria-label={side === 'player' ? '自分のポケモン' : '相手のポケモン'}>
                 {members.map((member, i) => member && <Combatant key={i} member={member} side={side} position={i} effect={effect?.side === side && (effect.position ?? 0) === i ? effect : null} />)}
                 <div className={`arena-huds ${side}`}>
-                  {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'}
+                  {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'} choosing={places > 1 && phase === 'choosing' && !result && side === 'player' && i === place}
                     party={i === members.findIndex(Boolean) ? partyOf(scene[side], picks, side === 'player' && match.view.player.team) : null} />)}
                 </div>
               </section>
@@ -458,7 +458,7 @@ function Combatant({ member, side, position, effect: current }) {
   return (
     <div className={`arena-combatant ${side} place-${position}`}>
       <div className="arena-platform" aria-hidden="true" />
-      <div className={`arena-model ${member.tera && !member.fainted ? 'terastallized' : ''}`} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
+      <div className={`arena-model ${member.tera && !member.fainted ? 'terastallized' : ''}`} data-status={member.status ?? undefined} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
         <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-strong={current?.big || current?.strength >= 1.7} data-fainted={member.fainted && current?.kind !== 'faint'}>
           <PokemonSprite sprite={member.sprite} size={128} back={isPlayer} />
         </div>
@@ -469,12 +469,12 @@ function Combatant({ member, side, position, effect: current }) {
   );
 }
 
-function Hud({ member, isPlayer, party }) {
+function Hud({ member, isPlayer, choosing, party }) {
   const percent = Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100));
   const health = member.level ?? (percent > 50 ? 'high' : percent > 20 ? 'mid' : 'low');
   const boosts = Object.entries(member.boosts);
   return (
-    <div className={`arena-hud ${member.fainted ? 'fainted' : ''}`}>
+    <div className={`arena-hud ${member.fainted ? 'fainted' : ''} ${choosing ? 'choosing' : ''}`}>
       <div className="arena-hud-title">
         <strong>{member.ja}</strong>
         {member.tera && <TypeBadge type={member.tera} className="tera-badge" />}

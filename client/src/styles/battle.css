@@ -89,6 +89,13 @@
   filter: drop-shadow(1px 2px 0 #0a101c46);
 }
 
+/* Everyone breathes, each side in its own time, and the one that sleeps slowly. */
+.arena-model .arena-figure img { animation: arena-breathe 2.6s ease-in-out infinite alternate; }
+.arena-combatant.opponent .arena-model .arena-figure img { animation-duration: 3.1s; }
+.arena-model[data-status='slp'] .arena-figure img { animation-duration: 5s !important; }
+.arena-model[data-status='frz'] .arena-figure img { animation: none; }
+@keyframes arena-breathe { from { transform: none; } to { transform: translateY(-1.6%); } }
+
 /* Keeps a dark Pokémon apart from the night behind it. */
 .arena-landscape.dark .arena-figure img { filter: drop-shadow(0 0 2px #dbe7ffc9); }
 .arena-figure[data-fainted='true'] { opacity: 0; }
@@ -277,6 +284,7 @@
 .arena-landscape.pair .arena-huds.player { right: 2%; bottom: 4%; }
 .arena-landscape.pair .arena-hud { width: clamp(124px, 22cqw, 230px); padding: clamp(5px, .9cqw, 10px) clamp(8px, 1.1cqw, 12px); font-size: clamp(.62rem, 1.7cqw, .9rem); }
 .arena-landscape.pair .arena-hud.fainted { opacity: .55; }
+.arena-hud.choosing { box-shadow: 0 0 0 2px var(--accent-line); }
 
 /* ---- Words and commands ---- */
 .arena-console { display: grid; grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr); gap: 12px; padding: 12px; }
@@ -403,7 +411,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arena-figure, .arena-model.terastallized::before, .arena-weather, .arena-weather::before, .arena-terrain { animation: none !important; }
+  .arena-figure, .arena-figure img, .arena-model.terastallized::before, .arena-weather, .arena-weather::before, .arena-terrain { animation: none !important; }
   .arena-pop, .arena-pop.banner { animation: none; transform: translate(-50%, -30%); }
   .arena-hp-fill { transition: none; }
 }
