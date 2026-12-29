@@ -186,6 +186,8 @@ function generate(csvDirectory) {
   for (const [id, { mega }] of Object.entries(data.items)) {
     for (const [from, to] of Object.entries(mega ?? {})) (data.species[from].megaSets ??= {})[id] = recommendSet(from, data, to, id);
   }
+  // The Pokémon used most, the first of all at the front.
+  data.usage = RANKING.slice(0, 60).map(({ species }) => species);
   return data;
 }
 

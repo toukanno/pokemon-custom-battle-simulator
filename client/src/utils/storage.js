@@ -25,6 +25,7 @@ const TEAMS = 'champions-teams';
 const POOL = 'champions-pool';
 const STAGE = 'champions-stage';
 const STYLE = 'champions-style';
+const RIVAL = 'champions-rival';
 // Each pool has its own teams, so nothing is lost by going from one to the other.
 const teamsKey = (pool) => (pool === DEFAULT_POOL ? TEAMS : `${TEAMS}-${pool}`);
 const MATCH = 'champions-match';
@@ -67,6 +68,9 @@ export const storePool = (pool) => write(POOL, pool);
 export const readStyle = () => styleOf(read(STYLE)).id;
 export const storeStyle = (style) => write(STYLE, style);
 
+export const readRival = () => (read(RIVAL) === 'person' ? 'person' : 'cpu');
+export const storeRival = (rival) => write(RIVAL, rival);
+
 export function readStage() {
   const stage = read(STAGE);
   return STAGES.some(({ id }) => id === stage) ? stage : RANDOM_STAGE;
@@ -79,6 +83,39 @@ export function watchTeams(callback, pool = DEFAULT_POOL) {
   window.addEventListener('storage', listen);
   return () => window.removeEventListener('storage', listen);
 }
+
+const PAST = 'champions-past';
+const PAST_KEPT = 12;
+
+/** The matches that were played to their end, the newest first. */
+export function readPast() {
+  const saved = read(PAST);
+  return Array.isArray(saved) ? saved.filter((entry) => typeof entry?.battleId === 'string' && entry.result && Array.isArray(entry.team) && Array.isArray(entry.players) && Array.isArray(entry.opponents)) : [];
+}
+export function storePast(entry) {
+  const list = [entry, ...readPast().filter(({ battleId }) => battleId !== entry.battleId)].slice(0, PAST_KEPT);
+  write(PAST, list);
+  return list;
+}
+
+const QUIZ = 'champions-quiz';
+
+/** What was answered in the quiz: { [scene]: whether it was the best choice }. */
+export function readQuiz() {
+  const saved = read(QUIZ);
+  return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+}
+export const storeQuiz = (answers) => write(QUIZ, answers);
+
+const CHALLENGE = 'champions-challenge';
+
+/** The run of wins that is going on, if any, and the longest so far. */
+export function readChallenge() {
+  const { run, best } = read(CHALLENGE) ?? {};
+  const usable = run && Number.isInteger(run.wins) && Array.isArray(run.team) && POOLS.some(({ id }) => id === run.pool) && styleOf(run.style).id === run.style;
+  return { run: usable ? run : null, best: Number.isInteger(best) ? best : 0 };
+}
+export const storeChallenge = (challenge) => write(CHALLENGE, challenge);
 
 /**
  * The unfinished match, so that a reload or a phone closing the tab doesn't

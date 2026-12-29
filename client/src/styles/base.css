@@ -140,8 +140,8 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); 
 
 /* ---- Small shared parts ---- */
 .pokemon-art { flex-shrink: 0; object-fit: contain; vertical-align: middle; image-rendering: var(--art); }
-.type-badges { display: flex; flex-wrap: wrap; gap: 4px; }
-.type-badge { display: inline-block; padding: 1px 9px; border-radius: 6px; font-size: .7rem; font-weight: 700; line-height: 1.6; }
+.type-badges { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 4px; }
+.type-badge { display: inline-block; flex: none; white-space: nowrap; padding: 1px 9px; border-radius: 6px; font-size: .7rem; font-weight: 700; line-height: 1.6; }
 /* Says that a match isn't the regulation's. */
 .pool-mark { display: inline-block; margin-left: .7em; padding: .1em .7em; border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--size-xs); font-weight: 700; vertical-align: middle; white-space: nowrap; }
 

@@ -1,4 +1,7 @@
-const { startMatch, playTurn, MatchError } = require('./champions/match');
+const { startMatch, playTurn, reviewMatch, MatchError } = require('./champions/match');
+const { advise } = require('./champions/advise');
+const { startShared, playShared } = require('./champions/shared');
+const { playTrials } = require('./champions/trial');
 const { DEFAULT_POOL, isPool } = require('./champions/catalog');
 const { DEFAULT_STYLE, createRandomTeam, isStyle } = require('./champions/team');
 
@@ -11,6 +14,11 @@ const ROUTES = {
   },
   'POST /api/champions/start': startMatch,
   'POST /api/champions/turn': playTurn,
+  'POST /api/champions/review': reviewMatch,
+  'POST /api/champions/trial': playTrials,
+  'POST /api/champions/shared/start': startShared,
+  'POST /api/champions/shared/turn': playShared,
+  'POST /api/champions/advise': (body) => advise(body),
 };
 
 /** Answers an API request; both server.js and the Vercel function use it. */
