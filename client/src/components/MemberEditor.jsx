@@ -143,6 +143,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
           <span role="status">残り <strong>{left}</strong> / {MAX_POINTS}</span>
           <button type="button" onClick={() => patch({ points: Object.fromEntries(STATS.map((stat) => [stat.id, 0])) })}>リセット</button>
         </div>
+        {left === 0 && <p className="points-full">使い切っています。どれかを−で減らすと、ほかを増やせます。</p>}
         {STATS.map(({ id: stat, label }) => {
           const points = member.points[stat] ?? 0;
           const change = nature?.plus === stat ? 'up' : nature?.minus === stat ? 'down' : '';

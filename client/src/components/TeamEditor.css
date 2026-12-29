@@ -104,7 +104,7 @@
 .editor-heading h4 small { margin-left: .4em; color: var(--text-secondary); font-size: .78rem; font-weight: 500; }
 .editor-heading > span { color: var(--text-secondary); font-size: .82rem; }
 .editor-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.editor-fields label { display: grid; gap: 4px; color: var(--text-secondary); font-size: .82rem; font-weight: 600; }
+.editor-fields label { display: grid; align-content: start; gap: 4px; color: var(--text-secondary); font-size: .82rem; font-weight: 600; }
 .editor-fields select {
   width: 100%;
   min-width: 0;
@@ -129,6 +129,7 @@
 .mega-note .effect-note { flex-basis: 100%; }
 .editor-moves li small { flex-basis: 100%; color: var(--text-secondary); font-size: .76rem; }
 
+.points-full { margin-top: 6px; color: #f3d188; font-size: .86rem; }
 .point-row { display: grid; grid-template-columns: 4.2em 2.6em 40px minmax(60px, 1fr) 40px auto 2em; align-items: center; gap: 8px; margin-top: 6px; }
 .point-row button { padding: 0; }
 .point-row .point-max { padding: 0 .7em; font-size: .8rem; }
