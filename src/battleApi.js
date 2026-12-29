@@ -1,9 +1,11 @@
 const { randomInt } = require('node:crypto');
 const { POKEDEX, buildTeam, validateTeam } = require('./teambuilder');
-const { MOVES, MOVE_CATEGORIES, getMoveById } = require('./moves');
+const { MOVES, MOVE_CATEGORIES } = require('./moves');
 const { Battle } = require('./battle');
 const { InfoGatherer } = require('./infoGatherer');
-const { getEffectiveness } = require('./types');
+const {
+  DEFAULT_DIFFICULTY, isDifficulty, chooseCpuAction, chooseCpuReplacement,
+} = require('./cpuPlayer');
 
 const MATCH_VERSION = 1;
 const MAX_ACTIONS = 512;
@@ -107,6 +109,7 @@ function createBattleResponse(match, battle) {
     payload: {
       battleId: Buffer.from(JSON.stringify(match)).toString('base64url'),
       revision: match.actions.length,
+      difficulty: match.difficulty,
       battleState: battle.getBattleState(),
       events: battle.events,
       intel: new InfoGatherer(battle).getFullIntel('player1', { availableOnly: true }),
@@ -115,12 +118,15 @@ function createBattleResponse(match, battle) {
 }
 
 function startBattle(body) {
+  const difficulty = body.difficulty ?? DEFAULT_DIFFICULTY;
+  if (!isDifficulty(difficulty)) return failure(400, 'Invalid difficulty.');
   const normalized = normalizeBattleRequest(body);
   if (normalized.error) return { statusCode: 400, payload: normalized };
 
   const match = {
     version: MATCH_VERSION,
     seed: randomInt(1, 2 ** 32),
+    difficulty,
     playerTeam: normalized.playerTeam.map(describePokemon),
     opponentTeam: normalized.opponentTeam.map(describePokemon),
     actions: [],
@@ -142,7 +148,9 @@ function decodeMatch(token) {
         !Array.isArray(match.actions) || match.actions.length > MAX_ACTIONS) {
       return null;
     }
-    return match;
+    // Matches started before difficulty existed carry none.
+    match.difficulty ??= DEFAULT_DIFFICULTY;
+    return isDifficulty(match.difficulty) ? match : null;
   } catch {
     return null;
   }
@@ -165,41 +173,23 @@ function validateAction(battle, player, input) {
   return null;
 }
 
-function chooseOpponentAction(battle, intel) {
-  const [bestMove] = intel.getBestMove('player2', { availableOnly: true });
-  if (bestMove.score <= 0) {
-    const targetTypes = battle.player1.active.types;
-    const alternative = intel.getSwitchRecommendations('player2').find(({ index }) =>
-      battle.player2.team[index].getAvailableMoves().some(id => {
-        const move = getMoveById(id);
-        return move.category !== MOVE_CATEGORIES.STATUS &&
-          (move.type === null || getEffectiveness(move.type, targetTypes) > 0);
-      })
-    );
-    if (alternative) return { type: 'switch', pokemonIndex: alternative.index };
-  }
-  return { type: 'move', moveId: bestMove.moveId };
-}
-
-function performPlayerAction(battle, action) {
+function performPlayerAction(battle, action, difficulty) {
   battle.events = [];
   if (action.type === 'forfeit') {
     battle.finish('player2', 'Player 1 forfeited the battle.', 'forfeit');
     return;
   }
 
-  const intel = new InfoGatherer(battle);
   if (battle.needsSwitch(battle.player1)) {
     battle.switchPokemon(battle.player1, action.pokemonIndex);
     battle.checkFainted();
     battle.checkWinCondition();
   } else {
-    battle.executeTurn(action, chooseOpponentAction(battle, intel));
+    battle.executeTurn(action, chooseCpuAction(battle, difficulty));
   }
 
   while (battle.needsSwitch(battle.player2)) {
-    const [replacement] = intel.getSwitchRecommendations('player2');
-    battle.switchPokemon(battle.player2, replacement.index);
+    battle.switchPokemon(battle.player2, chooseCpuReplacement(battle, difficulty));
     battle.checkFainted();
     battle.checkWinCondition();
   }
@@ -220,7 +210,7 @@ function playBattleTurn(body) {
   for (const entry of match.actions) {
     const action = validateAction(battle, battle.player1, entry);
     if (!action) return failure(400, 'Invalid battle history.');
-    performPlayerAction(battle, action);
+    performPlayerAction(battle, action, match.difficulty);
     actions.push(action);
   }
   if (battle.isOver || actions.length === MAX_ACTIONS) return failure(409, 'The battle has already ended.');
@@ -228,7 +218,7 @@ function playBattleTurn(body) {
   const action = validateAction(battle, battle.player1, body.playerAction);
   if (!action) return failure(400, 'Invalid battle action.');
   battle.recordEvents = true;
-  performPlayerAction(battle, action);
+  performPlayerAction(battle, action, match.difficulty);
   actions.push(action);
   if (actions.length === MAX_ACTIONS) {
     battle.finish('draw', 'The battle reached its action limit.', 'actionLimit');
@@ -237,6 +227,7 @@ function playBattleTurn(body) {
   return createBattleResponse({
     version: MATCH_VERSION,
     seed: match.seed,
+    difficulty: match.difficulty,
     playerTeam: normalized.playerTeam.map(describePokemon),
     opponentTeam: normalized.opponentTeam.map(describePokemon),
     actions,

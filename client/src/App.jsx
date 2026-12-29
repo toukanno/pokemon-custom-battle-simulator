@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
 import TeamBuilder from './components/TeamBuilder';
+import DifficultyPicker from './components/DifficultyPicker';
 import BattleScreen from './components/BattleScreen';
 import ResultScreen from './components/ResultScreen';
 import { fetchPokedex, fetchMoves, startBattle } from './utils/api';
+import { INITIAL_DIFFICULTY } from './utils/difficulty';
 
 const QUICK_TEAMS = [
   [
@@ -23,6 +25,7 @@ function App() {
   const [pokedex, setPokedex] = useState([]);
   const [allMoves, setAllMoves] = useState({});
   const [error, setError] = useState(null);
+  const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [loadingMatch, setLoadingMatch] = useState(false);
   const [match, setMatch] = useState(null);
   const [battleResult, setBattleResult] = useState(null);
@@ -49,7 +52,7 @@ function App() {
     setLoadingMatch(true);
     setError(null);
     try {
-      const initialState = await startBattle(playerTeam, opponentTeam);
+      const initialState = await startBattle(playerTeam, opponentTeam, difficulty);
       setMatch({ initialState, teams: [playerTeam, opponentTeam] });
       setScreen('battle');
       window.scrollTo(0, 0);
@@ -103,6 +106,7 @@ function App() {
               {!loadingMatch && <span aria-hidden="true">↗</span>}
             </button>
           </section>
+          <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={loadingMatch} />
           <TeamBuilder pokedex={pokedex} allMoves={allMoves} onStartBattle={handleStartBattle} loadingMatch={loadingMatch} />
         </main>
       )}
@@ -112,7 +116,8 @@ function App() {
       )}
 
       {screen === 'result' && battleResult && (
-        <ResultScreen result={battleResult} onRematch={() => handleStartBattle(...match.teams)}
+        <ResultScreen result={battleResult} difficulty={match.initialState.difficulty}
+          onRematch={() => handleStartBattle(...match.teams)}
           onReturnToSetup={handleReturnToSetup} loadingMatch={loadingMatch} />
       )}
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { advanceBattle } from '../utils/api';
+import { difficultyJa } from '../utils/difficulty';
 import { categoryJa, logJa, nameJa, statusJa, typeJa } from '../utils/ja';
 import TYPE_COLORS from '../utils/typeColors';
 import PokemonSprite from './PokemonSprite';
@@ -202,7 +203,7 @@ export default function BattleScreen({ initialState, allMoves, onBattleEnd }) {
     <main className="arena-shell">
       <header className="arena-heading">
         <h2>海風アリーナ</h2>
-        <span className="arena-match">シングルバトル <span aria-hidden="true">/</span> VS CPU</span>
+        <span className="arena-match">シングルバトル <span aria-hidden="true">/</span> <b>VS CPU（{difficultyJa(battle.difficulty)}）</b></span>
       </header>
 
       <div className="arena-frame">
