@@ -368,11 +368,6 @@ export default function App() {
               <TwoStepButton disabled={busy} onConfirm={leave} label="やめる" confirm="本当にやめる" />
             </section>
           )}
-          <div className="setup-extras">
-            <DailyCard days={days} onPlay={playDaily} busy={busy} />
-            <ChallengeCard data={data} challenge={challenge} busy={busy} onStart={startChallenge} onGoOn={() => nextInChallenge(challenge.run.team)} onStop={() => updateChallenge({ run: null, best: challenge.best })} />
-            <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
-          </div>
           <div className="setup-columns">
             <section className="setup-settings" aria-label="対戦の設定">
               <ChoiceRow legend="対戦形式" name="style" choices={STYLES} value={style} onChange={changeStyle} disabled={busy} />
@@ -390,6 +385,11 @@ export default function App() {
               <PastMatches matches={past} onOpen={watch} busy={busy} />
               <TeamText key={pool} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
             </div>
+            <section className="setup-extras" aria-label="ほかの遊び方">
+              <DailyCard days={days} onPlay={playDaily} busy={busy} />
+              <ChallengeCard data={data} challenge={challenge} busy={busy} onStart={startChallenge} onGoOn={() => nextInChallenge(challenge.run.team)} onStop={() => updateChallenge({ run: null, best: challenge.best })} />
+              <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
+            </section>
           </div>
         </main>
       )}
