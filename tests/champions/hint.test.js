@@ -1,4 +1,5 @@
-const { startMatch, playTurn } = require('../../src/champions/match');
+const { startMatch, playTurn, Table, decode } = require('../../src/champions/match');
+const { damageHint } = require('../../src/champions/hint');
 const { TEAM, member, begin, act } = require('./helpers');
 
 // What the hint takes for granted: the better attack and Speed, or HP for a slow one.
@@ -38,4 +39,26 @@ test('the hint shows nothing that has not been seen', () => {
   const hints = [bulky, frail].map((opponentTeam) => begin({ opponentTeam }).options.moves.map(({ damage }) => damage));
   expect(hints[0]).toEqual(hints[1]);
   expect(hints[0].some(Boolean)).toBe(true);
+});
+
+const hintOf = (attacker, move, state = {}) => {
+  const match = begin({ team: [attacker, ...TEAM.slice(2, 5)], opponentTeam: [TEAM[5], ...TEAM.slice(2, 5)] });
+  const table = new Table(decode(match.battleId));
+  const shown = table.logs.p1.state;
+  const [pokemon] = table.side('p1').active;
+  const foe = { ...shown.opponent.team[0], hp: 100, maxHp: 100, fainted: false };
+  return damageHint(move, pokemon, null, foe, { ...shown, opponent: { ...shown.opponent, conditions: state.conditions ?? [] } });
+};
+
+test('a move that strikes several times goes from the fewest hits to the most', () => {
+  const heracross = member('heracross', 'guts', null, ['pinmissile', 'brickbreak', 'closecombat']);
+  const [least, most] = hintOf(heracross, 'pinmissile');
+  expect(most / least).toBeGreaterThan(2.5);
+});
+
+test('screens halve an attack, but not one that breaks them', () => {
+  const heracross = member('heracross', 'guts', null, ['pinmissile', 'brickbreak', 'closecombat']);
+  const conditions = [{ id: 'reflect' }];
+  expect(hintOf(heracross, 'brickbreak', { conditions })).toEqual(hintOf(heracross, 'brickbreak'));
+  expect(hintOf(heracross, 'closecombat', { conditions })[1]).toBeLessThan(hintOf(heracross, 'closecombat')[1] * 0.6);
 });
