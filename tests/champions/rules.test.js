@@ -232,3 +232,21 @@ test('the matchup shown follows abilities, forms, the weather and Gravity', () =
   expect(effectivenessOf('terrainpulse', { ...blastoise, item: 'airballoon' }, { types: ['ground'] }, electric)).toBe(1);
   expect(effectivenessOf('earthquake', plain, { types: ['fire', 'flying'], effects: [{ id: 'smackdown' }] }, calm)).toBe(2);
 });
+
+test('the Fire boost of Flash Fire outlasts Mega Evolution, and every Mega has the ability that is shown', () => {
+  const heatran = member('heatran', 'flashfire', 'heatranite', ['protect', 'flamethrower', 'earthpower']);
+  const milotic = member('milotic', 'marvelscale', null, ['protect', 'surf']);
+  const charizard = member('charizard', 'blaze', null, ['flamethrower', 'roost']);
+  const damage = (lit) => {
+    const game = battle([heatran, ...TEAM.slice(2)], [charizard, milotic, TEAM[2]]);
+    game.choose('p1', 'move earthpower');
+    game.choose('p2', lit ? 'move flamethrower' : 'move roost');
+    game.choose('p1', 'move flamethrower mega');
+    game.choose('p2', 'switch 2');
+    expect(game.p1.active[0].ability).toBe('watercompaction');
+    return game.p2.active[0].maxhp - game.p2.active[0].hp;
+  };
+  // The lowest boosted roll is above the highest plain one.
+  expect(damage(true)).toBeGreaterThan(damage(false) * 1.25);
+  for (const [id, { ability }] of Object.entries(data.megas)) expect([id, dex.abilities.get(dex.species.get(id).abilities[0]).id]).toEqual([id, ability]);
+});

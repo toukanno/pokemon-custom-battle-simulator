@@ -39,6 +39,10 @@ export function calculateStats(baseStats, points, natureId) {
   }));
 }
 
+/** The Mega Evolutions a Pokémon has, each with the stone it needs. */
+export const megaForms = (data, speciesId) => Object.entries(data.items)
+  .flatMap(([stone, { mega }]) => (mega?.[speciesId] ? [{ stone, form: data.megas[mega[speciesId]] }] : []));
+
 export const totalPoints = (points) => Object.values(points).reduce((sum, value) => sum + value, 0);
 
 export const spriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
