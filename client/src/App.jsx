@@ -5,15 +5,18 @@ import DifficultyPicker from './components/DifficultyPicker';
 import ResultScreen from './components/ResultScreen';
 import SelectionScreen from './components/SelectionScreen';
 import TeamEditor from './components/TeamEditor';
+import TeamTabs from './components/TeamTabs';
 import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
 import { cleanTeam } from './utils/champions';
 import { INITIAL_DIFFICULTY } from './utils/difficulty';
-import { readMatch, readTeam, storeMatch, storeTeam } from './utils/storage';
+import { TEAM_SLOTS, readMatch, readTeams, storeMatch, storeTeams } from './utils/storage';
 
 export default function App() {
   const [screen, setScreen] = useState('loading');
   const [data, setData] = useState(null);
-  const [team, setTeam] = useState([]);
+  const [teams, setTeams] = useState(() => Array.from({ length: TEAM_SLOTS }, () => []));
+  const [slot, setSlot] = useState(0);
+  const team = teams[slot];
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [match, setMatch] = useState(null);
   // The team of the current match, which isn't always the one being edited.
@@ -27,7 +30,9 @@ export default function App() {
   useEffect(() => {
     loadData().then((loaded) => {
       setData(loaded);
-      setTeam(cleanTeam(loaded, readTeam()));
+      const stored = readTeams();
+      setTeams(stored.teams.map((entry) => cleanTeam(loaded, entry)));
+      setSlot(stored.selected);
       setSaved(readMatch(loaded.regulation));
       setScreen('setup');
     }).catch(() => {
@@ -37,8 +42,14 @@ export default function App() {
   }, []);
 
   function changeTeam(next) {
-    setTeam(next);
-    storeTeam(next);
+    const changed = teams.map((entry, index) => (index === slot ? next : entry));
+    setTeams(changed);
+    storeTeams(slot, changed);
+  }
+
+  function openSlot(index) {
+    setSlot(index);
+    storeTeams(index, teams);
   }
 
   function show(next) {
@@ -130,7 +141,8 @@ export default function App() {
             </section>
           )}
           <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />
-          <TeamEditor data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
+          <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
+          <TeamEditor key={slot} data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
         </main>
       )}
 

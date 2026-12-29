@@ -492,3 +492,12 @@
   .arena-details { grid-template-columns: minmax(0, 1fr); }
   .arena-controls .arena-move { padding: .4em .45em; }
 }
+
+/* Most phones held upright: a long move name gets the row to itself. */
+@media (max-width: 440px) {
+  .arena-heading { flex-wrap: wrap; }
+  .arena-command-grid:not(.explaining) .arena-move strong { grid-column: 1 / -1; }
+  .arena-command-grid:not(.explaining) .arena-matchup { grid-area: 2 / 1; justify-self: start; }
+  .arena-command-grid:not(.explaining) .arena-pp { grid-area: 2 / 2; }
+  .arena-command-grid:not(.explaining) .arena-move-info { grid-column: 1 / -1; }
+}
