@@ -224,7 +224,8 @@ main:focus, .editor-panel:focus { outline: none; }
 .quick-match:hover:not(:disabled) { background: #ffe4a5; }
 .quick-match:disabled, .play-again-btn:disabled, .result-return:disabled { opacity: .65; cursor: default; }
 /* Pinned, because the button that failed can be anywhere on a long page. */
-.app-error { position: fixed; z-index: 20; right: 0; bottom: 84px; left: 0; margin: 0 auto; width: min(100% - 24px, 620px); background: #4a2523; color: #ffe1d6; box-shadow: 0 8px 28px #0a160fb0; }
+.app-error { position: fixed; z-index: 20; right: 0; bottom: 84px; left: 0; margin: 0 auto; width: min(100% - 24px, 620px); background: #4a2523; color: #ffe1d6; box-shadow: 0 8px 28px #0a160fb0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.app-error button { min-width: 40px; min-height: 40px; border-radius: 4px; background: none; color: inherit; font-size: 1.2rem; }
 
 .difficulty-picker {
   display: grid;

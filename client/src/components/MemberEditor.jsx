@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import MovePicker from './MovePicker';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
@@ -21,6 +21,11 @@ function groupItems(data, speciesId) {
 
 export default function MemberEditor({ data, member, takenItems, onChange, onRemove }) {
   const [choosingMoves, setChoosingMoves] = useState(false);
+  const chooseButton = useRef(null);
+  const closePicker = () => {
+    setChoosingMoves(false);
+    chooseButton.current.focus({ preventScroll: true });
+  };
   const species = data.species[member.species];
   const stats = calculateStats(species.stats, member.points, member.nature);
   const nature = NATURES.find(({ id }) => id === member.nature);
@@ -86,7 +91,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
       </div>
 
       <div className="editor-moves">
-        <div className="editor-heading"><h4>技</h4><button type="button" onClick={() => setChoosingMoves(true)}>技を選ぶ</button></div>
+        <div className="editor-heading"><h4>技</h4><button type="button" ref={chooseButton} onClick={() => setChoosingMoves(true)}>技を選ぶ</button></div>
         <ul>
           {member.moves.map((id) => (
             <li key={id}><TypeBadge type={data.moves[id].type} /><strong>{data.moves[id].ja}</strong><small>{moveSummary(data.moves[id])}</small>{data.moves[id].note && <small className="effect-note">{data.moves[id].note}</small>}</li>
@@ -119,8 +124,8 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
       </div>
 
       {choosingMoves && (
-        <MovePicker data={data} species={species} moves={member.moves} onClose={() => setChoosingMoves(false)}
-          onConfirm={(moves) => { patch({ moves }); setChoosingMoves(false); }} />
+        <MovePicker data={data} species={species} moves={member.moves} onClose={closePicker}
+          onConfirm={(moves) => { patch({ moves }); closePicker(); }} />
       )}
     </section>
   );

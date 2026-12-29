@@ -17,8 +17,13 @@ export default function SpeciesPicker({ data, team, onPick }) {
 
   const entries = useMemo(() => {
     const query = searchKey(search);
+    // One letter would match nearly every ability, so those need a little more.
+    const traits = query.length < 2 ? new Set() : new Set([...Object.entries(data.abilities), ...Object.entries(data.moves).map(([id, { ja }]) => [id, ja])]
+      .filter(([, ja]) => searchKey(ja).startsWith(query)).map(([id]) => id));
+    const megaAbilities = (id) => Object.values(data.items).flatMap(({ mega }) => (mega?.[id] ? [data.megas[mega[id]].ability] : []));
+    const has = (id, species) => traits.size > 0 && [...species.abilities, ...species.moves, ...megaAbilities(id)].some((entry) => traits.has(entry));
     const list = Object.entries(data.species).filter(([id, species]) =>
-      (!query || searchKey(species.ja).includes(query) || species.name.toLowerCase().includes(query)) &&
+      (!query || searchKey(species.ja).includes(query) || species.name.toLowerCase().includes(query) || has(id, species)) &&
       (!type || species.types.includes(type)) && (!megaOnly || megaSpecies.has(id)));
     if (sort === 'total') list.sort(([, a], [, b]) => total(b) - total(a));
     else if (sort === 'speed') list.sort(([, a], [, b]) => b.stats[5] - a.stats[5]);
@@ -30,7 +35,7 @@ export default function SpeciesPicker({ data, team, onPick }) {
   return (
     <section className="species-picker" aria-label="ポケモンを選ぶ">
       <div className="filter-bar">
-        <input type="search" aria-label="ポケモン名で検索" placeholder="ポケモン名で検索" value={search}
+        <input type="search" aria-label="名前、特性、技で検索" placeholder="名前、特性、技で検索" value={search}
           onChange={(event) => setSearch(event.target.value)} />
         <select aria-label="タイプで絞り込む" value={type} onChange={(event) => setType(event.target.value)}>
           <option value="">すべてのタイプ</option>
