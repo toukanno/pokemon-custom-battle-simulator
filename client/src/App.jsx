@@ -121,7 +121,7 @@ export default function App() {
     setMatch(response);
     keep(response, chosen);
   }
-  const keep = (response, chosen = matchTeam) => storeMatch(data.regulation, matchId.current, response, chosen);
+  const keep = (response, chosen = matchTeam, history = []) => storeMatch(data.regulation, matchId.current, { ...response, history }, chosen);
 
   function resume() {
     matchId.current = saved.id;
@@ -217,7 +217,7 @@ export default function App() {
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={data} initialMatch={match} onLeave={leave} onProgress={keep} onEnd={finish} />
+        <BattleScreen data={data} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
       )}
 
       {screen === 'result' && (

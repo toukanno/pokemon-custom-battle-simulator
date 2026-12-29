@@ -67,3 +67,15 @@
   .selection-actions button { flex: 1; min-width: 0 !important; padding: .4em; font-size: .85rem; }
   .selection-actions .decide { flex: 1.6; }
 }
+
+.selection section h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hint-switch { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--text-secondary); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.hint-switch input { width: 18px; height: 18px; accent-color: #ffca61; }
+.hint-about { margin-bottom: 8px; color: var(--text-secondary); font-size: .74rem; }
+.pick-matchups { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.pick-matchups > span { display: flex; align-items: center; padding-right: 5px; border-radius: 4px; background: #1b2822; font-size: .8rem; }
+.pick-matchups .pokemon-art { width: 26px; height: 26px; }
+.pick-matchups .great { background: #2f6b3f; color: #e6ffd8; }
+.pick-matchups .good { background: #31543a; color: #d3efc6; }
+.pick-matchups .even { color: #a9b8a4; }
+.pick-matchups .bad { background: #6a3029; color: #ffd9c9; }

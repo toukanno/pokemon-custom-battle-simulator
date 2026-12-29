@@ -2,6 +2,9 @@ const { routeApi } = require('../../src/battleApi');
 const { startMatch, playTurn, Table, decode } = require('../../src/champions/match');
 const { LIMITS } = require('../../src/champions/clock');
 const cpu = require('../../src/champions/cpu');
+const { dex } = require('../../src/champions/dex');
+const { checkTeam } = require('../../src/champions/team');
+const data = require('../../src/champions/data.json');
 const { TEAM, member, begin, act, readToken, writeToken, playOut, seededRandom } = require('./helpers');
 
 const post = (path, body) => routeApi('POST', `/api/champions/${path}`, body);
@@ -9,7 +12,7 @@ const post = (path, body) => routeApi('POST', `/api/champions/${path}`, body);
 describe('selection', () => {
   test('shows both teams but none of the opponent’s details', () => {
     const match = startMatch({ team: TEAM, opponentTeam: TEAM });
-    expect(match.options).toEqual({ type: 'select', count: 3 });
+    expect(match.options).toMatchObject({ type: 'select', count: 3 });
     expect(match.view.opponent.team).toHaveLength(6);
     for (const pokemon of match.view.opponent.team) {
       expect(pokemon).toMatchObject({ item: null, ability: null, moves: [], seen: false, hp: 100, maxHp: 100 });
@@ -321,4 +324,57 @@ test('a token whose history stops halfway is rejected', () => {
   const token = readToken(started.battleId);
   token.turns[0].choices = [['p1', 'team 123']];
   expect(() => act({ battleId: writeToken(token) }, { type: 'move', move: 'earthquake' })).toThrow(expect.objectContaining({ statusCode: 400 }));
+});
+
+describe('what differs from the simulator', () => {
+  const partner = (species, item) => ({ ...member(species, data.species[species].set.ability, item, data.species[species].set.moves) });
+  const enter = (team, opponentTeam) => {
+    const match = { seed: [1, 2, 3, 4], difficulty: 'hard', player: checkTeam(team).team, opponent: checkTeam(opponentTeam).team, turns: [] };
+    const table = new Table(match);
+    table.choose('p1', 'team 123');
+    table.choose('p2', 'team 123');
+    return table;
+  };
+
+  test.each([['steelbeam', 'opponent'], ['flashcannon', 'player']])('the last two Pokémon fainting to %s: the winner is the %s', (move, winner) => {
+    const lucario = member('lucario', 'innerfocus', null, [move]);
+    const frail = member('mimikyu', 'disguise', null, ['swordsdance']);
+    const table = enter([lucario, partner('garchomp', null), partner('heatran', null)], [frail, partner('garchomp', null), partner('heatran', null)]);
+    for (const side of [table.side('p1'), table.side('p2')]) {
+      for (const pokemon of side.pokemon.slice(1)) { pokemon.hp = 0; pokemon.fainted = true; }
+      side.pokemonLeft = 1;
+      side.active[0].hp = 1;
+    }
+    // Its disguise is gone, so the hit goes through.
+    table.side('p2').active[0].formeChange('Mimikyu-Busted', null, true);
+    table.choose('p1', `move ${move}`);
+    table.choose('p2', 'move swordsdance');
+    expect(table.battle.ended).toBe(true);
+    expect(table.battle.winner).toBe(winner);
+  });
+
+  test('moves that could only fail can’t be chosen', () => {
+    const skeledirge = member('typhlosion', data.species.typhlosion.set.ability, null, ['burnup', 'flamethrower']);
+    const table = enter([skeledirge, partner('garchomp', null), partner('heatran', null)], [partner('dondozo', null), partner('garchomp', null), partner('heatran', null)]);
+    const disabled = () => table.request('p1').active[0].moves.filter((entry) => entry.disabled).map(({ id }) => id);
+    expect(disabled()).toEqual([]);
+    table.choose('p1', 'move burnup');
+    table.choose('p2', 'move rest');
+    if (table.request('p1')?.active) expect(disabled()).toEqual(['burnup']);
+    expect(dex.moves.get('spitup').onDisableMove).toBeInstanceOf(Function);
+    expect(dex.moves.get('swallow').onDisableMove).toBeInstanceOf(Function);
+    expect(dex.moves.get('doubleshock').onDisableMove).toBeInstanceOf(Function);
+  });
+
+  test('the matchups on the selection screen follow types and the player’s own ability', () => {
+    const { options } = startMatch({
+      team: [member('heatran', 'flashfire', null, ['magmastorm', 'earthpower']), partner('garchomp', null), partner('primarina', null)],
+      opponentTeam: [partner('scizor', null), partner('garchomp', null), partner('charizard', null)],
+    });
+    expect(options.matchups).toHaveLength(3);
+    // Fire on bug and steel, and nothing scizor's types do hurts much.
+    expect(options.matchups[0][0]).toBe(2);
+    expect(options.matchups[0][1]).toBeLessThan(0);
+    expect(options.matchups[2][2]).toBeGreaterThan(0);
+  });
 });

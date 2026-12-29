@@ -74,4 +74,4 @@ function isBlocked(moveId, attacker, defender, state) {
   return IMMUNE[ability] === type || (ability === 'soundproof' && Boolean(move.flags.sound)) || (ability === 'bulletproof' && Boolean(move.flags.bullet));
 }
 
-module.exports = { isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };
+module.exports = { IMMUNE, isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };

@@ -6,8 +6,24 @@ import { PICK_SIZE, megaForms } from '../utils/champions';
 import useDecisionClock from '../utils/useDecisionClock';
 import './SelectionScreen.css';
 
+// What the server worked out from types alone: 2 is as good as it gets, -2 as bad.
+const MATCHUPS = [
+  { from: 1.5, mark: '◎', label: 'とても有利', tone: 'great' }, { from: 0.5, mark: '○', label: '有利', tone: 'good' },
+  { from: -0.4, mark: '−', label: '互角', tone: 'even' }, { from: -Infinity, mark: '△', label: '不利', tone: 'bad' },
+];
+const HINTS = 'champions-hints';
+
+function readHints() {
+  try {
+    return localStorage.getItem(HINTS) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 export default function SelectionScreen({ data, match, busy, error, onDecide, onLeave }) {
   const [order, setOrder] = useState([]);
+  const [hints, setHints] = useState(readHints);
   const onExpire = useRef(null);
   const limit = match.limits.selection;
   const { used, expired, readTime } = useDecisionClock({ limit, decision: match.battleId, paused: busy, onExpire });
@@ -15,6 +31,17 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
   const locked = busy || expired;
   useEffect(() => { onExpire.current = (ms) => onDecide({ type: 'timeout', order, ms }); });
   const { player, opponent } = match.view;
+
+  const matchups = hints ? match.options?.matchups : null;
+
+  function changeHints(on) {
+    setHints(on);
+    try {
+      localStorage.setItem(HINTS, on ? 'on' : 'off');
+    } catch {
+      // Private browsing can refuse storage; it holds for this visit.
+    }
+  }
 
   function toggle(index) {
     setOrder((current) => (current.includes(index) ? current.filter((entry) => entry !== index)
@@ -46,7 +73,10 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
         </section>
 
         <section aria-label="自分のチーム">
-          <h3>自分のチーム</h3>
+          <h3>自分のチーム
+            <label className="hint-switch"><input type="checkbox" checked={hints} onChange={({ target }) => changeHints(target.checked)} />相性の目安</label>
+          </h3>
+          {hints && <p className="hint-about">相手6匹との相性。見えているタイプと自分の技だけで、このシミュレーターが計算したもの。</p>}
           <ul className="selection-own">
             {player.team.map((member) => {
               const position = order.indexOf(member.index);
@@ -63,6 +93,19 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
                       <small className="pick-item"><ItemSprite item={data.items[member.item]} size={20} />{data.items[member.item]?.ja ?? '持ち物なし'}</small>
                       <small>特性 {data.abilities[member.ability]}{mega && <b className="pick-mega"> → メガシンカ後 {data.abilities[mega.ability]}</b>}</small>
                       <small>{member.moves.map(({ id }) => data.moves[id].ja).join('・')}</small>
+                      {matchups && (
+                        <span className="pick-matchups">
+                          {opponent.team.map((foe, foeIndex) => {
+                            const { mark, label, tone } = MATCHUPS.find(({ from }) => matchups[member.index][foeIndex] >= from);
+                            return (
+                              <span key={foeIndex} className={tone}>
+                                <PokemonSprite sprite={foe.sprite} size={30} />
+                                <b aria-hidden="true">{mark}</b><span className="visually-hidden">{foe.ja}に{label}。</span>
+                              </span>
+                            );
+                          })}
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>

@@ -40,6 +40,8 @@ const wait = (ms, control) => new Promise((resolve) => {
 
 const moveInfo = (data, id) => data.moves[id] ?? FORCED_MOVES[id] ?? { ...FORCED_MOVES.struggle, ja: id };
 
+const toHistory = (events) => arrange(events).map(({ type, side, text }) => ({ type, side, text }));
+
 /** Leaves out what the server has turned down for the rest of this decision. */
 function withoutBlocked(options, { trapped, moves }) {
   if (!options) return options;
@@ -63,7 +65,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const [scene, setScene] = useState(initialMatch.events[0]?.state ?? initialMatch.view);
   const [panel, setPanel] = useState('menu');
   const [message, setMessage] = useState('');
-  const [history, setHistory] = useState([]);
+  const [history, setHistory] = useState(initialMatch.history ?? []);
   const [effect, setEffect] = useState(null);
   const [phase, setPhase] = useState('showing'); // showing -> choosing -> sending -> showing
   const [skipped, setSkipped] = useState(false);
@@ -80,6 +82,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const moveFocus = useRef(true);
   const openedAt = useRef(0);
   const onExpire = useRef(null);
+  const givingUp = useRef(false);
   const canvas = useRef(null);
   const fx = useRef(null);
 
@@ -111,15 +114,18 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
         if (!current()) return;
       }
     }
-    setHistory((lines) => [...lines, ...events.map(({ type, side, text }) => ({ type, side, text }))]);
+    setHistory((lines) => [...lines, ...toHistory(response.events)]);
     setMatch(response);
     setScene(response.view);
     setEffect(null);
     setMega(false);
-    setPanel('menu');
+    const giveUp = givingUp.current && !response.result;
+    setPanel(giveUp ? 'forfeit' : 'menu');
+    givingUp.current = false;
     setBlocked(NOTHING_BLOCKED);
     setPlayed(Math.min(Date.now() - respondedAt.current, MAX_PLAYBACK));
     setMessage(promptFor(response));
+    if (giveUp) setMessage('この対戦をギブアップしますか？');
     setPhase('choosing');
   }, [data]);
 
@@ -165,7 +171,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     setError(null);
     try {
       const response = await playTurn(match.battleId, { ms: readTime(), ...action, elapsed: Date.now() - respondedAt.current });
-      onProgress(response);
+      onProgress(response, [...history, ...toHistory(response.events)]);
       moveFocus.current = true;
       await show(response);
     } catch (failure) {
@@ -312,7 +318,10 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
               </>
             )}
             {visible === 'showing' && !skipped && (
-              <button type="button" className="arena-skip" onClick={skip}>演出をスキップ <span aria-hidden="true">»</span></button>
+              <>
+                <button type="button" className="arena-skip" onClick={skip}>演出をスキップ <span aria-hidden="true">»</span></button>
+                <button type="button" className="arena-back" onClick={() => { givingUp.current = true; skip(); }}>ギブアップ</button>
+              </>
             )}
             {visible === 'result' && <button type="button" className="arena-primary arena-result" onClick={() => onEnd(match)}>対戦結果を見る</button>}
           </div>
@@ -334,7 +343,7 @@ function Combatant({ side, position, effect, roster }) {
   if (!member) return null;
   const isPlayer = position === 'player';
   const percent = Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100));
-  const health = percent > 50 ? 'high' : percent > 20 ? 'mid' : 'low';
+  const health = member.level ?? (percent > 50 ? 'high' : percent > 20 ? 'mid' : 'low');
   const current = effect?.side === position ? effect : null;
   const boosts = Object.entries(member.boosts);
   // Only three Pokémon take part. Of the opponent's, just the seen ones are known.
