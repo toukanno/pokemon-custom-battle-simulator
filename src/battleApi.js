@@ -57,8 +57,14 @@ function buildTurnSimulation(body = {}) {
   const normalized = normalizeBattleRequest(body);
   if (normalized.error) return { statusCode: 400, payload: normalized };
   const battle = new Battle(normalized.playerTeam, normalized.opponentTeam);
-  const playerAction = body.playerAction || { type: 'move', moveId: normalized.playerTeam[0].moves[0] };
-  const opponentAction = body.opponentAction || { type: 'move', moveId: normalized.opponentTeam[0].moves[0] };
+  const playerAction = validateAction(battle, battle.player1,
+    body.playerAction ?? { type: 'move', moveId: normalized.playerTeam[0].moves[0] });
+  const opponentAction = validateAction(battle, battle.player2,
+    body.opponentAction ?? { type: 'move', moveId: normalized.opponentTeam[0].moves[0] });
+  // This endpoint simulates a turn, not a match forfeit; match forfeits use /api/battle/turn.
+  if (!playerAction || playerAction.type === 'forfeit' || !opponentAction || opponentAction.type === 'forfeit') {
+    return failure(400, 'Invalid battle action.');
+  }
   battle.executeTurn(playerAction, opponentAction);
   return {
     statusCode: 200,
