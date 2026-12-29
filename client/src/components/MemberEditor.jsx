@@ -3,7 +3,7 @@ import MovePicker from './MovePicker';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import {
-  MAX_POINTS, MAX_POINTS_PER_STAT, NATURES, STATS, calculateStats, natureLabel, totalPoints,
+  MAX_POINTS, MAX_POINTS_PER_STAT, NATURES, STATS, calculateStats, megaForms, natureLabel, totalPoints,
 } from '../utils/champions';
 import { moveSummary } from '../utils/ja';
 
@@ -41,6 +41,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
   const nature = NATURES.find(({ id }) => id === member.nature);
   const left = MAX_POINTS - totalPoints(member.points);
   const { own, others } = groupItems(data, member.species);
+  const megas = megaForms(data, member.species);
   const mega = data.megas[data.items[member.item]?.mega?.[member.species]];
   const patch = (changes) => onChange({ ...member, ...changes });
 
@@ -76,9 +77,8 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
           <h3>{species.ja}</h3>
           <span className="type-badges">{species.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
           {mega && (
-            <p className="mega-note">{mega.ja}：{data.abilities[mega.ability]}
+            <p className="mega-note">{mega.ja}：特性 {data.abilities[mega.ability]}
               <span className="type-badges">{mega.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
-              <small className="effect-note">{data.abilityNotes[mega.ability]}</small>
             </p>
           )}
         </div>
@@ -94,12 +94,18 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
 
       <div className="editor-fields">
         <div>
-          <label>特性
+          <label>特性{megas.length > 0 && '（メガシンカ前）'}
             <select value={member.ability} aria-describedby="ability-note" onChange={(event) => patch({ ability: event.target.value })}>
               {species.abilities.map((id) => <option key={id} value={id}>{data.abilities[id]}</option>)}
             </select>
           </label>
           <small id="ability-note" className="effect-note">{data.abilityNotes[member.ability]}</small>
+          {megas.map(({ stone, form }) => (
+            <p key={stone} className={`mega-ability ${member.item === stone ? 'ready' : ''}`}>
+              <span>{form.ja}になると</span><strong>{data.abilities[form.ability]}</strong>
+              <small className="effect-note">{data.abilityNotes[form.ability]}{member.item !== stone && `（${data.items[stone].ja}が必要）`}</small>
+            </p>
+          ))}
         </div>
         <div>
           <label>持ち物

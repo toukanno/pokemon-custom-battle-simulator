@@ -126,7 +126,11 @@
 /* What an ability, item or move does. */
 .effect-note { color: var(--text-primary); font-size: .8rem; font-weight: 400; line-height: 1.5; }
 .editor-fields .effect-note { display: block; margin-top: 5px; }
-.mega-note .effect-note { flex-basis: 100%; }
+.mega-ability { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5em; margin-top: 8px; padding: 6px 10px; border-left: 3px solid #8b7a52; background: var(--bg-card); font-size: .82rem; }
+.mega-ability.ready { border-color: #f3d188; }
+.mega-ability > span { color: var(--text-secondary); }
+.mega-ability strong { color: #f3d188; }
+.mega-ability .effect-note { flex-basis: 100%; margin-top: 2px; }
 .editor-moves li small { flex-basis: 100%; color: var(--text-secondary); font-size: .76rem; }
 
 .points-full { margin-top: 6px; color: #f3d188; font-size: .86rem; }

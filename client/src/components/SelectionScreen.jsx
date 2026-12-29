@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
-import { PICK_SIZE } from '../utils/champions';
+import { PICK_SIZE, megaForms } from '../utils/champions';
 import useDecisionClock from '../utils/useDecisionClock';
 import './SelectionScreen.css';
 
@@ -50,6 +50,7 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
           <ul className="selection-own">
             {player.team.map((member) => {
               const position = order.indexOf(member.index);
+              const mega = megaForms(data, member.species).find(({ stone }) => stone === member.item)?.form;
               return (
                 <li key={member.index}>
                   <button type="button" aria-pressed={position >= 0} disabled={locked || (position < 0 && order.length === PICK_SIZE)}
@@ -60,6 +61,7 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
                       <strong>{member.ja}</strong>
                       <span className="type-badges">{member.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
                       <small className="pick-item"><ItemSprite item={data.items[member.item]} size={20} />{data.items[member.item]?.ja ?? '持ち物なし'}</small>
+                      <small>特性 {data.abilities[member.ability]}{mega && <b className="pick-mega"> → メガシンカ後 {data.abilities[mega.ability]}</b>}</small>
                       <small>{member.moves.map(({ id }) => data.moves[id].ja).join('・')}</small>
                     </span>
                   </button>

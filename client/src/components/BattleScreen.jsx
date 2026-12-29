@@ -3,7 +3,7 @@ import BattleDetails, { FieldSummary } from './BattleDetails';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import { playTurn } from '../utils/api';
-import { BOOST_LABELS, activeMember, effectivenessInfo } from '../utils/champions';
+import { BOOST_LABELS, activeMember, effectivenessInfo, megaForms } from '../utils/champions';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
@@ -193,6 +193,9 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   const visible = phase !== 'choosing' ? phase : result ? 'result' : panel === 'forfeit' ? 'forfeit' : expired ? 'retry'
     : options.type === 'switch' && panel !== 'details' ? 'switch' : panel;
 
+  const own = activeMember(match.view.player);
+  const megaForm = own && megaForms(data, own.species).find(({ stone }) => stone === own.item)?.form;
+
   return (
     <main className="arena-shell">
       <header className="arena-heading">
@@ -235,7 +238,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
               <>
                 {options.canMega && (
                   <button type="button" className="arena-mega" aria-pressed={mega} onClick={() => setMega(!mega)}>
-                    <span aria-hidden="true">✦</span>メガシンカ<b>{mega ? 'する' : 'しない'}</b><small>{mega ? 'このターン、技の前に変化' : '押すと切りかえ'}</small>
+                    <span aria-hidden="true">✦</span>メガシンカ<b>{mega ? 'する' : 'しない'}</b><small>{megaForm ? `特性は${data.abilities[megaForm.ability]}になる` : '技の前に変化'}</small>
                   </button>
                 )}
                 <div className={`arena-command-grid ${explaining ? 'explaining' : ''}`}>

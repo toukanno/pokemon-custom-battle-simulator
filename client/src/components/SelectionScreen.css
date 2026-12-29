@@ -30,6 +30,7 @@
 [aria-pressed='true'] .pick-number { border: 0; background: #f3d188; color: #292c26; }
 .pick-text { display: grid; gap: 3px; min-width: 0; }
 .pick-text small { color: var(--text-secondary); font-size: .74rem; line-height: 1.35; }
+.pick-text small .pick-mega { color: #f3d188; }
 .pick-item { display: flex; align-items: center; gap: 4px; }
 .selection-actions .error-message { margin: 0; flex: 1 1 100%; }
 .selection-actions .countdown { display: none; }

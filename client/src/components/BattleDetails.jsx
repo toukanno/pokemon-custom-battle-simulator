@@ -1,5 +1,6 @@
+import { Fragment } from 'react';
 import PokemonSprite from './PokemonSprite';
-import { BOOST_LABELS, STATS, activeMember } from '../utils/champions';
+import { BOOST_LABELS, STATS, activeMember, megaForms } from '../utils/champions';
 import { statusJa, typeJa } from '../utils/ja';
 
 const describe = ({ ja, turns, layers }) => `${ja}${layers > 1 ? `×${layers}` : ''}${turns > 0 ? `（あと${turns}）` : ''}`;
@@ -24,8 +25,10 @@ function Note({ text }) {
   return text ? <small>{text}</small> : null;
 }
 
-function ActiveDetails({ data, member, title, known }) {
+function ActiveDetails({ data, member, title, known, megaUsed }) {
   if (!member) return null;
+  // The player's own stones are known. The opponent may hold any that fits until its item is seen.
+  const megas = megaUsed ? [] : megaForms(data, member.species).filter(({ stone }) => (known || member.item ? stone === member.item : !member.lostItem));
   const unknown = known ? 'なし' : 'まだ不明';
   const boosts = Object.entries(member.boosts).map(([stat, stages]) => `${BOOST_LABELS[stat]}${stages > 0 ? '+' : ''}${stages}`);
   const item = data.items[member.item];
@@ -37,6 +40,9 @@ function ActiveDetails({ data, member, title, known }) {
       <dl>
         <dt>タイプ</dt><dd>{member.types.map(typeJa).join('・')}</dd>
         <dt>特性</dt><dd>{data.abilities[member.ability] ?? unknown}<Note text={data.abilityNotes[member.ability]} /></dd>
+        {megas.map(({ stone, form }) => (
+          <Fragment key={stone}><dt>メガ後</dt><dd>{!known && !member.item && `${form.ja}なら `}{data.abilities[form.ability]}<Note text={data.abilityNotes[form.ability]} /></dd></Fragment>
+        ))}
         <dt>持ち物</dt><dd>{itemName}<Note text={item?.note} /></dd>
         <dt>技</dt><dd>{moves.length > 0 ? moves.map((move) => <div key={move.ja}>{move.ja}<Note text={move.note} /></div>) : unknown}</dd>
         <dt>能力変化</dt><dd>{boosts.length > 0 ? boosts.join('、') : 'なし'}</dd>
@@ -51,8 +57,8 @@ function ActiveDetails({ data, member, title, known }) {
 export default function BattleDetails({ data, view }) {
   return (
     <div className="arena-details">
-      <ActiveDetails data={data} member={activeMember(view.opponent)} title="相手" known={false} />
-      <ActiveDetails data={data} member={activeMember(view.player)} title="自分" known />
+      <ActiveDetails data={data} member={activeMember(view.opponent)} title="相手" known={false} megaUsed={view.opponent.megaUsed} />
+      <ActiveDetails data={data} member={activeMember(view.player)} title="自分" known megaUsed={view.player.megaUsed} />
       <section>
         <h3>相手のチーム</h3>
         <ul className="arena-foes">
