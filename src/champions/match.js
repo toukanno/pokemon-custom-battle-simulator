@@ -160,8 +160,8 @@ function describeOptions(table) {
   const [active] = request.active;
   const { state } = table.logs.p1;
   const opponent = state.opponent.team[state.opponent.active];
-  const [{ species, ability }] = side.active;
-  const own = { species: species.id, ability };
+  const [pokemon] = side.active;
+  const own = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()) };
   return {
     type: 'move',
     canMega: Boolean(active.canMegaEvo),

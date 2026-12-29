@@ -108,6 +108,11 @@ test('moves are still noted after a change of type, and Future Sight is no state
   expect(opponent(log)).toMatchObject({ moves: ['shadowsneak', 'playrough'], effects: [] });
 });
 
+test('states that count are shown once, in Japanese', () => {
+  const { log } = read('|-start|p2a: 0|stockpile1', '|-start|p2a: 0|stockpile2', '|-start|p2a: 0|fallen1|[silent]');
+  expect(opponent(log).effects.map(({ ja }) => ja)).toEqual(['たくわえる×2', 'そうだいしょう（倒れた味方1）']);
+});
+
 test('leaving the field undoes a changed form, type and ability', () => {
   const { log } = read(
     '|-ability|p2a: 0|Insomnia|Disguise|[from] move: Worry Seed', '|-formechange|p2a: 0|Mimikyu-Busted|', '|-start|p2a: 0|typechange|Water',
@@ -115,6 +120,14 @@ test('leaving the field undoes a changed form, type and ability', () => {
   expect(opponent(log)).toMatchObject({ ability: 'insomnia', types: ['water'] });
   log.read(['|switch|p2a: 1|Ribombee, L50, F|100/100']);
   expect(opponent(log)).toMatchObject({ species: 'mimikyu', ability: 'disguise', types: ['ghost', 'fairy'] });
+});
+
+test('a move both the disguise and the real Pokémon know is credited to both', () => {
+  const log = new BattleLog('p1').read([
+    '|poke|p2|Milotic, F|', '|poke|p2|Zoroark, M|', '|switch|p2a: 0|Milotic, L50, F|100/100', '|move|p2a: 0|Protect|p2a: 0',
+    '|switch|p2a: 0|Milotic, L50, F|100/100', '|move|p2a: 0|Protect|p2a: 0', '|replace|p2a: 1|Zoroark, L50, M',
+  ]);
+  expect([opponent(log).moves, opponent(log, 1).moves]).toEqual([['protect'], ['protect']]);
 });
 
 test('a Pokémon that fainted in disguise is counted once the real one appears', () => {

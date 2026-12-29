@@ -59,6 +59,7 @@ function effectName(text) {
   // Only Mimikyu's broken disguise is named by the Pokémon it turns into.
   if (kind === 'pokemon') return id.startsWith('mimikyu') ? data.abilities.disguise : speciesInfo(id).ja;
   if (/^fallen\d$/.test(id)) return `${data.abilities.supremeoverlord}（倒れた味方${id.at(-1)}）`;
+  if (/^stockpile\d$/.test(id)) return `たくわえる×${id.at(-1)}`;
   return EFFECTS[id] ?? STATUS_NAMES[id] ?? FIELDS[id] ?? SIDE_CONDITIONS[id]?.ja ?? WEATHER[id]?.ja ??
     data.moves[id]?.ja ?? data.items[id]?.ja ?? data.abilities[id] ?? text.replace(/^(item|ability|move): /, '');
 }
@@ -123,7 +124,7 @@ class BattleLog {
     const { player, opponent, ...rest } = clone(this.state);
     for (const side of [player, opponent]) {
       delete side.beforeEntry;
-      for (const pokemon of side.team) for (const key of ['home', 'abilityChanged', 'transformed', 'beforeFaint']) delete pokemon[key];
+      for (const pokemon of side.team) for (const key of ['home', 'abilityChanged', 'transformed', 'beforeFaint', 'used']) delete pokemon[key];
     }
     return { ...rest, player, opponent };
   }
@@ -242,7 +243,7 @@ function unmask(side, index) {
   if (holder) {
     Object.assign(holder, {
       seen: true, fainted: true, hp: 0, status: null, ability: 'illusion', item: posed.item ?? holder.item,
-      moves: [...new Set([...holder.moves, ...posed.moves.filter((move) => !before.moves.includes(move))])].slice(0, 4),
+      moves: [...new Set([...holder.moves, ...posed.used])].slice(0, 4),
     });
   }
   side.team[index] = before;
@@ -263,7 +264,7 @@ function enter({ args: [, details, condition], target, from }, how) {
   const known = side.team[target.index];
   // Kept in case this turns out to be another Pokémon in disguise.
   side.beforeEntry = clone(known);
-  side.team[target.index] = { moves: [], item: null, ability: null, ...known, ...passed, seen: true };
+  side.team[target.index] = { moves: [], item: null, ability: null, ...known, ...passed, used: [], seen: true };
   const pokemon = side.team[target.index];
   this.setSpecies(pokemon, details);
   this.setCondition(pokemon, condition);
@@ -304,7 +305,7 @@ function changeHp({ args: [, condition], target, tags, from, of, silent }) {
 const HANDLERS = {
   poke({ args: [sideId, details] }) {
     const { team } = this.state[this.sideKey(sideId)];
-    const pokemon = { seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], item: null, ability: null };
+    const pokemon = { seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], used: [], item: null, ability: null };
     this.setSpecies(pokemon, details);
     if (sideId === this.viewer) {
       const { item, ability } = this.ownTeam[team.length] ?? {};
@@ -331,9 +332,8 @@ const HANDLERS = {
     const { hp, maxHp, status, fainted, boosts, effects } = disguise;
     const before = side.beforeEntry ?? disguise;
     const pokemon = side.team[target.index];
-    const moves = disguise.moves.filter((move) => !before.moves.includes(move));
     Object.assign(pokemon, {
-      hp, maxHp, status, fainted, boosts, effects, moves: [...new Set([...pokemon.moves, ...moves])].slice(0, 4), seen: true,
+      hp, maxHp, status, fainted, boosts, effects, moves: [...new Set([...pokemon.moves, ...disguise.used])].slice(0, 4), used: disguise.used, seen: true,
       ability: 'illusion', item: disguise.item === before.item ? pokemon.item : disguise.item,
     });
     this.setSpecies(pokemon, details);
@@ -370,7 +370,10 @@ const HANDLERS = {
     const id = toId(name);
     this.lastUser = target;
     // Moves called by another move, such as Metronome, aren't part of its set.
-    if (!tags.from && data.moves[id] && !target.pokemon.transformed && !target.pokemon.moves.includes(id)) target.pokemon.moves.push(id);
+    if (!tags.from && data.moves[id] && !target.pokemon.transformed) {
+      if (!target.pokemon.moves.includes(id)) target.pokemon.moves.push(id);
+      target.pokemon.used.push(id); // since it came in, in case this is a disguise
+    }
     this.push('move', target, `${this.nameOf(target)}の${data.moves[id]?.ja ?? (id === 'struggle' ? 'わるあがき' : name)}！`, { move: id });
     if (tags.notarget) this.push('notice', target, 'しかし、相手がいない……');
   },
@@ -520,7 +523,9 @@ const HANDLERS = {
     }
     const label = effectName(name);
     const { effects } = target.pokemon;
-    if (/^perish\d$/.test(effect.id)) target.pokemon.effects = effects.filter((entry) => !/^perish\d$/.test(entry.id));
+    // These count up or down, so the new number replaces the old one.
+    const counter = /^(perish|stockpile)\d$/.exec(effect.id)?.[1];
+    if (counter) target.pokemon.effects = effects.filter((entry) => !entry.id.startsWith(counter));
     this.addEffect(target.pokemon, effect.id, label);
     if (silent || tags.upkeep) return;
     this.say('effect', target, START[effect.id] ?? '{0}は{1}の状態になった！', effect.id === 'disable' ? moveName(detail) : label, { effect: effect.id });

@@ -1,5 +1,5 @@
 const { dex } = require('./dex');
-const { CHANGES_NORMAL, typeOf, weatherOf, effectivenessOf } = require('./matchup');
+const { CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf } = require('./matchup');
 
 /**
  * Average damage of a move from what one player can know, near enough to rank
@@ -34,7 +34,6 @@ const TERRAIN_TYPES = { electricterrain: 'electric', grassyterrain: 'grass', psy
 const SPEED_WEATHER = { swiftswim: 'raindance', chlorophyll: 'sunnyday', sandrush: 'sandstorm', slushrush: 'snowscape' };
 
 const hasField = (state, id) => state.fields.some((field) => field.id === id);
-const isGrounded = (pokemon) => !pokemon.types.includes('flying') && !['levitate', 'eelevate'].includes(pokemon.ability) && pokemon.item !== 'airballoon';
 const weightOf = (pokemon) => dex.species.get(pokemon.species).weighthg / 10;
 const positive = (boosts) => Object.values(boosts).reduce((sum, value) => sum + Math.max(0, value), 0);
 

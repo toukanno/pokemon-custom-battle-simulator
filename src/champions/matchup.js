@@ -16,11 +16,15 @@ function typeMultiplier(moveType, defenderTypes) {
 /** The weather a Pokémon's own moves are used in. */
 const weatherOf = (state, attacker) => (attacker?.ability === 'megasol' ? 'sunnyday' : state.weather?.id);
 
-/** The type a move has when this Pokémon ({ species, ability }) uses it now. */
+/** Whether a Pokémon ({ types, ability, item }) stands on the ground, as far as is known. */
+const isGrounded = (pokemon) => pokemon.item === 'ironball' ||
+  (!pokemon.types.includes('flying') && !['levitate', 'eelevate'].includes(pokemon.ability) && pokemon.item !== 'airballoon');
+
+/** The type a move has when this Pokémon ({ species, types, ability, item }) uses it now. */
 function typeOf(moveId, attacker, state) {
   const move = dex.moves.get(moveId);
   if (moveId === 'weatherball') return WEATHER_TYPES[weatherOf(state, attacker)] ?? CHANGES_NORMAL[attacker.ability] ?? 'normal';
-  if (moveId === 'terrainpulse') return state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean) ?? CHANGES_NORMAL[attacker.ability] ?? 'normal';
+  if (moveId === 'terrainpulse') return ((state.fields.some(({ id }) => id === 'gravity') || isGrounded(attacker)) && state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean)) || (CHANGES_NORMAL[attacker.ability] ?? 'normal');
   if (moveId === 'ragingbull') return RAGING_BULL_TYPES[attacker.species] ?? 'normal';
   if (moveId === 'aurawheel') return attacker.species === 'morpekohangry' ? 'dark' : 'electric';
   if (moveId === 'struggle' || !move.exists) return 'normal';
@@ -50,4 +54,4 @@ function effectivenessOf(moveId, attacker, defenderTypes, state) {
   return result;
 }
 
-module.exports = { typeMultiplier, CHANGES_NORMAL, typeOf, weatherOf, effectivenessOf };
+module.exports = { typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };

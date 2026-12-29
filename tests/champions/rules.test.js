@@ -191,7 +191,9 @@ test('type matchups are told apart down to 4x and a quarter', () => {
 
 test('the matchup shown follows abilities, forms, the weather and Gravity', () => {
   const calm = { weather: null, fields: [] };
-  const plain = { species: 'pelipper', ability: 'keeneye' };
+  const plain = { species: 'pelipper', ability: 'keeneye', item: null, types: ['water', 'flying'] };
+  const blastoise = { species: 'blastoise', ability: 'torrent', item: null, types: ['water'] };
+  const electric = { ...calm, fields: [{ id: 'electricterrain' }] };
   expect(effectivenessOf('hypervoice', { species: 'sylveon', ability: 'pixilate' }, ['ghost', 'dragon'], calm)).toBe(2);
   expect(effectivenessOf('bodyslam', { species: 'kangaskhan', ability: 'scrappy' }, ['ghost'], calm)).toBe(1);
   expect(effectivenessOf('earthquake', plain, ['water', 'flying'], calm)).toBe(0);
@@ -199,4 +201,6 @@ test('the matchup shown follows abilities, forms, the weather and Gravity', () =
   expect(effectivenessOf('weatherball', plain, ['rock'], calm)).toBe(0.5);
   expect(effectivenessOf('weatherball', plain, ['rock'], { ...calm, weather: { id: 'raindance' } })).toBe(2);
   expect(effectivenessOf('ragingbull', { species: 'taurospaldeablaze', ability: 'intimidate' }, ['steel'], calm)).toBe(2);
+  expect(effectivenessOf('terrainpulse', blastoise, ['ground'], electric)).toBe(0);
+  expect(effectivenessOf('terrainpulse', { ...blastoise, item: 'airballoon' }, ['ground'], electric)).toBe(1);
 });
