@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import TypeBadge from './TypeBadge';
 import { TYPES, categoryJa, moveSummary, searchKey, typeJa } from '../utils/ja';
 
-export default function MovePicker({ data, species, moves, onConfirm, onClose }) {
-  const [selected, setSelected] = useState(moves);
+/** Picks the move for one of the four places; the rest stay as they are. */
+export default function MovePicker({ data, species, moves, slot, onPick, onClose }) {
+  const current = moves[slot];
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [category, setCategory] = useState('');
@@ -23,13 +24,10 @@ export default function MovePicker({ data, species, moves, onConfirm, onClose })
       .sort(([, a], [, b]) => Number(species.types.includes(b.type)) - Number(species.types.includes(a.type)) || b.power - a.power);
   }, [data, species, search, type, category]);
 
-  const toggle = (id) => setSelected((current) => (current.includes(id) ? current.filter((entry) => entry !== id)
-    : current.length < 4 ? [...current, id] : current));
-
   return (
-    <dialog ref={dialog} className="move-dialog" aria-label={`${species.ja}の技を選ぶ`} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <dialog ref={dialog} className="move-dialog" aria-label={current ? `${data.moves[current].ja}を別の技に変える` : '技を追加する'} onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <header>
-        <h3>{species.ja}の技</h3>
+        <h3>{current ? `${data.moves[current].ja}を何に変える？` : 'どの技を追加する？'}</h3>
         <button type="button" className="dialog-close" aria-label="閉じる" onClick={onClose}>×</button>
       </header>
       <div className="filter-bar">
@@ -45,24 +43,22 @@ export default function MovePicker({ data, species, moves, onConfirm, onClose })
       </div>
       <ul className="move-list">
         {entries.map(([id, move]) => {
-          const checked = selected.includes(id);
+          const known = moves.includes(id);
           return (
             <li key={id}>
-              <label className={checked ? 'checked' : ''}>
-                <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 4} onChange={() => toggle(id)} />
-                <span className="move-list-name"><strong>{move.ja}</strong><TypeBadge type={move.type} /></span>
+              <button type="button" className={known ? 'known' : ''} disabled={known} onClick={() => onPick(id)}>
+                <span className="move-list-name"><strong>{move.ja}</strong><TypeBadge type={move.type} />{known && <span>{id === current ? '今の技' : '選択済み'}</span>}</span>
                 <small>{moveSummary(move)}</small>
                 {move.note && <small className="effect-note">{move.note}</small>}
-              </label>
+              </button>
             </li>
           );
         })}
         {entries.length === 0 && <li className="picker-empty">当てはまる技がありません。</li>}
       </ul>
-      <footer>
-        <span role="status">{selected.length}/4{selected.length > 0 && `：${selected.map((id) => data.moves[id].ja).join('、')}`}</span>
-        <button type="button" className="primary" disabled={selected.length === 0} onClick={() => onConfirm(selected)}>決定</button>
-      </footer>
+      {current && moves.length > 1 && (
+        <footer><button type="button" className="danger-link" onClick={() => onPick(null)}>この技を外す</button></footer>
+      )}
     </dialog>
   );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import MovePicker from './MovePicker';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
@@ -19,12 +19,22 @@ function groupItems(data, speciesId) {
   return { own, others };
 }
 
-export default function MemberEditor({ data, member, takenItems, onChange, onRemove }) {
-  const [choosingMoves, setChoosingMoves] = useState(false);
-  const chooseButton = useRef(null);
+export default function MemberEditor({ data, member, takenItems, onChange, onRemove, onNext }) {
+  // Which of the four moves is being replaced, if any.
+  const [moveSlot, setMoveSlot] = useState(null);
+  const moveList = useRef(null);
+  const id = useId();
+  // Once the dialog is gone, the keyboard goes back to the move it was opened from.
+  const returnTo = useRef(null);
+  useEffect(() => {
+    if (moveSlot !== null || returnTo.current === null) return;
+    const buttons = moveList.current.querySelectorAll('button');
+    buttons[Math.min(returnTo.current, buttons.length - 1)].focus({ preventScroll: true });
+    returnTo.current = null;
+  }, [moveSlot]);
   const closePicker = () => {
-    setChoosingMoves(false);
-    chooseButton.current.focus({ preventScroll: true });
+    returnTo.current = moveSlot;
+    setMoveSlot(null);
   };
   const species = data.species[member.species];
   const stats = calculateStats(species.stats, member.points, member.nature);
@@ -33,6 +43,20 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
   const { own, others } = groupItems(data, member.species);
   const mega = data.megas[data.items[member.item]?.mega?.[member.species]];
   const patch = (changes) => onChange({ ...member, ...changes });
+
+  function setMove(move) {
+    const moves = [...member.moves];
+    if (move) moves[moveSlot] = move;
+    else moves.splice(moveSlot, 1);
+    patch({ moves });
+    closePicker();
+  }
+
+  function jump(section) {
+    const heading = document.getElementById(`${id}-${section}`);
+    heading.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+  }
 
   function setPoints(stat, value) {
     const current = member.points[stat] ?? 0;
@@ -61,6 +85,13 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
         <button type="button" className="danger-link" onClick={onRemove}>外す</button>
       </header>
 
+      <div className="editor-jumps" role="group" aria-label="変える所">
+        <button type="button" onClick={() => jump('moves')}>技</button>
+        <button type="button" onClick={() => jump('points')}>努力値</button>
+        <button type="button" onClick={() => jump('nature')}>性格</button>
+        {onNext && <button type="button" className="next-member" onClick={onNext}>＋ 次のポケモン</button>}
+      </div>
+
       <div className="editor-fields">
         <div>
           <label>特性
@@ -84,48 +115,55 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
           <small id="item-note" className="effect-note">{mega ? `対戦中に1回だけ、${mega.ja}になれる。` : data.items[member.item]?.note}</small>
         </div>
         <label>性格
-          <select value={member.nature} onChange={(event) => patch({ nature: event.target.value })}>
+          <select id={`${id}-nature`} value={member.nature} onChange={(event) => patch({ nature: event.target.value })}>
             {NATURES.map((entry) => <option key={entry.id} value={entry.id}>{natureLabel(entry)}</option>)}
           </select>
         </label>
       </div>
 
       <div className="editor-moves">
-        <div className="editor-heading"><h4>技</h4><button type="button" ref={chooseButton} onClick={() => setChoosingMoves(true)}>技を選ぶ</button></div>
-        <ul>
-          {member.moves.map((id) => (
-            <li key={id}><TypeBadge type={data.moves[id].type} /><strong>{data.moves[id].ja}</strong><small>{moveSummary(data.moves[id])}</small>{data.moves[id].note && <small className="effect-note">{data.moves[id].note}</small>}</li>
+        <div className="editor-heading"><h4 id={`${id}-moves`} tabIndex={-1}>技</h4><span>押すと、覚えられる技から選び直せます</span></div>
+        <ul ref={moveList}>
+          {member.moves.map((move, index) => (
+            <li key={index}>
+              <button type="button" onClick={() => setMoveSlot(index)}>
+                <TypeBadge type={data.moves[move].type} /><strong>{data.moves[move].ja}</strong><span className="change-mark">変える</span>
+                <small>{moveSummary(data.moves[move])}</small>
+                {data.moves[move].note && <small className="effect-note">{data.moves[move].note}</small>}
+              </button>
+            </li>
           ))}
+          {member.moves.length < 4 && <li><button type="button" className="empty" onClick={() => setMoveSlot(member.moves.length)}>＋ 技を追加</button></li>}
         </ul>
       </div>
 
       <div className="editor-points">
         <div className="editor-heading">
-          <h4>能力ポイント</h4>
+          <h4 id={`${id}-points`} tabIndex={-1}>努力値<small>（能力ポイント）1つ{MAX_POINTS_PER_STAT}まで</small></h4>
           <span role="status">残り <strong>{left}</strong> / {MAX_POINTS}</span>
-          <button type="button" onClick={() => patch({ points: Object.fromEntries(STATS.map(({ id }) => [id, 0])) })}>リセット</button>
+          <button type="button" onClick={() => patch({ points: Object.fromEntries(STATS.map((stat) => [stat.id, 0])) })}>リセット</button>
         </div>
-        {STATS.map(({ id, label }) => {
-          const points = member.points[id] ?? 0;
-          const change = nature?.plus === id ? 'up' : nature?.minus === id ? 'down' : '';
+        {left === 0 && <p className="points-full">使い切っています。どれかを−で減らすと、ほかを増やせます。</p>}
+        {STATS.map(({ id: stat, label }) => {
+          const points = member.points[stat] ?? 0;
+          const change = nature?.plus === stat ? 'up' : nature?.minus === stat ? 'down' : '';
           return (
-            <div className="point-row" key={id}>
+            <div className="point-row" key={stat}>
               <span className={`point-label ${change}`}>{label}{change && <span aria-hidden="true">{change === 'up' ? '↑' : '↓'}</span>}</span>
-              <strong className="point-stat">{stats[id]}</strong>
-              <button type="button" aria-label={`${label}を1減らす`} disabled={points === 0} onClick={() => setPoints(id, points - 1)}>−</button>
-              <input type="range" min="0" max={MAX_POINTS_PER_STAT} value={points} aria-label={`${label}の能力ポイント`}
-                onChange={(event) => setPoints(id, Number(event.target.value))} />
-              <button type="button" aria-label={`${label}を1増やす`} disabled={points === MAX_POINTS_PER_STAT || left === 0} onClick={() => setPoints(id, points + 1)}>＋</button>
-              <button type="button" className="point-max" disabled={points === MAX_POINTS_PER_STAT || left === 0} onClick={() => setPoints(id, MAX_POINTS_PER_STAT)}>最大</button>
+              <strong className="point-stat">{stats[stat]}</strong>
+              <button type="button" aria-label={`${label}を1減らす`} disabled={points === 0} onClick={() => setPoints(stat, points - 1)}>−</button>
+              <input type="range" min="0" max={MAX_POINTS_PER_STAT} value={points} aria-label={`${label}の努力値`}
+                onChange={(event) => setPoints(stat, Number(event.target.value))} />
+              <button type="button" aria-label={`${label}を1増やす`} disabled={points === MAX_POINTS_PER_STAT || left === 0} onClick={() => setPoints(stat, points + 1)}>＋</button>
+              <button type="button" className="point-max" disabled={points === MAX_POINTS_PER_STAT || left === 0} onClick={() => setPoints(stat, MAX_POINTS_PER_STAT)}>最大</button>
               <span className="point-value">{points}</span>
             </div>
           );
         })}
       </div>
 
-      {choosingMoves && (
-        <MovePicker data={data} species={species} moves={member.moves} onClose={closePicker}
-          onConfirm={(moves) => { patch({ moves }); closePicker(); }} />
+      {moveSlot !== null && (
+        <MovePicker data={data} species={species} moves={member.moves} slot={moveSlot} onClose={closePicker} onPick={setMove} />
       )}
     </section>
   );

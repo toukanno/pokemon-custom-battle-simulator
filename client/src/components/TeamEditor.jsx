@@ -27,9 +27,10 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
     onChange(next);
   }
 
+  // What was just picked opens at once, so its moves, points and nature are in sight.
   function add(speciesId) {
     change([...team, createMember(data, speciesId, team)]);
-    if (team.length + 1 === TEAM_SIZE.max) select(TEAM_SIZE.max - 1);
+    select(team.length);
   }
 
   async function randomize() {
@@ -65,6 +66,7 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
               : <button type="button" disabled={busy || team.length === 0} onClick={clear}>全部外す</button>}
           </div>
         </div>
+        {team.length > 0 && <p className="strip-hint">ポケモンを押すと、技・努力値・性格・特性・持ち物を変えられます。</p>}
         <ol>
           {Array.from({ length: TEAM_SIZE.max }, (_, index) => {
             const member = team[index];
@@ -78,6 +80,7 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
                       <PokemonSprite sprite={data.species[member.species].sprite} size={56} />
                       <ItemSprite item={data.items[member.item]} size={22} />
                       <strong>{data.species[member.species].ja}</strong>
+                      <small className="slot-action">{active ? '変更中' : '変更'}</small>
                     </>
                   ) : <><span aria-hidden="true">＋</span><small>追加</small></>}
                 </button>
@@ -93,6 +96,7 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
           <MemberEditor key={current.species} data={data} member={current}
             takenItems={team.flatMap(({ item }, index) => (index === selected || !item ? [] : item))}
             onChange={(member) => change(team.map((entry, index) => (index === selected ? member : entry)))}
+            onNext={team.length < TEAM_SIZE.max ? () => select(null) : null}
             onRemove={() => { change(team.filter((_, index) => index !== selected)); select(null); }} />
         ) : <SpeciesPicker data={data} team={team} onPick={add} />}
       </div>
