@@ -9,8 +9,8 @@
 .setup-resume p { flex: 1 1 10em; font-weight: 700; }
 
 /* Beside each other where there is room, the settings first otherwise. */
-.setup-columns { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: 24px; }
-.setup-settings { display: grid; gap: 22px; padding: 20px; border-radius: var(--radius-l); background: var(--surface); }
+.setup-columns { display: grid; grid-template: 'settings team' auto 'extras team' 1fr / 320px minmax(0, 1fr); align-items: start; gap: 24px; }
+.setup-settings { grid-area: settings; display: grid; gap: 22px; padding: 20px; border-radius: var(--radius-l); background: var(--surface); }
 .setup-settings fieldset { min-width: 0; border: 0; }
 .setup-settings legend, .cpu-team { margin-bottom: 8px; color: var(--text); font-size: var(--size-s); font-weight: 700; }
 
@@ -34,7 +34,7 @@
 .stage-picker label:has(:checked) span { background: var(--accent); color: var(--on-accent); }
 
 /* ---- Team ---- */
-.setup-team { display: grid; gap: 12px; min-width: 0; }
+.setup-team { grid-area: team; display: grid; gap: 12px; min-width: 0; }
 .team-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius); background: var(--surface); }
 .team-tabs button { min-height: 46px; padding: 4px 2px; border-radius: var(--radius-s); background: none; color: var(--text-2); font-size: var(--size-s); font-weight: 600; line-height: 1.3; }
 .team-tabs button small { display: block; color: var(--text-3); font-size: .72rem; font-weight: 400; }
@@ -155,7 +155,7 @@
 .team-text-buttons button:disabled { opacity: .55; }
 
 /* ---- Other ways to play ---- */
-.setup-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; margin-bottom: 24px; }
+.setup-extras { grid-area: extras; display: grid; gap: 12px; }
 .challenge-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 16px 20px; border-radius: var(--radius-l); background: var(--surface); }
 .challenge-card > div:first-child { flex: 1 1 260px; }
 .challenge-card h3 { font-size: var(--size-m); }
@@ -224,7 +224,7 @@
 .past-teams i { margin: 0 6px; font-style: normal; }
 
 @media (max-width: 960px) {
-  .setup-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .setup-columns { grid-template: 'settings' 'team' 'extras' / minmax(0, 1fr); gap: 12px; }
   .setup-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
   .stage-picker { grid-column: 1 / -1; }
   /* One row to swipe through. */
@@ -235,13 +235,22 @@
   .setup-view { width: calc(100% - 20px); margin-top: 4px; }
   .setup-intro { gap: 12px; margin: 0 4px 16px; }
   .setup-intro .quick-match { width: 100%; }
-  .setup-resume, .setup-extras { margin-bottom: 12px; }
+  .setup-resume { margin-bottom: 12px; }
   .setup-resume, .challenge-card { padding: 12px 14px; }
   .setup-extras { gap: 8px; }
   .trial-result li { grid-template-columns: 36px minmax(0, 7em) minmax(0, 1fr) 6.6em; gap: 6px; font-size: .78rem; }
   .recruit-sides { grid-template-columns: minmax(0, 1fr); }
   .recruit-sides section { padding: 10px; }
-  .setup-settings { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  /* The team is what a phone should show soon, so each setting takes one line. */
+  .setup-settings { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .setup-settings fieldset, .setup-settings .cpu-team { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); align-items: center; gap: 0 8px; margin: 0; }
+  .setup-settings legend { float: left; margin: 0; }
+  .setup-settings legend, .setup-settings .cpu-team { font-size: .78rem; }
+  .setup-settings .choice-note { display: none; }
+  .setup-settings .choice-row label { font-size: .78rem; }
+  .setup-settings .stage-picker { display: block; }
+  .setup-settings .stage-picker legend { float: none; margin-bottom: 4px; }
+  .stage-picker label, .stage-picker label:first-child { flex-basis: 92px; }
   .team-strip, .member-editor, .species-picker { padding: 14px; border-radius: var(--radius); }
   .team-strip ol { gap: 4px; }
   .team-strip .slot { min-height: 88px; padding: 4px 2px; }
