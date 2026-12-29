@@ -1,82 +1,97 @@
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
-import TeamBuilder from './components/TeamBuilder';
-import DifficultyPicker from './components/DifficultyPicker';
 import BattleScreen from './components/BattleScreen';
+import DifficultyPicker from './components/DifficultyPicker';
 import ResultScreen from './components/ResultScreen';
-import { fetchPokedex, fetchMoves, startBattle } from './utils/api';
+import SelectionScreen from './components/SelectionScreen';
+import TeamEditor from './components/TeamEditor';
+import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
+import { cleanTeam } from './utils/champions';
 import { INITIAL_DIFFICULTY } from './utils/difficulty';
 
-const QUICK_TEAMS = [
-  [
-    { species: 'charizard', moves: ['flamethrower', 'dragonClaw', 'quickAttack', 'protect'] },
-    { species: 'blastoise', moves: ['surf', 'iceBeam', 'ironTail', 'toxic'] },
-    { species: 'pikachu', moves: ['thunderbolt', 'quickAttack', 'ironTail', 'protect'] },
-  ],
-  [
-    { species: 'venusaur', moves: ['leafBlade', 'earthquake', 'toxic', 'protect'] },
-    { species: 'golem', moves: ['earthquake', 'stealthRock', 'ironTail', 'tackle'] },
-    { species: 'gengar', moves: ['shadowBall', 'thunderbolt', 'willOWisp', 'recover'] },
-  ],
-];
+const STORAGE_KEY = 'champions-team';
 
-function App() {
+function readStoredTeam() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function storeTeam(team) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(team));
+  } catch {
+    // Private browsing can refuse storage. The team still works for this visit.
+  }
+}
+
+export default function App() {
   const [screen, setScreen] = useState('loading');
-  const [pokedex, setPokedex] = useState([]);
-  const [allMoves, setAllMoves] = useState({});
-  const [error, setError] = useState(null);
+  const [data, setData] = useState(null);
+  const [team, setTeam] = useState([]);
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
-  const [loadingMatch, setLoadingMatch] = useState(false);
   const [match, setMatch] = useState(null);
-  const [battleResult, setBattleResult] = useState(null);
-  const startingMatch = useRef(false);
+  // The team of the current match, which isn't always the one being edited.
+  const [matchTeam, setMatchTeam] = useState([]);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const working = useRef(false);
 
   useEffect(() => {
-    async function load() {
-      try {
-        const [pokemonData, movesData] = await Promise.all([fetchPokedex(), fetchMoves()]);
-        setPokedex(pokemonData);
-        setAllMoves(movesData);
-      } catch {
-        setError('データを読み込めませんでした。ページを再読み込みしてください。');
-      } finally {
-        setScreen('setup');
-      }
-    }
-    load();
+    loadData().then((loaded) => {
+      setData(loaded);
+      setTeam(cleanTeam(loaded, readStoredTeam()));
+      setScreen('setup');
+    }).catch(() => {
+      setError('データを読み込めませんでした。ページを再読み込みしてください。');
+      setScreen('failed');
+    });
   }, []);
 
-  async function handleStartBattle(playerTeam, opponentTeam) {
-    if (startingMatch.current) return;
-    startingMatch.current = true;
-    setLoadingMatch(true);
+  function changeTeam(next) {
+    setTeam(next);
+    storeTeam(next);
+  }
+
+  function show(next) {
+    setError(null);
+    setScreen(next);
+    window.scrollTo(0, 0);
+  }
+
+  /** Runs one request at a time. Returns whether it worked. */
+  async function run(task) {
+    if (working.current) return false;
+    working.current = true;
+    setBusy(true);
     setError(null);
     try {
-      const initialState = await startBattle(playerTeam, opponentTeam, difficulty);
-      setMatch({ initialState, teams: [playerTeam, opponentTeam] });
-      setScreen('battle');
-      window.scrollTo(0, 0);
-    } catch (err) {
-      setError(err.message);
+      await task();
+      return true;
+    } catch (failure) {
+      setError(failure.message);
+      return false;
     } finally {
-      startingMatch.current = false;
-      setLoadingMatch(false);
+      working.current = false;
+      setBusy(false);
     }
   }
 
-  function handleBattleEnd(result) {
-    setBattleResult(result);
-    setScreen('result');
-    window.scrollTo(0, 0);
+  async function open(chosen) {
+    setMatch(await startMatch(chosen, difficulty));
+    setMatchTeam(chosen);
+    show('selection');
   }
-
-  function handleReturnToSetup() {
-    setError(null);
-    setMatch(null);
-    setBattleResult(null);
-    setScreen('setup');
-    window.scrollTo(0, 0);
-  }
+  const begin = (chosen) => run(() => open(chosen));
+  const randomize = () => run(async () => changeTeam(await fetchRandomTeam()));
+  // Leaves the edited team alone: a quick match shouldn't cost anyone their team.
+  const quickMatch = () => run(async () => open(await fetchRandomTeam()));
+  const decide = (action) => run(async () => {
+    setMatch(await playTurn(match.battleId, action));
+    show('battle');
+  });
 
   return (
     <div className="app">
@@ -84,44 +99,39 @@ function App() {
         <h1><i aria-hidden="true" /> ポケモン対戦シミュレーター</h1>
       </header>
 
-      {error && <div className="error-message app-error" role="alert">{error}</div>}
+      {error && ['setup', 'failed', 'result'].includes(screen) && <div className="error-message app-error" role="alert">{error}</div>}
 
       {screen === 'loading' && (
-        <div className="loading" role="status">
-          <div className="loading-spinner" />
-          ポケモンのデータを読み込み中…
-        </div>
+        <div className="loading" role="status"><div className="loading-spinner" />データを読み込み中…</div>
       )}
 
-      {pokedex.length > 0 && (
-        <main className="setup-view" hidden={screen !== 'setup'}>
+      {screen === 'setup' && (
+        <main className="setup-view">
           <section className="setup-intro">
             <div>
               <h2>対戦の準備</h2>
-              <p>3体のチームを編成して、CPUとのシングルバトルへ。</p>
+              <p>6匹まで編成して、3匹を選んで戦うシングルバトル。レギュレーション {data.regulation}</p>
             </div>
-            <button type="button" className="quick-match" disabled={loadingMatch}
-              onClick={() => handleStartBattle(...QUICK_TEAMS)}>
-              {loadingMatch ? '対戦を準備中…' : 'おまかせで対戦'}
-              {!loadingMatch && <span aria-hidden="true">↗</span>}
+            <button type="button" className="quick-match" disabled={busy} onClick={quickMatch}>
+              {busy ? '準備中…' : 'おまかせですぐ対戦'}
             </button>
           </section>
-          <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={loadingMatch} />
-          <TeamBuilder pokedex={pokedex} allMoves={allMoves} onStartBattle={handleStartBattle} loadingMatch={loadingMatch} />
+          <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />
+          <TeamEditor data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
         </main>
       )}
 
-      {screen === 'battle' && match && (
-        <BattleScreen initialState={match.initialState} allMoves={allMoves} onBattleEnd={handleBattleEnd} />
+      {screen === 'selection' && (
+        <SelectionScreen data={data} match={match} busy={busy} error={error} onDecide={decide} onLeave={() => show('setup')} />
       )}
 
-      {screen === 'result' && battleResult && (
-        <ResultScreen result={battleResult} difficulty={match.initialState.difficulty}
-          onRematch={() => handleStartBattle(...match.teams)}
-          onReturnToSetup={handleReturnToSetup} loadingMatch={loadingMatch} />
+      {screen === 'battle' && (
+        <BattleScreen data={data} initialMatch={match} onEnd={(finished) => { setMatch(finished); show('result'); }} />
+      )}
+
+      {screen === 'result' && (
+        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam)} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );
 }
-
-export default App;

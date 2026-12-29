@@ -1,0 +1,65 @@
+import PokemonSprite from './PokemonSprite';
+import { BOOST_LABELS, STATS, activeMember } from '../utils/champions';
+import { statusJa, typeJa } from '../utils/ja';
+
+const describe = ({ ja, turns, layers }) => `${ja}${layers > 1 ? `×${layers}` : ''}${turns > 0 ? `（あと${turns}）` : ''}`;
+
+/** Weather, terrain and the like, shown under the arena. */
+export function FieldSummary({ state }) {
+  const field = [state.weather, ...state.fields].filter(Boolean);
+  const chips = [
+    ...field.map((entry) => ({ entry, side: '' })),
+    ...state.player.conditions.map((entry) => ({ entry, side: 'player', label: '味方' })),
+    ...state.opponent.conditions.map((entry) => ({ entry, side: 'opponent', label: '相手' })),
+  ];
+  if (chips.length === 0) return null;
+  return (
+    <ul className="arena-field" aria-label="場の状態">
+      {chips.map(({ entry, side, label }) => <li key={side + entry.id} className={side}>{label && <small>{label}</small>}{describe(entry)}</li>)}
+    </ul>
+  );
+}
+
+function ActiveDetails({ data, member, title, known }) {
+  if (!member) return null;
+  const unknown = known ? 'なし' : 'まだ不明';
+  const boosts = Object.entries(member.boosts).map(([stat, stages]) => `${BOOST_LABELS[stat]}${stages > 0 ? '+' : ''}${stages}`);
+  const item = data.items[member.item]?.ja ?? (member.lostItem ? `なし（${data.items[member.lostItem].ja}を使用済み）` : unknown);
+  const moves = member.moves.map((move) => data.moves[move.id ?? move]?.ja).filter(Boolean);
+  return (
+    <section>
+      <h3>{title}：{member.ja}</h3>
+      <dl>
+        <dt>タイプ</dt><dd>{member.types.map(typeJa).join('・')}</dd>
+        <dt>特性</dt><dd>{data.abilities[member.ability] ?? unknown}</dd>
+        <dt>持ち物</dt><dd>{item}</dd>
+        <dt>技</dt><dd>{moves.length > 0 ? moves.join('・') : unknown}</dd>
+        <dt>能力変化</dt><dd>{boosts.length > 0 ? boosts.join('、') : 'なし'}</dd>
+        {(member.status || member.effects.length > 0) && <><dt>状態</dt><dd>{[member.status && statusJa(member.status), ...member.effects.map(({ ja }) => ja)].filter(Boolean).join('、')}</dd></>}
+        {known && <><dt>能力</dt><dd>{STATS.slice(1).map(({ id, label }) => `${label}${member.stats[id]}`).join('・')}</dd></>}
+      </dl>
+    </section>
+  );
+}
+
+/** Everything the player knows so far. Unseen details of the opponent aren't in the data at all. */
+export default function BattleDetails({ data, view }) {
+  return (
+    <div className="arena-details">
+      <ActiveDetails data={data} member={activeMember(view.opponent)} title="相手" known={false} />
+      <ActiveDetails data={data} member={activeMember(view.player)} title="自分" known />
+      <section>
+        <h3>相手のチーム</h3>
+        <ul className="arena-foes">
+          {view.opponent.team.map((member, index) => (
+            <li key={index} className={member.fainted ? 'fainted' : member.seen ? 'seen' : ''}>
+              <PokemonSprite sprite={member.sprite} size={40} />
+              <small>{member.ja}</small>
+              <small>{member.fainted ? 'ひんし' : member.seen ? `${member.hp}%` : '未確認'}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

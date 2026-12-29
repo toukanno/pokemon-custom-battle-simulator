@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState } from 'react';
+import MemberEditor from './MemberEditor';
+import PokemonSprite, { ItemSprite } from './PokemonSprite';
+import SpeciesPicker from './SpeciesPicker';
+import { TEAM_SIZE, createMember } from '../utils/champions';
+import './TeamEditor.css';
+
+export default function TeamEditor({ data, team, onChange, onStart, onRandom, busy }) {
+  // The index of the member being edited, or null while choosing a new one.
+  const [chosen, setChosen] = useState(null);
+  // The team before it was replaced as a whole, so that can be undone.
+  const [previous, setPrevious] = useState(null);
+  const panel = useRef(null);
+  const moved = useRef(false);
+  // There is nothing to add to a full team, so it opens on its first member.
+  const selected = team[chosen] ? chosen : team.length >= TEAM_SIZE.max ? 0 : null;
+  const current = selected === null ? null : team[selected];
+  const missing = Math.max(0, TEAM_SIZE.min - team.length);
+
+  function select(index) {
+    moved.current = true;
+    setChosen(index);
+  }
+
+  function change(next) {
+    setPrevious(null);
+    onChange(next);
+  }
+
+  function add(speciesId) {
+    change([...team, createMember(data, speciesId, team)]);
+    if (team.length + 1 === TEAM_SIZE.max) select(TEAM_SIZE.max - 1);
+  }
+
+  async function randomize() {
+    if (!await onRandom()) return;
+    setPrevious(team.length > 0 ? team : null);
+    select(0);
+  }
+
+  function clear() {
+    onChange([]);
+    setPrevious(team);
+    setChosen(null);
+  }
+
+  // Whoever picks from far down the list should see what opened.
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    const { top } = panel.current.getBoundingClientRect();
+    if (top < 0 || top > window.innerHeight / 2) panel.current.scrollIntoView({ block: 'start' });
+  }, [selected]);
+
+  return (
+    <div className="team-editor">
+      <section className="team-strip" aria-label="自分のチーム">
+        <div className="strip-heading">
+          <h3>自分のチーム <span>{team.length}/{TEAM_SIZE.max}</span></h3>
+          <div>
+            <button type="button" disabled={busy} onClick={randomize}>おまかせ編成</button>
+            {previous
+              ? <button type="button" disabled={busy} onClick={() => change(previous)}>元に戻す</button>
+              : <button type="button" disabled={busy || team.length === 0} onClick={clear}>全部外す</button>}
+          </div>
+        </div>
+        <ol>
+          {Array.from({ length: TEAM_SIZE.max }, (_, index) => {
+            const member = team[index];
+            const active = member ? selected === index : selected === null && index === team.length;
+            return (
+              <li key={index}>
+                <button type="button" className={member ? 'slot' : 'slot empty'} aria-pressed={active}
+                  onClick={() => select(member ? index : null)}>
+                  {member ? (
+                    <>
+                      <PokemonSprite sprite={data.species[member.species].sprite} size={56} />
+                      <ItemSprite item={data.items[member.item]} size={22} />
+                      <strong>{data.species[member.species].ja}</strong>
+                    </>
+                  ) : <><span aria-hidden="true">＋</span><small>追加</small></>}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <div className="editor-panel" ref={panel}>
+        {current ? (
+          <MemberEditor key={current.species} data={data} member={current}
+            takenItems={team.flatMap(({ item }, index) => (index === selected || !item ? [] : item))}
+            onChange={(member) => change(team.map((entry, index) => (index === selected ? member : entry)))}
+            onRemove={() => { change(team.filter((_, index) => index !== selected)); select(null); }} />
+        ) : <SpeciesPicker data={data} team={team} onPick={add} />}
+      </div>
+
+      <div className="start-bar">
+        <button type="button" className="start-match" disabled={busy || missing > 0} onClick={onStart}>
+          {busy ? '準備中…' : missing > 0 ? `あと${missing}匹で対戦できます` : `この${team.length}匹で対戦する`}
+        </button>
+      </div>
+    </div>
+  );
+}

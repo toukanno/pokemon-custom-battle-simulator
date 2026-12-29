@@ -3,7 +3,7 @@ const { Battle, extractChannelMessages } = require('@pkmn/sim');
 const { dex, format } = require('./dex');
 const { BattleLog } = require('./battleLog');
 const { TEAM_SIZE, PICK_SIZE, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
-const { LIMITS, GRACE, readTime, readClock, describeClock, judgeClock } = require('./clock');
+const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
 const { matchup } = require('./matchup');
 const cpu = require('./cpu');
 
@@ -99,13 +99,24 @@ class Table {
     return this.side(sideId).pokemon.findIndex((pokemon) => pokemon.name === String(index)) + 1;
   }
 
+  /**
+   * Enters the CPU's choice and returns it. The simulator can turn one down for
+   * a reason the CPU couldn't know, such as a move sealed by Imprison; it then
+   * marks that in the request, and the CPU chooses again.
+   */
+  enterCpuChoice(choice, random) {
+    for (let i = 0; i < 6; i += 1) {
+      if (this.battle.choose('p2', choice)) return choice;
+      choice = cpu.choose(this, this.match.difficulty, random);
+    }
+    throw new Error(`The CPU has no valid choice: ${choice}`);
+  }
+
   /** Lets the CPU answer whatever it has been asked, until it's the player's turn. */
   playCpu(choices, random) {
     // Only so many answers can be needed in a turn; stop if something loops.
     for (let i = 0; i < 20 && this.request('p2'); i += 1) {
-      // While both sides are choosing, the CPU decides without seeing the player's choice.
-      const choice = cpu.choose(this, this.match.difficulty, random);
-      this.choose('p2', choice);
+      const choice = this.enterCpuChoice(cpu.choose(this, this.match.difficulty, random), random);
       choices.push(['p2', choice]);
       this.readLog();
       if (this.request('p1')) return;
@@ -178,7 +189,13 @@ function respond(match, table, events = []) {
       turn: state.turn,
       weather: state.weather,
       fields: state.fields,
-      player: { ...state.player, active: active ? Number(active.name) : null, team: describeOwnTeam(table) },
+      player: {
+        ...state.player,
+        active: active ? Number(active.name) : null,
+        // What stands on the field, which is a disguise while Illusion lasts.
+        shown: state.player.team[state.player.active] ?? null,
+        team: describeOwnTeam(table),
+      },
       opponent: state.opponent,
     },
     options: describeOptions(table),
@@ -241,6 +258,26 @@ function defaultChoice(table, action) {
   return `move ${move.id}`;
 }
 
+/**
+ * Enters what the player chose. Some limits only come to light by trying: that
+ * an ability keeps the Pokémon in, or that the opponent has sealed the move.
+ * `details` lets the client close that way for the rest of the decision.
+ */
+function enterPlayerChoice(table, choice, action) {
+  if (table.battle.choose('p1', choice)) return choice;
+  if (action.type === 'switch') throw new MatchError(409, '相手のポケモンの影響で、今は交代できません。', { trapped: true });
+  if (action.type === 'move') throw new MatchError(409, 'その技は封じられていて使えません。', { disabled: action.move });
+  throw new MatchError(400, 'その行動はできません。');
+}
+
+/** The same for a player who ran out of time: tries the next move until one is accepted. */
+function enterDefault(table, choice) {
+  const moves = (describeOptions(table).moves ?? []).filter(({ disabled }) => !disabled).map(({ id }) => `move ${id}`);
+  const entered = [choice, ...moves].find((entry) => table.battle.choose('p1', entry));
+  if (!entered) throw new MatchError(400, 'その行動はできません。');
+  return entered;
+}
+
 function playTurn({ battleId, action } = {}, random = Math.random) {
   const match = decode(battleId);
   if (!match) throw new MatchError(400, '対戦データが正しくありません。');
@@ -258,15 +295,8 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
   }
 
   const phase = table.request('p1').teamPreview ? 'select' : 'turn';
-  const allowed = phase === 'select' ? LIMITS.selection : describeClock(readClock(match.turns)).turn;
-  const late = action.type === 'timeout' || time.ms > allowed + GRACE;
-  const turn = {
-    phase,
-    ms: late ? Math.max(time.ms, allowed) : Math.min(time.ms, allowed),
-    elapsed: Math.max(time.elapsed, late ? allowed : 0),
-    ...(late && { idle: true }),
-    choices: [],
-  };
+  const { ms, elapsed, late } = measure(time, phase, describeClock(readClock(match.turns)), action.type === 'timeout');
+  const turn = { phase, ms, elapsed, ...(late && { idle: true }), choices: [] };
   const next = { ...match, turns: [...match.turns, turn] };
 
   // The clock is judged first: a player who is out of time doesn't get the turn.
@@ -275,21 +305,10 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
 
   const choice = late ? defaultChoice(table, action) : toChoice(table, action);
   // The CPU answers before the player's choice is entered, so it can't react to it.
-  const cpuFirst = [];
-  if (table.request('p2')) {
-    const answer = cpu.choose(table, match.difficulty, random);
-    cpuFirst.push(['p2', answer]);
-  }
-  if (!table.battle.choose('p1', choice)) {
-    // The simulator only tells a player that they're trapped once they try to leave.
-    if (choice.startsWith('switch') && table.battle.requestState === 'move') throw new MatchError(409, '今は交代できません。');
-    throw new MatchError(400, 'その行動はできません。');
-  }
-  turn.choices.push(['p1', choice]);
-  for (const entry of cpuFirst) {
-    table.choose(...entry);
-    turn.choices.push(entry);
-  }
+  const answer = table.request('p2') ? cpu.choose(table, match.difficulty, random) : null;
+  const entered = late ? enterDefault(table, choice) : enterPlayerChoice(table, choice, action);
+  turn.choices.push(['p1', entered]);
+  if (answer) turn.choices.push(['p2', table.enterCpuChoice(answer, random)]);
   table.readLog();
   table.playCpu(turn.choices, random);
   table.readLog();

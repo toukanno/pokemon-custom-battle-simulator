@@ -1,35 +1,30 @@
-async function get(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error('データを取得できませんでした。');
-  return response.json();
-}
+// A turn takes the server a fraction of a second; the rest is a slow start or network.
+const PATIENCE = 15_000;
 
-async function post(path, payload, signal) {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal,
-  });
-  if (!response.ok) {
-    if (response.status === 429) throw new Error('時間をおいてもう一度お試しください。');
-    throw new Error('対戦データを取得できませんでした。もう一度お試しください。');
+async function post(path, payload) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(PATIENCE),
+    });
+    if (response.ok) return await response.json();
+  } catch (failure) {
+    throw new Error(failure.name === 'TimeoutError' ? 'サーバーから返事がありません。もう一度お試しください。'
+      : '通信できませんでした。接続を確かめて、もう一度お試しください。', { cause: failure });
   }
-  return response.json();
+  if (response.status === 429) throw new Error('時間をおいてもう一度お試しください。');
+  const body = response.status < 500 ? await response.json().catch(() => null) : null;
+  throw Object.assign(new Error(body?.error ?? '対戦データを取得できませんでした。もう一度お試しください。'), { details: body?.details });
 }
 
-export async function fetchPokedex() {
-  return (await get('/api/pokedex')).pokemon;
+/** Every Pokémon, move, ability and item of the regulation, loaded once. */
+export async function loadData() {
+  return (await import('../../../src/champions/data.json')).default;
 }
 
-export async function fetchMoves() {
-  return (await get('/api/moves')).moves;
-}
-
-export function startBattle(playerTeam, opponentTeam, difficulty) {
-  return post('/api/battle/start', { playerTeam, opponentTeam, difficulty });
-}
-
-export function advanceBattle(battleId, playerAction, signal) {
-  return post('/api/battle/turn', { battleId, playerAction }, signal);
-}
+export const fetchRandomTeam = async () => (await post('/api/champions/random-team', {})).team;
+export const startMatch = (team, difficulty) => post('/api/champions/start', { team, difficulty });
+export const playTurn = (battleId, action) => post('/api/champions/turn', { battleId, action });

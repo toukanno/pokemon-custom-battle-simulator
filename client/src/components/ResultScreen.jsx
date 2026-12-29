@@ -1,27 +1,38 @@
+import { PICK_SIZE } from '../utils/champions';
 import { difficultyJa } from '../utils/difficulty';
 
 const RESULTS = {
-  player1: { title: '勝利！', style: 'win' },
-  player2: { title: '敗北…', style: 'lose' },
+  player: { title: '勝利！', style: 'win' },
+  opponent: { title: '敗北…', style: 'lose' },
   draw: { title: '引き分け', style: 'draw' },
 };
+const REASONS = {
+  forfeit: 'ギブアップしました。',
+  playerTime: '持ち時間の7分を使い切りました。',
+  matchTime: '対戦が20分に達しました。',
+  idle: '2回続けて行動を選ばなかったため、負けになりました。',
+};
 
-export default function ResultScreen({ result, difficulty, onRematch, onReturnToSetup, loadingMatch }) {
+const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length;
+
+export default function ResultScreen({ match, onRematch, onReturnToSetup, busy }) {
+  const { result, view, difficulty } = match;
   const outcome = RESULTS[result.winner];
 
   return (
     <main className="result-screen">
       <h2 className={outcome.style}>{outcome.title}</h2>
+      {REASONS[result.reason] && <p>{REASONS[result.reason]}</p>}
       <div className="result-stats">
         <p>CPUの強さ <strong>{difficultyJa(difficulty)}</strong></p>
-        <p>ターン数 <strong>{result.turns}</strong></p>
-        <p>自分の残り <strong>{result.playerRemaining} 体</strong></p>
-        <p>相手の残り <strong>{result.opponentRemaining} 体</strong></p>
+        <p>ターン数 <strong>{view.turn}</strong></p>
+        <p>自分の残り <strong>{PICK_SIZE - faintedCount(view.player)} 匹</strong></p>
+        <p>相手の残り <strong>{PICK_SIZE - faintedCount(view.opponent)} 匹</strong></p>
       </div>
-      <button type="button" className="play-again-btn" disabled={loadingMatch} onClick={onRematch}>
-        {loadingMatch ? '対戦を準備中…' : '同じチームで再戦'}
+      <button type="button" className="play-again-btn" disabled={busy} onClick={onRematch}>
+        {busy ? '対戦を準備中…' : '同じチームでもう一度'}
       </button>
-      <button type="button" className="result-return" disabled={loadingMatch} onClick={onReturnToSetup}>
+      <button type="button" className="result-return" disabled={busy} onClick={onReturnToSetup}>
         チーム編成に戻る
       </button>
     </main>

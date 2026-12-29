@@ -140,6 +140,71 @@ describe('time limits', () => {
   });
 });
 
+describe('time spent away', () => {
+  test('a page that slept for an hour costs one missed turn, not the match', () => {
+    const match = act(begin({ order: [2, 0, 1], opponentTeam: [TEAM[5], TEAM[2], TEAM[3]] }),
+      { type: 'timeout', ms: 3_600_000, elapsed: 3_610_000 });
+    expect(match.result).toBeNull();
+    expect(match.clock).toMatchObject({ idle: 1, player: LIMITS.player - LIMITS.turn, match: LIMITS.match - LIMITS.turn - 10_000 });
+    expect(() => act(match, { type: 'timeout', ms: 48 * 3_600_000 })).not.toThrow();
+  });
+
+  test('the last seconds of the match shorten the turn, and running out of them is a draw', () => {
+    const token = readToken(begin().battleId);
+    token.turns.push({ phase: 'turn', ms: 1_000, elapsed: LIMITS.match - 12_000, choices: [] });
+    const match = act({ battleId: writeToken(token) }, { type: 'move', move: 'protect', ms: 1_000, elapsed: 2_000 });
+    expect(match.clock).toMatchObject({ match: 10_000, turn: 10_000 });
+    expect(act(match, { type: 'timeout', ms: 6_000, elapsed: 10_000 }).result).toEqual({ winner: 'draw', reason: 'matchTime' });
+  });
+});
+
+describe('moves sealed by Imprison', () => {
+  const sealer = member('gengar', 'cursedbody', null, ['imprison', 'shadowball', 'sludgebomb', 'protect']);
+  const sealed = member('gengar', 'cursedbody', null, ['shadowball', 'sludgebomb', 'protect', 'nastyplot']);
+  const rest = [member('snorlax', 'thickfat', null, ['rest', 'curse', 'bodyslam']), member('milotic', 'marvelscale', null, ['recover'])];
+
+  test.each(cpu.DIFFICULTIES)('the %s CPU finds another move', (difficulty) => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const random = seededRandom(seed);
+      let match = begin({ team: [sealer, ...rest], opponentTeam: [sealed, ...rest], difficulty });
+      match = act(match, { type: 'move', move: 'imprison' }, random);
+      for (let turn = 0; turn < 4 && match.options?.type === 'move'; turn += 1) {
+        match = act(match, { type: 'move', move: match.options.moves.at(-1).id }, random);
+      }
+      const { choices } = readToken(match.battleId).turns.at(-1);
+      expect(choices.length).toBeGreaterThan(0);
+      // The stored match has to replay, so only accepted choices may be in it.
+      expect(() => new Table(decode(match.battleId))).not.toThrow();
+    }
+  });
+
+  test('the player is told which move is sealed, and a timeout uses one that is not', () => {
+    // The player's Gengar is sealed by the CPU's, whose moves are chosen here.
+    const started = begin({ team: [sealed, ...rest], opponentTeam: [sealer, ...rest] });
+    const token = readToken(started.battleId);
+    token.turns[0].choices = [['p1', 'team 123'], ['p2', 'team 123']];
+    token.turns.push({ phase: 'turn', ms: 1, elapsed: 1, choices: [['p1', 'move nastyplot'], ['p2', 'move imprison']] });
+    const match = { battleId: writeToken(token) };
+    let refusal;
+    try {
+      act(match, { type: 'move', move: 'shadowball' });
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toMatchObject({ statusCode: 409, details: { disabled: 'shadowball' } });
+    const late = act(match, { type: 'timeout', ms: LIMITS.turn });
+    expect(readToken(late.battleId).turns.at(-1).choices[0]).toEqual(['p1', 'move nastyplot']);
+  });
+});
+
+test('the player’s own disguised Pokémon keeps its disguise on the field', () => {
+  const team = [member('zoroark', 'illusion', null, ['nightdaze', 'protect']), TEAM[2], TEAM[5]];
+  const { player } = begin({ team }).view;
+  expect(player.active).toBe(0);
+  expect(player.team.find(({ index }) => index === 0).species).toBe('zoroark');
+  expect(player.shown).toMatchObject({ species: 'milotic', hp: player.team[0].hp, maxHp: player.team[0].maxHp });
+});
+
 describe('playing', () => {
   test('the same request always gives the same battle', () => {
     const match = begin();
