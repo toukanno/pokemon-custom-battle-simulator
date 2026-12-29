@@ -622,6 +622,30 @@
 .quick-match:disabled, .play-again-btn:disabled, .result-return:disabled { opacity: .65; cursor: default; }
 .app-error { margin: 12px auto 0; width: min(100% - 40px, 980px); }
 
+.difficulty-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 20px 14px;
+  border: 0;
+}
+.difficulty-picker legend { margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+.difficulty-picker label {
+  position: relative;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  cursor: pointer;
+}
+.difficulty-picker label:hover { background: var(--bg-card-hover); }
+.difficulty-picker label:has(:checked) { border-color: var(--accent); background: #35503a; }
+.difficulty-picker label:has(:focus-visible) { outline: 2px solid #f3d188; outline-offset: 2px; }
+.difficulty-picker input { position: absolute; opacity: 0; }
+.difficulty-picker strong { display: block; }
+.difficulty-picker small { display: block; color: var(--text-secondary); }
+
 .pokemon-card { color: inherit; text-align: left; }
 .pokemon-card .pokemon-name, .pokemon-card .stat-total { display: block; }
 .pokemon-card .stat-bar-fill { display: block; }
@@ -640,4 +664,7 @@
   .setup-view { width: calc(100% - 16px); margin-top: 12px; }
   .setup-intro { margin: 0 0 12px; padding: 12px; flex-wrap: wrap; }
   .setup-view .main-panel { padding: 8px 0; }
+  .difficulty-picker { margin: 0 0 12px; }
+  .difficulty-picker label { padding: 8px; text-align: center; }
+  .difficulty-picker small { font-size: .72rem; line-height: 1.35; }
 }

@@ -19,6 +19,7 @@
   font-size: clamp(1.3rem, 3.3vw, 2rem);
   font-weight: 850;
   letter-spacing: .035em;
+  white-space: nowrap;
 }
 
 .arena-match, .arena-turn, .arena-hud-title span, .arena-hp, .arena-hp-number, .arena-pp {
@@ -31,6 +32,8 @@
   color: #c8d6bd;
   text-align: right;
 }
+
+.arena-match b { font-weight: inherit; white-space: nowrap; }
 
 .arena-match span {
   margin: 0 .28em;
