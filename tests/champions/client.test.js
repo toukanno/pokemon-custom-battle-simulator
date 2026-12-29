@@ -66,3 +66,11 @@ test('a stored team is repaired instead of being sent as it is', () => {
   expect(checkTeam(team).errors).toBeUndefined();
   for (const broken of [null, 'x', {}, [1]]) expect(runInClient('return client.cleanTeam(data, input);', broken)).toEqual([]);
 });
+
+test('names are found however they are typed', () => {
+  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils/ja.js')).href;
+  const code = `import { searchKey } from ${JSON.stringify(url)};
+    process.stdout.write(JSON.stringify(['ふらえって（えいえん）', 'ﾎﾟﾘｺﾞﾝZ', ' １０まんボルト '].map(searchKey)));`;
+  const keys = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code]));
+  expect(keys).toEqual(['フラエッテ(エイエン)', 'ポリゴンz', '10マンボルト']);
+});

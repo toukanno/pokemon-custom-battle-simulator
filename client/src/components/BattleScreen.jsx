@@ -9,8 +9,14 @@ import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
 import './BattleScreen.css';
 
-const STRUGGLE = { ja: 'わるあがき', type: 'normal', category: 'physical', power: 50, accuracy: null };
+// What the simulator offers when no move of the set can be used.
+const FORCED_MOVES = {
+  struggle: { ja: 'わるあがき', type: 'normal', category: 'physical', power: 50, accuracy: null },
+  recharge: { ja: '反動で動けない', type: 'normal', category: 'status', power: 0, accuracy: null, plain: true },
+};
+const SHOW_MATCH_TIME = 5 * 60_000;
 const RESULT_LABELS = { player: '勝利！', opponent: '敗北…', draw: '引き分け' };
+const NOTHING_BLOCKED = { trapped: false, moves: [] };
 const LONG_EVENTS = new Set(['move', 'faint', 'switch', 'mega', 'form']);
 
 const wait = (ms, control) => new Promise((resolve) => {
@@ -23,9 +29,21 @@ const wait = (ms, control) => new Promise((resolve) => {
   control.current = finish;
 });
 
+const moveInfo = (data, id) => data.moves[id] ?? FORCED_MOVES[id] ?? { ...FORCED_MOVES.struggle, ja: id };
+
+/** Leaves out what the server has turned down for the rest of this decision. */
+function withoutBlocked(options, { trapped, moves }) {
+  if (!options) return options;
+  return {
+    ...options,
+    ...(trapped && { trapped, switches: [] }),
+    ...(options.moves && { moves: options.moves.map((move) => (moves.includes(move.id) ? { ...move, disabled: true } : move)) }),
+  };
+}
+
 function effectOf(event, data) {
   if (event.type === 'move') {
-    const move = data.moves[event.move] ?? STRUGGLE;
+    const move = moveInfo(data, event.move);
     return { side: event.side, kind: move.category === 'status' ? 'charge' : 'attack', color: TYPE_COLORS[move.type] };
   }
   if (['damage', 'heal', 'switch', 'faint'].includes(event.type)) return { side: event.side, kind: event.type };
@@ -50,6 +68,8 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
   const [skipped, setSkipped] = useState(false);
   const [mega, setMega] = useState(false);
   const [error, setError] = useState(null);
+  const [blocked, setBlocked] = useState(NOTHING_BLOCKED);
+  const [played, setPlayed] = useState(0); // how long showing the turn took
   const respondedAt = useRef(0);
   const releaseWait = useRef(null);
   const fastForward = useRef(false);
@@ -63,7 +83,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
     playback.current += 1;
     const id = playback.current;
     const current = () => playback.current === id;
-    fastForward.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    fastForward.current = false;
     respondedAt.current = Date.now();
     setSkipped(false);
     setPhase('showing');
@@ -83,6 +103,8 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
     setEffect(null);
     setMega(false);
     setPanel('menu');
+    setBlocked(NOTHING_BLOCKED);
+    setPlayed(Date.now() - respondedAt.current);
     setMessage(promptFor(response));
     setPhase('choosing');
   }, [data]);
@@ -101,9 +123,13 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
     };
   }, [show, stop, initialMatch]);
 
-  const { options, clock, result } = match;
-  const choosing = phase === 'choosing' && !result;
-  const { used, readTime } = useDecisionClock(choosing ? clock.turn : null, match.revision, onExpire);
+  const { clock, result } = match;
+  const options = withoutBlocked(match.options, blocked);
+  const matchLeft = Math.max(0, clock.match - played);
+  const { used, expired, readTime } = useDecisionClock({
+    limit: phase === 'showing' || result ? null : Math.min(clock.turn, matchLeft),
+    decision: match.revision, paused: phase === 'sending', onExpire,
+  });
 
   async function act(action) {
     if (phase !== 'choosing') return;
@@ -114,7 +140,10 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
       moveFocus.current = true;
       await show(response);
     } catch (failure) {
+      const { trapped = false, disabled } = failure.details ?? {};
+      setBlocked((now) => ({ trapped: now.trapped || trapped, moves: disabled ? [...now.moves, disabled] : now.moves }));
       setError(failure.message);
+      moveFocus.current = true;
       setPhase('choosing');
     }
   }
@@ -144,31 +173,34 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
     releaseWait.current?.();
   }
 
-  const visible = result && phase === 'choosing' ? 'result' : phase !== 'choosing' ? 'pending' : options.type === 'switch' ? 'switch' : panel;
-  const playerLeft = Math.max(0, clock.player - (choosing ? used : 0));
+  const visible = phase !== 'choosing' ? phase : result ? 'result' : expired ? 'retry' : options.type === 'switch' ? 'switch' : panel;
 
   return (
     <main className="arena-shell">
       <header className="arena-heading">
         <h2>海風アリーナ</h2>
         <div className="arena-clocks">
-          {choosing && <Countdown label="選択" ms={Math.max(0, clock.turn - used)} />}
-          <Countdown label="持ち時間" ms={playerLeft} urgentBelow={45_000} />
+          {matchLeft - used <= SHOW_MATCH_TIME && !result && <Countdown label="試合" ms={matchLeft - used} urgentBelow={60_000} />}
+          {phase !== 'showing' && !result && <Countdown label="選択" ms={Math.min(clock.turn, matchLeft) - used} />}
+          <Countdown label="持ち時間" ms={clock.player - used} urgentBelow={45_000} />
         </div>
       </header>
 
       <div className="arena-frame">
         <div className="arena-landscape">
           <span className="arena-turn">TURN <b>{String(Math.max(1, scene.turn)).padStart(2, '0')}</b></span>
-          <FieldSummary state={scene} />
           <Combatant side={scene.opponent} position="opponent" effect={effect} />
           <Combatant side={scene.player} position="player" effect={effect} roster={match.view.player.team} />
         </div>
+        <FieldSummary state={scene} />
 
         <div className="arena-console">
           <div className="arena-dialogue">
-            <span className="arena-dialogue-label">{phase !== 'choosing' ? 'ターン進行' : result ? '対戦終了' : 'バトルコマンド'}</span>
-            <p role="status" aria-atomic="true">{message}</p>
+            <span className="arena-dialogue-label">{{ showing: 'ターン進行', sending: '通信中' }[phase] ?? (result ? '対戦終了' : 'バトルコマンド')}</span>
+            <p role="status" aria-atomic="true">{phase === 'sending' ? '通信中…' : message}</p>
+            {phase === 'choosing' && !result && clock.idle > 0 && (
+              <p className="arena-warning">時間切れのため、自動で行動しました。続けてもう一度時間切れになると負けです。</p>
+            )}
             {error && <p className="arena-error" role="alert">{error}</p>}
           </div>
 
@@ -190,7 +222,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
                 )}
                 <div className="arena-command-grid">
                   {options.moves.map((move) => (
-                    <MoveButton key={move.id} info={data.moves[move.id] ?? STRUGGLE} move={move}
+                    <MoveButton key={move.id} info={moveInfo(data, move.id)} move={move}
                       onClick={() => act({ type: 'move', move: move.id, mega: mega && options.canMega })} />
                   ))}
                 </div>
@@ -199,7 +231,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
             )}
             {visible === 'switch' && (
               <>
-                <Bench data={data} match={match} onPick={(index) => act({ type: 'switch', index })} />
+                <Bench data={data} view={match.view} options={options} onPick={(index) => act({ type: 'switch', index })} />
                 {options.type === 'move' && <BackButton onClick={() => open('menu')} />}
               </>
             )}
@@ -215,7 +247,10 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
                 <button type="button" onClick={() => act({ type: 'forfeit' })}>ギブアップする</button>
               </div>
             )}
-            {visible === 'pending' && phase === 'showing' && !skipped && (
+            {visible === 'retry' && (
+              <button type="button" className="arena-primary arena-result" onClick={() => act({ type: 'timeout' })}>もう一度送る</button>
+            )}
+            {visible === 'showing' && !skipped && (
               <button type="button" className="arena-skip" onClick={skip}>演出をスキップ <span aria-hidden="true">»</span></button>
             )}
             {visible === 'result' && <button type="button" className="arena-primary arena-result" onClick={() => onEnd(match)}>対戦結果を見る</button>}
@@ -234,7 +269,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
 }
 
 function Combatant({ side, position, effect, roster }) {
-  const member = activeMember(side);
+  const member = side.shown ?? activeMember(side);
   if (!member) return null;
   const isPlayer = position === 'player';
   const percent = Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100));
@@ -285,6 +320,7 @@ function Combatant({ side, position, effect, roster }) {
 }
 
 function MoveButton({ info, move, onClick }) {
+  if (info.plain) return <button type="button" onClick={onClick}>{info.ja}</button>;
   const matchup = effectivenessInfo(move.effectiveness);
   return (
     <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[info.type] }} disabled={move.disabled} onClick={onClick}>
@@ -296,8 +332,7 @@ function MoveButton({ info, move, onClick }) {
   );
 }
 
-function Bench({ data, match, onPick }) {
-  const { options, view } = match;
+function Bench({ data, view, options, onPick }) {
   return (
     <div className="arena-roster">
       {options.trapped && <p className="arena-note">今は交代できません。</p>}
@@ -311,7 +346,7 @@ function Bench({ data, match, onPick }) {
               <strong>{member.ja}</strong>
               <small>{member.fainted ? 'ひんし' : `HP ${member.hp}/${member.maxHp}`}{member.status && `・${statusJa(member.status)}`}{active && '・参加中'}</small>
               <small className="arena-bench-item"><ItemSprite item={item} size={16} />{item?.ja ?? '持ち物なし'}</small>
-              <small>{member.moves.map(({ id }) => (data.moves[id] ?? STRUGGLE).ja).join('・')}</small>
+              <small>{member.moves.map(({ id }) => moveInfo(data, id).ja).join('・')}</small>
             </span>
           </button>
         );

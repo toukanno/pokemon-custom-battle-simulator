@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import PokemonSprite from './PokemonSprite';
 import TypeBadge from './TypeBadge';
-import { TYPES, toKatakana, typeJa } from '../utils/ja';
+import { TYPES, searchKey, typeJa } from '../utils/ja';
 
 const total = (species) => species.stats.reduce((sum, value) => sum + value, 0);
 
@@ -16,9 +16,9 @@ export default function SpeciesPicker({ data, team, onPick }) {
   const full = team.length >= 6;
 
   const entries = useMemo(() => {
-    const query = toKatakana(search);
+    const query = searchKey(search);
     const list = Object.entries(data.species).filter(([id, species]) =>
-      (!query || species.ja.includes(query) || species.name.toLowerCase().includes(query)) &&
+      (!query || searchKey(species.ja).includes(query) || species.name.toLowerCase().includes(query)) &&
       (!type || species.types.includes(type)) && (!megaOnly || megaSpecies.has(id)));
     if (sort === 'total') list.sort(([, a], [, b]) => total(b) - total(a));
     else if (sort === 'speed') list.sort(([, a], [, b]) => b.stats[5] - a.stats[5]);

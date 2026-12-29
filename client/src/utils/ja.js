@@ -11,8 +11,8 @@ export const typeJa = (type) => types[type] ?? type;
 export const categoryJa = (category) => categories[category] ?? category;
 export const statusJa = (status) => statuses[status] ?? status;
 
-/** Lets ひらがな find names written in カタカナ. */
-export const toKatakana = (text) => text.trim().toLowerCase()
+/** Makes names comparable however they were typed: ひらがな, full or half width, capitals. */
+export const searchKey = (text) => text.normalize('NFKC').trim().toLowerCase()
   .replace(/[ぁ-ゖ]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 96));
 
 export function moveSummary(move) {

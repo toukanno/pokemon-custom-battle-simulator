@@ -231,7 +231,7 @@
   overflow-wrap: anywhere;
 }
 
-.arena-hud-title span, .arena-hud-foot { font-size: .74em; white-space: nowrap; }
+.arena-hud-title span, .arena-hud-foot { font-size: max(10px, .74em); white-space: nowrap; }
 .arena-hud-foot { margin-top: .35em; min-height: 1.35em; }
 .arena-hp-number { margin-left: auto; font-weight: 700; }
 .arena-hp {
@@ -319,7 +319,7 @@
   font-weight: 720;
 }
 
-.arena-dialogue p.arena-error { font-size: .8rem; color: #ffc8ab; }
+.arena-dialogue p.arena-error, .arena-dialogue p.arena-warning { font-size: .8rem; color: #ffc8ab; }
 
 .arena-controls {
   display: grid;
@@ -386,7 +386,7 @@
 }
 
 .arena-move strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
-.arena-controls small, .arena-pp { color: #415747; font-size: .68em; font-weight: 600; }
+.arena-controls small, .arena-pp { color: #415747; font-size: max(10.5px, .68em); font-weight: 600; }
 .arena-pp { white-space: nowrap; align-self: end; }
 .arena-controls .arena-back, .arena-controls .arena-skip, .arena-controls .arena-result { text-align: center; }
 .arena-controls .arena-back { min-height: 32px; font-size: .78rem; }
@@ -410,7 +410,6 @@
   font-size: .9rem;
 }
 
-.arena-history summary span { margin-left: .45em; color: #b2c4ae; font-size: .82em; }
 .arena-history ol { padding: 0 14px 14px; max-height: 320px; overflow: auto; list-style: none; font-size: .83rem; }
 .arena-history li { padding: .3em .55em; border-top: 1px solid #43604a6b; }
 .arena-history li[data-event='turn'] { color: #eed38e; font-weight: 800; }
@@ -438,20 +437,14 @@
 
 .arena-clocks { display: flex; gap: 8px; }
 
-.arena-field {
-  position: absolute;
-  z-index: 3;
-  top: 12%;
-  right: 3%;
-  display: grid;
-  justify-items: end;
-  gap: 3px;
-  list-style: none;
-}
-.arena-field li { padding: .2em .6em; border-radius: 3px; background: #213a30e0; color: #f3f1d8; font-size: clamp(.62rem, 1.5cqw, .8rem); }
+.arena-field { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-top: 2px solid #6a7d69; list-style: none; }
+.arena-field li { padding: .15em .6em; border: 1px solid #6a7d69; border-radius: 3px; background: #213a30; color: #f3f1d8; font-size: .76rem; }
+.arena-field li small { margin-right: .4em; color: #c8d6bd; }
+.arena-field .player { border-color: #7fa5c9; }
+.arena-field .opponent { border-color: #cf8f7d; }
 
 .arena-boosts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: .3em; list-style: none; }
-.arena-boosts li { padding: 0 .35em; border-radius: 2px; font-size: .68em; font-weight: 700; }
+.arena-boosts li { padding: 0 .35em; border-radius: 2px; font-size: max(10px, .68em); font-weight: 700; }
 .arena-boosts .up { background: #b5452c; color: #fff; }
 .arena-boosts .down { background: #2f5f94; color: #fff; }
 
@@ -462,7 +455,7 @@
 
 .arena-controls .arena-move { grid-template-columns: 1fr auto; }
 .arena-controls .arena-move strong { grid-column: 1; }
-.arena-matchup { align-self: start; padding: 0 .4em; border-radius: 3px; background: #dcdcc6; color: #3a463c; font-size: .7em; white-space: nowrap; }
+.arena-matchup { align-self: start; padding: 0 .4em; border-radius: 3px; background: #dcdcc6; color: #3a463c; font-size: max(10.5px, .7em); white-space: nowrap; }
 .arena-matchup.great { background: #b03a1c; color: #fff; }
 .arena-matchup.good { background: #f0b04e; color: #33230a; }
 .arena-matchup.weak { background: #c3cfd9; color: #26343f; }

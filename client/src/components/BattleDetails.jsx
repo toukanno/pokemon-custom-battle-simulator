@@ -4,15 +4,18 @@ import { statusJa, typeJa } from '../utils/ja';
 
 const describe = ({ ja, turns, layers }) => `${ja}${layers > 1 ? `×${layers}` : ''}${turns > 0 ? `（あと${turns}）` : ''}`;
 
-/** Weather, terrain and the like, shown over the arena. */
+/** Weather, terrain and the like, shown under the arena. */
 export function FieldSummary({ state }) {
   const field = [state.weather, ...state.fields].filter(Boolean);
-  const sides = [['味方', state.player.conditions], ['相手', state.opponent.conditions]].filter(([, conditions]) => conditions.length > 0);
-  if (field.length === 0 && sides.length === 0) return null;
+  const chips = [
+    ...field.map((entry) => ({ entry, side: '' })),
+    ...state.player.conditions.map((entry) => ({ entry, side: 'player', label: '味方' })),
+    ...state.opponent.conditions.map((entry) => ({ entry, side: 'opponent', label: '相手' })),
+  ];
+  if (chips.length === 0) return null;
   return (
     <ul className="arena-field" aria-label="場の状態">
-      {field.map((entry) => <li key={entry.id}>{describe(entry)}</li>)}
-      {sides.map(([label, conditions]) => <li key={label}>{label}：{conditions.map(describe).join('、')}</li>)}
+      {chips.map(({ entry, side, label }) => <li key={side + entry.id} className={side}>{label && <small>{label}</small>}{describe(entry)}</li>)}
     </ul>
   );
 }

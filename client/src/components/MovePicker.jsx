@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import TypeBadge from './TypeBadge';
-import { TYPES, categoryJa, moveSummary, toKatakana, typeJa } from '../utils/ja';
+import { TYPES, categoryJa, moveSummary, searchKey, typeJa } from '../utils/ja';
 
 export default function MovePicker({ data, species, moves, onConfirm, onClose }) {
   const [selected, setSelected] = useState(moves);
@@ -16,9 +16,9 @@ export default function MovePicker({ data, species, moves, onConfirm, onClose })
   }, []);
 
   const entries = useMemo(() => {
-    const query = toKatakana(search);
+    const query = searchKey(search);
     return species.moves.map((id) => [id, data.moves[id]])
-      .filter(([id, move]) => (!query || toKatakana(move.ja).includes(query) || id.includes(query)) &&
+      .filter(([id, move]) => (!query || searchKey(move.ja).includes(query) || id.includes(query)) &&
         (!type || move.type === type) && (!category || move.category === category))
       .sort(([, a], [, b]) => Number(species.types.includes(b.type)) - Number(species.types.includes(a.type)) || b.power - a.power);
   }, [data, species, search, type, category]);

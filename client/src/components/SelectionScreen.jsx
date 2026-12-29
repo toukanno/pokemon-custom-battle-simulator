@@ -10,7 +10,9 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
   const [order, setOrder] = useState([]);
   const onExpire = useRef(null);
   const limit = match.limits.selection;
-  const { used, readTime } = useDecisionClock(busy ? null : limit, match.battleId, onExpire);
+  const { used, expired, readTime } = useDecisionClock({ limit, decision: match.battleId, paused: busy, onExpire });
+  const countdown = <Countdown label="残り" ms={limit - used} />;
+  const locked = busy || expired;
   useEffect(() => { onExpire.current = (ms) => onDecide({ type: 'timeout', order, ms }); });
   const { player, opponent } = match.view;
 
@@ -26,9 +28,8 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
           <h2>選出</h2>
           <p>出す順に{PICK_SIZE}匹選んでください。1匹目が最初に出ます。</p>
         </div>
-        <Countdown label="残り" ms={Math.max(0, limit - used)} />
+        {countdown}
       </header>
-      {error && <div className="error-message" role="alert">{error}</div>}
 
       <div className="selection-sides">
         <section aria-label="相手のチーム">
@@ -51,7 +52,7 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
               const position = order.indexOf(member.index);
               return (
                 <li key={member.index}>
-                  <button type="button" aria-pressed={position >= 0} disabled={busy || (position < 0 && order.length === PICK_SIZE)}
+                  <button type="button" aria-pressed={position >= 0} disabled={locked || (position < 0 && order.length === PICK_SIZE)}
                     onClick={() => toggle(member.index)}>
                     <span className="pick-number">{position >= 0 ? position + 1 : ''}<span className="visually-hidden">{position >= 0 ? '番目' : '未選択'}</span></span>
                     <PokemonSprite sprite={member.sprite} size={64} />
@@ -70,11 +71,13 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
       </div>
 
       <footer className="selection-actions">
+        {error && <p className="error-message" role="alert">{error}</p>}
+        {countdown}
         <button type="button" className="secondary" disabled={busy} onClick={onLeave}>編成に戻る</button>
-        <button type="button" className="secondary" disabled={busy || order.length === 0} onClick={() => setOrder([])}>選び直す</button>
-        <button type="button" className="decide" disabled={busy || order.length < PICK_SIZE}
-          onClick={() => onDecide({ type: 'select', order, ms: readTime() })}>
-          {busy ? '準備中…' : order.length < PICK_SIZE ? `あと${PICK_SIZE - order.length}匹` : 'この3匹で始める'}
+        <button type="button" className="secondary" disabled={locked || order.length === 0} onClick={() => setOrder([])}>選び直す</button>
+        <button type="button" className="decide" disabled={busy || (order.length < PICK_SIZE && !expired)}
+          onClick={() => onDecide({ type: expired ? 'timeout' : 'select', order, ms: readTime() })}>
+          {busy ? '準備中…' : expired ? 'もう一度送る' : order.length < PICK_SIZE ? `あと${PICK_SIZE - order.length}匹` : 'この3匹で始める'}
         </button>
       </footer>
     </main>

@@ -1,5 +1,6 @@
 const { dex } = require('./dex');
 const data = require('./data.json');
+const { START, END, ACTIVATE, STANCE, FIELD_START, FIELD_END, fill } = require('./battleText');
 
 /**
  * Turns the simulator's battle log into the state and messages one player may
@@ -40,29 +41,14 @@ const EFFECTS = {
   confusion: '混乱', attract: 'メロメロ', substitute: 'みがわり', perish3: 'ほろびのうた（あと3）',
   perish2: 'ほろびのうた（あと2）', perish1: 'ほろびのうた（あと1）', perish0: 'ほろびのうた（あと0）',
   trapped: '逃げられない状態', healreplacement: '回復の願い', typechange: 'タイプ変化', typeadd: 'タイプ追加',
-  recharge: '反動', flinch: 'ひるみ', partiallytrapped: '拘束', stockpile: 'たくわえる', dynamax: 'ダイマックス',
+  struggle: 'わるあがき', recoil: '反動', healblock: '回復封じ', recharge: '反動', flinch: 'ひるみ', partiallytrapped: '拘束', stockpile: 'たくわえる', dynamax: 'ダイマックス',
 };
-const VOLATILE_TEXT = {
-  confusion: ['{0}は混乱した！', '{0}の混乱が解けた！'],
-  substitute: ['{0}の身代わりが現れた！', '{0}の身代わりは消えた……'],
-  leechseed: ['{0}に種を植えつけた！', '{0}は種から逃れた！'],
-  yawn: ['{0}の眠気を誘った！', ''],
-  taunt: ['{0}は挑発に乗ってしまった！', '{0}の挑発の効果が解けた！'],
-  encore: ['{0}はアンコールに応えた！', '{0}のアンコールが終わった！'],
-  attract: ['{0}はメロメロになった！', '{0}はメロメロ状態から覚めた！'],
-  focusenergy: ['{0}は気合いが入っている！', ''],
-  flashfire: ['{0}のほのお技が強くなった！', ''],
-  futuresight: ['{0}は未来に攻撃を予知した！', '{0}に予知した攻撃が届いた！'],
-  curse: ['{0}は呪いをかけられた！', ''],
-  perish3: ['', ''], perish2: ['', ''], perish1: ['', ''],
-};
-
 const toId = (text = '') => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const clone = (value) => (value === undefined ? value : structuredClone(value));
 
 /** "item: Leftovers" -> { kind: 'item', id: 'leftovers' } */
 function parseEffect(text = '') {
-  const match = /^(item|ability|move): (.+)$/.exec(text);
+  const match = /^(item|ability|move|pokemon): (.+)$/.exec(text);
   return match ? { kind: match[1], id: toId(match[2]) } : { kind: null, id: toId(text) };
 }
 
@@ -70,9 +56,16 @@ function effectName(text) {
   const { kind, id } = parseEffect(text);
   if (kind === 'item') return data.items[id]?.ja ?? text;
   if (kind === 'ability') return data.abilities[id] ?? text;
+  // Only Mimikyu's broken disguise is named by the Pokémon it turns into.
+  if (kind === 'pokemon') return id.startsWith('mimikyu') ? data.abilities.disguise : speciesInfo(id).ja;
   return EFFECTS[id] ?? STATUS_NAMES[id] ?? FIELDS[id] ?? SIDE_CONDITIONS[id]?.ja ?? WEATHER[id]?.ja ??
     data.moves[id]?.ja ?? data.items[id]?.ja ?? data.abilities[id] ?? text.replace(/^(item|ability|move): /, '');
 }
+
+// Moves can give an ability that no Pokémon of the regulation has by itself.
+const GIVEN_ABILITIES = { simple: 'たんじゅん', insomnia: 'ふみん', mummy: 'ミイラ' };
+const moveName = (name) => data.moves[toId(name)]?.ja ?? name ?? '技';
+const abilityName = (name) => data.abilities[toId(name)] ?? GIVEN_ABILITIES[toId(name)] ?? name;
 
 function speciesInfo(id) {
   if (data.species[id]) return data.species[id];
@@ -146,6 +139,11 @@ class BattleLog {
     this.events.push({
       type, side: target?.key ?? null, text, ...extra, state: this.snapshot(),
     });
+  }
+
+  /** Pushes a line made from a template of battleText.js. */
+  say(type, target, template, detail, extra) {
+    this.push(type, target, fill(template, this.nameOf(target), detail), extra);
   }
 
   read(lines) {
@@ -223,9 +221,10 @@ function changeHp({ args: [, condition], target, tags, from, of, silent }) {
   this.setCondition(target.pokemon, condition);
   if (silent) return;
   const amount = target.pokemon.hp - before;
+  if (amount === 0) return;
   const name = this.nameOf(target);
   const cause = tags.from === 'drain' || !tags.from ? null
-    : tags.from === 'Recoil' ? '反動' : effectName(tags.from);
+    : effectName(tags.from);
   const owner = of && of.key !== target.key ? `${this.nameOf(of)}の` : '';
   const unit = target.pokemon.maxHp === 100 && target.key === 'opponent' ? '%' : '';
   const text = amount >= 0
@@ -384,12 +383,12 @@ const HANDLERS = {
     const { id } = parseEffect(name);
     if (TERRAINS.has(id)) this.state.fields = this.state.fields.filter((field) => !TERRAINS.has(field.id));
     this.state.fields.push({ id, ja: effectName(name), turns: of?.pokemon.item === 'terrainextender' && TERRAINS.has(id) ? 8 : 5 });
-    this.push('field', of, `${effectName(name)}が広がった！`);
+    this.push('field', of, FIELD_START[id] ? fill(FIELD_START[id], '') : `${effectName(name)}が広がった！`);
   },
   '-fieldend'({ args: [name] }) {
     const { id } = parseEffect(name);
     this.state.fields = this.state.fields.filter((field) => field.id !== id);
-    this.push('field', null, `${effectName(name)}の効果が消えた！`);
+    this.push('field', null, FIELD_END[id] ?? `${effectName(name)}の効果が消えた！`);
   },
   '-sidestart'({ args: [sideId, name] }) {
     const key = this.sideKey(sideId);
@@ -419,12 +418,19 @@ const HANDLERS = {
     const effect = parseEffect(name);
     if (effect.kind === 'ability') this.reveal(target, effect);
     if (effect.id === 'typechange') {
-      const types = from?.id === 'reflecttype' ? this.find(tags.of)?.pokemon.types : detail?.split('/').map((type) => type.toLowerCase());
+      const types = from?.id === 'reflecttype' ? this.find(tags.of)?.pokemon.types : detail?.split('/').map((type) => type.toLowerCase()).filter((type) => TYPE_NAMES[type]);
       if (types) {
         target.pokemon.home ??= { types: target.pokemon.types };
         target.pokemon.types = [...types];
       }
-      this.push('form', target, `${this.nameOf(target)}のタイプが${target.pokemon.types.map((type) => TYPE_NAMES[type] ?? type).join('・')}に変わった！`);
+      this.push('form', target, `${this.nameOf(target)}${types?.length === 0 ? 'のタイプがなくなった！' : `は${target.pokemon.types.map((type) => TYPE_NAMES[type]).join('・')}タイプに変わった！`}`);
+      return;
+    }
+    if (effect.id === 'typeadd') {
+      const type = detail.toLowerCase();
+      target.pokemon.home ??= { types: target.pokemon.types };
+      target.pokemon.types = [...new Set([...target.pokemon.types, type])];
+      this.push('form', target, `${this.nameOf(target)}に${TYPE_NAMES[type] ?? type}タイプが追加された！`);
       return;
     }
     const label = effectName(name);
@@ -432,31 +438,28 @@ const HANDLERS = {
     if (/^perish\d$/.test(effect.id)) target.pokemon.effects = effects.filter((entry) => !/^perish\d$/.test(entry.id));
     if (!target.pokemon.effects.some((entry) => entry.id === effect.id)) target.pokemon.effects.push({ id: effect.id, ja: label });
     if (silent) return;
-    const text = VOLATILE_TEXT[effect.id]?.[0];
-    this.push('effect', target, text === undefined ? `${this.nameOf(target)}は${label}の状態になった！` : text.replace('{0}', this.nameOf(target)), { effect: effect.id });
+    this.say('effect', target, START[effect.id] ?? '{0}は{1}の状態になった！', effect.id === 'disable' ? moveName(detail) : label, { effect: effect.id });
   },
   '-end'({ args: [, name], target, silent }) {
     if (!target?.pokemon) return;
     const { id } = parseEffect(name);
-    target.pokemon.effects = target.pokemon.effects.filter((entry) => entry.id !== id);
-    if (silent) return;
-    const text = VOLATILE_TEXT[id]?.[1];
-    this.push('effect', target, text === undefined ? `${this.nameOf(target)}の${effectName(name)}の効果が切れた！` : text.replace('{0}', this.nameOf(target)));
+    target.pokemon.effects = target.pokemon.effects.filter((entry) => entry.id !== id && !(id === 'stockpile' && /^stockpile\d$/.test(entry.id)));
+    if (!silent) this.say('effect', target, END[id] ?? '{0}の{1}の効果が切れた！', effectName(name));
   },
   '-singleturn'({ args: [, name], target }) {
-    const { id } = parseEffect(name);
-    const guard = ['protect', 'detect', 'endure', 'maxguard'].includes(id);
-    this.push('guard', target, guard ? `${this.nameOf(target)}は守りの体勢に入った！` : `${this.nameOf(target)}は${effectName(name)}の構え！`);
+    this.say('guard', target, STANCE[parseEffect(name).id] ?? '{0}は{1}の構え！', effectName(name));
   },
-  '-singlemove'({ args: [, name], target }) { this.push('effect', target, `${this.nameOf(target)}は${effectName(name)}の構え！`); },
-  '-activate'({ args: [, name], target }) {
+  '-singlemove'({ args: [, name], target, silent }) {
+    if (!silent) this.say('effect', target, STANCE[parseEffect(name).id] ?? '{0}は{1}の構え！', effectName(name));
+  },
+  '-activate'({ args: [, name, detail], target }) {
     if (!target || !name) return;
     const effect = parseEffect(name);
     this.reveal(target, effect);
-    if (effect.id === 'protect') this.push('guard', target, `${this.nameOf(target)}は攻撃を防いだ！`);
-    else if (effect.id === 'confusion') this.push('effect', target, `${this.nameOf(target)}は混乱している！`);
-    else if (effect.id === 'substitute') this.push('guard', target, `${this.nameOf(target)}の身代わりが攻撃を受けた！`);
-    else this.push('effect', target, `${this.nameOf(target)}の${effectName(name)}！`);
+    if (effect.id === 'poltergeist') this.reveal(target, { kind: 'item', id: toId(detail) });
+    const type = ['protect', 'substitute', 'endure'].includes(effect.id) ? 'guard' : 'effect';
+    this.say(type, target, ACTIVATE[effect.id] ?? '{0}の{1}！', ['spite', 'eeriespell'].includes(effect.id) ? moveName(detail)
+      : effect.id === 'poltergeist' ? data.items[toId(detail)]?.ja ?? '持ち物' : effectName(name));
   },
   '-block'({ args: [, name], target }) {
     this.reveal(target, parseEffect(name));
@@ -465,7 +468,7 @@ const HANDLERS = {
   '-ability'({ args: [, name], target, of, from }) {
     this.reveal(target, { kind: 'ability', id: toId(name) });
     if (from?.id === 'trace') this.reveal(of, { kind: 'ability', id: toId(name) });
-    this.push('ability', target, `${this.nameOf(target)}の${data.abilities[toId(name)] ?? name}！`);
+    this.push('ability', target, `${this.nameOf(target)}の${abilityName(name)}！`);
   },
   '-endability'({ target }) { target.pokemon.ability = null; this.push('ability', target, `${this.nameOf(target)}の特性が消えた！`); },
   '-item'({ args: [, name], target, from }) {

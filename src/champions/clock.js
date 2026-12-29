@@ -16,14 +16,29 @@ const LIMITS = {
 // Doing nothing for this many decisions in a row loses the match.
 const MAX_IDLE = 2;
 
+// Showing a turn never takes this long; a longer gap means the page was asleep.
+const MAX_PLAYBACK = 60_000;
+
 // The network adds a little to every request; don't punish it.
 const GRACE = 3_000;
 
 function readTime(input) {
   const ms = input?.ms ?? 0;
   const elapsed = Math.max(input?.elapsed ?? 0, ms);
-  const valid = [ms, elapsed].every((value) => Number.isFinite(value) && value >= 0 && value <= 24 * 60 * 60_000);
+  const valid = [ms, elapsed].every((value) => Number.isFinite(value) && value >= 0);
   return valid ? { ms: Math.round(ms), elapsed: Math.round(elapsed) } : null;
+}
+
+/**
+ * What a decision costs on the clocks. A page that was closed or asleep reports
+ * hours, but the game would have moved on when the time was up, so no more than
+ * that is counted.
+ */
+function measure(time, phase, clock, timedOut) {
+  const allowed = phase === 'select' ? LIMITS.selection : clock.turn;
+  const late = timedOut || time.ms > allowed + GRACE;
+  const ms = late ? allowed : Math.min(time.ms, allowed);
+  return { ms, elapsed: Math.min(time.elapsed - time.ms, MAX_PLAYBACK) + ms, late };
 }
 
 /** Adds up the time a list of past actions took. */
@@ -41,9 +56,10 @@ function readClock(actions) {
 /** How long the player has for the next decision. */
 function describeClock(clock) {
   return {
-    turn: Math.min(LIMITS.turn, Math.max(0, LIMITS.player - clock.playerUsed)),
+    turn: Math.max(0, Math.min(LIMITS.turn, LIMITS.player - clock.playerUsed, LIMITS.match - clock.matchUsed)),
     player: Math.max(0, LIMITS.player - clock.playerUsed),
     match: Math.max(0, LIMITS.match - clock.matchUsed),
+    idle: clock.idle,
   };
 }
 
@@ -55,4 +71,4 @@ function judgeClock(clock) {
   return null;
 }
 
-module.exports = { LIMITS, MAX_IDLE, GRACE, readTime, readClock, describeClock, judgeClock };
+module.exports = { LIMITS, MAX_IDLE, GRACE, MAX_PLAYBACK, readTime, measure, readClock, describeClock, judgeClock };

@@ -33,6 +33,8 @@ export default function App() {
   const [team, setTeam] = useState([]);
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [match, setMatch] = useState(null);
+  // The team of the current match, which isn't always the one being edited.
+  const [matchTeam, setMatchTeam] = useState([]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
@@ -77,17 +79,15 @@ export default function App() {
     }
   }
 
-  const begin = (chosen) => run(async () => {
+  async function open(chosen) {
     setMatch(await startMatch(chosen, difficulty));
+    setMatchTeam(chosen);
     show('selection');
-  });
+  }
+  const begin = (chosen) => run(() => open(chosen));
   const randomize = () => run(async () => changeTeam(await fetchRandomTeam()));
-  const quickMatch = () => run(async () => {
-    const chosen = await fetchRandomTeam();
-    changeTeam(chosen);
-    setMatch(await startMatch(chosen, difficulty));
-    show('selection');
-  });
+  // Leaves the edited team alone: a quick match shouldn't cost anyone their team.
+  const quickMatch = () => run(async () => open(await fetchRandomTeam()));
   const decide = (action) => run(async () => {
     setMatch(await playTurn(match.battleId, action));
     show('battle');
@@ -130,7 +130,7 @@ export default function App() {
       )}
 
       {screen === 'result' && (
-        <ResultScreen match={match} busy={busy} onRematch={() => begin(team)} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} busy={busy} onRematch={() => begin(matchTeam)} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );

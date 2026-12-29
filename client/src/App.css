@@ -19,11 +19,6 @@
   letter-spacing: -0.5px;
 }
 
-.app-header h1 span {
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-
 /* ============ Filter Bar ============ */
 .filter-bar {
   display: flex;
@@ -32,7 +27,7 @@
   flex-wrap: wrap;
 }
 
-.filter-bar input {
+.filter-bar input[type='search'] {
   flex: 1;
   min-width: 200px;
   padding: 10px 14px;
@@ -43,7 +38,7 @@
   font-size: 0.9rem;
 }
 
-.filter-bar input::placeholder {
+.filter-bar input[type='search']::placeholder {
   color: var(--text-muted);
 }
 
@@ -220,10 +215,10 @@
   white-space: nowrap;
   font-weight: 800;
 }
-.quick-match span { margin-left: .55em; }
 .quick-match:hover:not(:disabled) { background: #ffe4a5; }
 .quick-match:disabled, .play-again-btn:disabled, .result-return:disabled { opacity: .65; cursor: default; }
-.app-error { margin: 12px auto 0; width: min(100% - 40px, 980px); }
+/* Pinned, because the button that failed can be anywhere on a long page. */
+.app-error { position: fixed; z-index: 20; right: 0; bottom: 84px; left: 0; margin: 0 auto; width: min(100% - 24px, 620px); background: #4a2523; color: #ffe1d6; box-shadow: 0 8px 28px #0a160fb0; }
 
 .difficulty-picker {
   display: grid;

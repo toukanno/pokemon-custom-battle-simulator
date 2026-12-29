@@ -28,8 +28,7 @@
 }
 .team-editor button:disabled { opacity: .5; cursor: default; }
 
-.team-strip { position: sticky; top: 0; z-index: 5; box-shadow: 0 6px 18px #0a160f80; }
-.team-strip ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 12px 0; list-style: none; }
+.team-strip ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; list-style: none; }
 .team-strip .slot {
   position: relative;
   display: grid;
@@ -58,6 +57,10 @@
   font-size: 1rem;
   font-weight: 800;
 }
+.start-bar { position: sticky; z-index: 5; bottom: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg-primary) 30%); }
+.start-bar .start-match { min-height: 50px; }
+.start-bar .start-match:disabled { background: #5d6350; color: #f1f5de; opacity: 1; }
+.editor-panel { min-width: 0; scroll-margin-top: 12px; }
 .start-match:hover:not(:disabled) { background: #ffe4a5; }
 
 .species-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -151,7 +154,7 @@
 
 @media (max-width: 700px) {
   .team-strip, .member-editor, .species-picker { padding: 10px; }
-  .team-strip ol { gap: 4px; margin: 8px 0; }
+  .team-strip ol { gap: 4px; margin: 8px 0 0; }
   .team-strip .slot { min-height: 74px; }
   .team-strip .slot > .pokemon-art:not(.item-art) { width: 44px; height: 44px; }
   .team-strip .slot .item-art { top: 28px; right: 2px; width: 18px; height: 18px; }
