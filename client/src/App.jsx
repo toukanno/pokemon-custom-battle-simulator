@@ -133,8 +133,12 @@ export default function App() {
   }
   const begin = (chosen, level) => run(() => open(chosen, level));
   const randomize = () => run(async () => changeTeam(await fetchRandomTeam()));
-  // Leaves the edited team alone: a quick match shouldn't cost anyone their team.
-  const quickMatch = () => run(async () => open(saved && !warned ? null : await fetchRandomTeam()));
+  // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
+  const quickMatch = () => run(async () => {
+    const chosen = saved && !warned ? null : await fetchRandomTeam();
+    await open(chosen);
+    if (team.length === 0) changeTeam(chosen);
+  });
   const decide = (action) => run(async () => {
     follow(await playTurn(match.battleId, action));
     show('battle');
