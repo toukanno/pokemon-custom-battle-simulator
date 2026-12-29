@@ -20,20 +20,25 @@ export function FieldSummary({ state }) {
   );
 }
 
+function Note({ text }) {
+  return text ? <small>{text}</small> : null;
+}
+
 function ActiveDetails({ data, member, title, known }) {
   if (!member) return null;
   const unknown = known ? 'なし' : 'まだ不明';
   const boosts = Object.entries(member.boosts).map(([stat, stages]) => `${BOOST_LABELS[stat]}${stages > 0 ? '+' : ''}${stages}`);
-  const item = data.items[member.item]?.ja ?? (member.lostItem ? `なし（${data.items[member.lostItem].ja}を使用済み）` : unknown);
-  const moves = member.moves.map((move) => data.moves[move.id ?? move]?.ja).filter(Boolean);
+  const item = data.items[member.item];
+  const itemName = item?.ja ?? (member.lostItem ? `なし（${data.items[member.lostItem].ja}はもうない）` : unknown);
+  const moves = member.moves.map((move) => data.moves[move.id ?? move]).filter(Boolean);
   return (
     <section>
       <h3>{title}：{member.ja}</h3>
       <dl>
         <dt>タイプ</dt><dd>{member.types.map(typeJa).join('・')}</dd>
-        <dt>特性</dt><dd>{data.abilities[member.ability] ?? unknown}</dd>
-        <dt>持ち物</dt><dd>{item}</dd>
-        <dt>技</dt><dd>{moves.length > 0 ? moves.join('・') : unknown}</dd>
+        <dt>特性</dt><dd>{data.abilities[member.ability] ?? unknown}<Note text={data.abilityNotes[member.ability]} /></dd>
+        <dt>持ち物</dt><dd>{itemName}<Note text={item?.note} /></dd>
+        <dt>技</dt><dd>{moves.length > 0 ? moves.map((move) => <div key={move.ja}>{move.ja}<Note text={move.note} /></div>) : unknown}</dd>
         <dt>能力変化</dt><dd>{boosts.length > 0 ? boosts.join('、') : 'なし'}</dd>
         {(member.status || member.effects.length > 0) && <><dt>状態</dt><dd>{[member.status && statusJa(member.status), ...member.effects.map(({ ja }) => ja)].filter(Boolean).join('、')}</dd></>}
         {known && <><dt>能力</dt><dd>{STATS.slice(1).map(({ id, label }) => `${label}${member.stats[id]}`).join('・')}</dd></>}

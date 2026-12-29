@@ -11,7 +11,7 @@ import './BattleScreen.css';
 
 // What the simulator offers when no move of the set can be used.
 const FORCED_MOVES = {
-  struggle: { ja: 'わるあがき', type: 'normal', category: 'physical', power: 50, accuracy: null },
+  struggle: { ja: 'わるあがき', type: 'normal', category: 'physical', power: 50, accuracy: null, note: '出せる技がないときの技。使うと自分の最大HPの1/4が減る。' },
   recharge: { ja: '反動で動けない', type: 'normal', category: 'status', power: 0, accuracy: null, plain: true },
 };
 const SHOW_MATCH_TIME = 5 * 60_000;
@@ -67,6 +67,7 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
   const [phase, setPhase] = useState('showing'); // showing -> choosing -> sending -> showing
   const [skipped, setSkipped] = useState(false);
   const [mega, setMega] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const [error, setError] = useState(null);
   const [blocked, setBlocked] = useState(NOTHING_BLOCKED);
   const [played, setPlayed] = useState(0); // how long showing the turn took
@@ -220,13 +221,16 @@ export default function BattleScreen({ data, initialMatch, onEnd }) {
                     <span aria-hidden="true">✦</span>メガシンカ{mega ? 'する' : 'しない'}<small>技を選ぶと決まります</small>
                   </button>
                 )}
-                <div className="arena-command-grid">
+                <div className={`arena-command-grid ${explaining ? 'explaining' : ''}`}>
                   {options.moves.map((move) => (
-                    <MoveButton key={move.id} info={moveInfo(data, move.id)} move={move}
+                    <MoveButton key={move.id} info={moveInfo(data, move.id)} move={move} explaining={explaining}
                       onClick={() => act({ type: 'move', move: move.id, mega: mega && options.canMega })} />
                   ))}
                 </div>
-                <BackButton onClick={() => open('menu')} />
+                <div className="arena-command-grid">
+                  <BackButton onClick={() => open('menu')} />
+                  <button type="button" className="arena-back" aria-pressed={explaining} onClick={() => setExplaining(!explaining)}>技の効果{explaining ? 'を隠す' : 'を見る'}</button>
+                </div>
               </>
             )}
             {visible === 'switch' && (
@@ -319,15 +323,17 @@ function Combatant({ side, position, effect, roster }) {
   );
 }
 
-function MoveButton({ info, move, onClick }) {
+function MoveButton({ info, move, explaining, onClick }) {
   if (info.plain) return <button type="button" onClick={onClick}>{info.ja}</button>;
   const matchup = effectivenessInfo(move.effectiveness);
+  const type = move.type ?? info.type; // abilities, forms and the weather can change it
   return (
-    <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[info.type] }} disabled={move.disabled} onClick={onClick}>
+    <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[type] }} disabled={move.disabled} onClick={onClick}>
       <strong>{info.ja}</strong>
       <span className={`arena-matchup ${matchup?.tone ?? ''}`}>{matchup ? <><span aria-hidden="true">{matchup.mark}</span> {matchup.label}</> : categoryJa('status')}</span>
-      <small>{typeJa(info.type)}{info.category !== 'status' && `・${categoryJa(info.category)}`}{info.power > 0 && `・威力${info.power}`}{info.accuracy ? `・命中${info.accuracy}` : ''}</small>
+      <small>{typeJa(type)}{info.category !== 'status' && `・${categoryJa(info.category)}`}{info.power > 0 && `・威力${info.power}`}{info.accuracy ? `・命中${info.accuracy}` : ''}</small>
       {move.maxPp && <span className="arena-pp">PP {move.pp}/{move.maxPp}</span>}
+      {explaining && <small className="arena-move-note">{info.note ?? '追加の効果はない。'}</small>}
     </button>
   );
 }

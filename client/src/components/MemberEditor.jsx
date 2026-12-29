@@ -49,6 +49,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
           {mega && (
             <p className="mega-note">{mega.ja}：{data.abilities[mega.ability]}
               <span className="type-badges">{mega.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
+              <small className="effect-note">{data.abilityNotes[mega.ability]}</small>
             </p>
           )}
         </div>
@@ -56,21 +57,27 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
       </header>
 
       <div className="editor-fields">
-        <label>特性
-          <select value={member.ability} onChange={(event) => patch({ ability: event.target.value })}>
-            {species.abilities.map((id) => <option key={id} value={id}>{data.abilities[id]}</option>)}
-          </select>
-        </label>
-        <label>持ち物
-          <span className="with-icon">
-            <ItemSprite item={data.items[member.item]} size={28} />
-            <select value={member.item ?? ''} onChange={(event) => patch({ item: event.target.value || null })}>
-              <option value="">なし</option>
-              {own.length > 0 && <optgroup label="メガシンカ">{own.map(itemOption)}</optgroup>}
-              <optgroup label="持ち物">{others.map(itemOption)}</optgroup>
+        <div>
+          <label>特性
+            <select value={member.ability} aria-describedby="ability-note" onChange={(event) => patch({ ability: event.target.value })}>
+              {species.abilities.map((id) => <option key={id} value={id}>{data.abilities[id]}</option>)}
             </select>
-          </span>
-        </label>
+          </label>
+          <small id="ability-note" className="effect-note">{data.abilityNotes[member.ability]}</small>
+        </div>
+        <div>
+          <label>持ち物
+            <span className="with-icon">
+              <ItemSprite item={data.items[member.item]} size={28} />
+              <select value={member.item ?? ''} aria-describedby="item-note" onChange={(event) => patch({ item: event.target.value || null })}>
+                <option value="">なし</option>
+                {own.length > 0 && <optgroup label="メガシンカ">{own.map(itemOption)}</optgroup>}
+                <optgroup label="持ち物">{others.map(itemOption)}</optgroup>
+              </select>
+            </span>
+          </label>
+          <small id="item-note" className="effect-note">{mega ? `対戦中に1回だけ、${mega.ja}になれる。` : data.items[member.item]?.note}</small>
+        </div>
         <label>性格
           <select value={member.nature} onChange={(event) => patch({ nature: event.target.value })}>
             {NATURES.map((entry) => <option key={entry.id} value={entry.id}>{natureLabel(entry)}</option>)}
@@ -82,7 +89,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
         <div className="editor-heading"><h4>技</h4><button type="button" onClick={() => setChoosingMoves(true)}>技を選ぶ</button></div>
         <ul>
           {member.moves.map((id) => (
-            <li key={id}><TypeBadge type={data.moves[id].type} /><strong>{data.moves[id].ja}</strong><small>{moveSummary(data.moves[id])}</small></li>
+            <li key={id}><TypeBadge type={data.moves[id].type} /><strong>{data.moves[id].ja}</strong><small>{moveSummary(data.moves[id])}</small>{data.moves[id].note && <small className="effect-note">{data.moves[id].note}</small>}</li>
           ))}
         </ul>
       </div>

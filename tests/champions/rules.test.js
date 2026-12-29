@@ -1,7 +1,7 @@
 const { Battle } = require('@pkmn/sim');
 const { dex, format } = require('../../src/champions/dex');
 const { checkTeam, createRandomTeam, toSimulatorTeam } = require('../../src/champions/team');
-const { matchup } = require('../../src/champions/matchup');
+const { effectivenessOf } = require('../../src/champions/matchup');
 const data = require('../../src/champions/data.json');
 const { TEAM, member, seededRandom } = require('./helpers');
 
@@ -178,6 +178,7 @@ describe('data', () => {
 });
 
 test('type matchups are told apart down to 4x and a quarter', () => {
+  const matchup = (move, types) => effectivenessOf(move, { species: 'garchomp', ability: 'roughskin' }, types, { weather: null, fields: [] });
   expect(matchup('icebeam', ['dragon', 'ground'])).toBe(4);
   expect(matchup('flamethrower', ['grass'])).toBe(2);
   expect(matchup('earthquake', ['normal'])).toBe(1);
@@ -186,4 +187,20 @@ test('type matchups are told apart down to 4x and a quarter', () => {
   expect(matchup('earthquake', ['fire', 'flying'])).toBe(0);
   expect(matchup('freezedry', ['water'])).toBe(2);
   expect(matchup('swordsdance', ['normal'])).toBeNull();
+});
+
+test('the matchup shown follows abilities, forms, the weather and Gravity', () => {
+  const calm = { weather: null, fields: [] };
+  const plain = { species: 'pelipper', ability: 'keeneye', item: null, types: ['water', 'flying'] };
+  const blastoise = { species: 'blastoise', ability: 'torrent', item: null, types: ['water'] };
+  const electric = { ...calm, fields: [{ id: 'electricterrain' }] };
+  expect(effectivenessOf('hypervoice', { species: 'sylveon', ability: 'pixilate' }, ['ghost', 'dragon'], calm)).toBe(2);
+  expect(effectivenessOf('bodyslam', { species: 'kangaskhan', ability: 'scrappy' }, ['ghost'], calm)).toBe(1);
+  expect(effectivenessOf('earthquake', plain, ['water', 'flying'], calm)).toBe(0);
+  expect(effectivenessOf('earthquake', plain, ['fire', 'flying'], { ...calm, fields: [{ id: 'gravity' }] })).toBe(2);
+  expect(effectivenessOf('weatherball', plain, ['rock'], calm)).toBe(0.5);
+  expect(effectivenessOf('weatherball', plain, ['rock'], { ...calm, weather: { id: 'raindance' } })).toBe(2);
+  expect(effectivenessOf('ragingbull', { species: 'taurospaldeablaze', ability: 'intimidate' }, ['steel'], calm)).toBe(2);
+  expect(effectivenessOf('terrainpulse', blastoise, ['ground'], electric)).toBe(0);
+  expect(effectivenessOf('terrainpulse', { ...blastoise, item: 'airballoon' }, ['ground'], electric)).toBe(1);
 });

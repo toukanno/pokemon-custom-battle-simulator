@@ -49,3 +49,92 @@ test('an ability is shown before what it does', () => {
     '相手のミミッキュのクリアボディ！', '相手のミミッキュの能力は下がらない！',
   ]);
 });
+
+const opponent = (log, index = 0) => log.state.opponent.team[index];
+
+test('an item that was used up stays gone, and one that comes back is held again', () => {
+  const { log } = read('|-enditem|p2a: 0|Sitrus Berry|[eat]', '|-heal|p2a: 0|60/100|[from] item: Sitrus Berry');
+  expect(opponent(log)).toMatchObject({ item: null, lostItem: 'sitrusberry' });
+  log.read(['|-item|p2a: 0|Sitrus Berry|[from] ability: Harvest']);
+  expect(opponent(log)).toMatchObject({ item: 'sitrusberry', ability: 'harvest' });
+  expect(log.events.at(-1).text).toBe('相手のミミッキュはオボンのみを取り戻した！');
+});
+
+test('abilities and items are credited to their owner', () => {
+  const { log, texts } = read(
+    '|-item|p2a: 0|Life Orb|[from] ability: Frisk|[of] p1a: 0', '|-heal|p1a: 0|150/162|[from] item: Shell Bell|[of] p2a: 0',
+    '|-damage|p1a: 0|130/162|[from] item: Rocky Helmet|[of] p2a: 0', '|cant|p2a: 0|ability: Queenly Majesty|Bullet Punch|[of] p1a: 0',
+  );
+  expect(log.state.player.team[0]).toMatchObject({ ability: 'frisk', item: 'shellbell' });
+  expect(opponent(log)).toMatchObject({ ability: 'queenlymajesty', item: 'rockyhelmet' });
+  expect(texts.slice(-2)).toEqual(['相手のミミッキュのじょおうのいげん！', 'サーフゴーはバレットパンチを出せない！']);
+});
+
+test('stolen and eaten items say who took them', () => {
+  const { log, texts } = read(
+    '|-item|p1a: 0|Life Orb|[from] ability: Magician|[of] p2a: 0', '|-enditem|p2a: 0|Oran Berry|[from] stealeat|[move] Bug Bite|[of] p1a: 0',
+    '|-enditem|p1a: 0|Leftovers|[silent]|[from] ability: Pickpocket|[of] p1a: 0', '|-item|p2a: 0|Leftovers|[from] ability: Pickpocket|[of] p1a: 0',
+  );
+  expect(texts).toEqual([
+    'サーフゴーは相手のミミッキュからいのちのたまを奪った！', 'サーフゴーは相手のミミッキュのオレンのみを食べた！', '相手のミミッキュはサーフゴーからたべのこしを奪った！',
+  ]);
+  expect(log.state.player.team[0]).toMatchObject({ ability: 'magician', item: null });
+  expect(opponent(log)).toMatchObject({ ability: 'pickpocket', item: 'leftovers' });
+});
+
+test("the player's own items extend the weather, terrains and screens", () => {
+  const start = (item) => new BattleLog('p1', [{ item, ability: 'goodasgold' }]).read(START);
+  const { state } = start('heatrock').read(['|move|p1a: 0|Sunny Day|p1a: 0', '|-weather|SunnyDay']);
+  expect(state.weather.turns).toBe(8);
+  expect(start('terrainextender').read(['|move|p1a: 0|Misty Terrain|', '|-fieldstart|move: Misty Terrain']).state.fields[0].turns).toBe(8);
+  expect(start('lightclay').read(['|-sidestart|p1: player|Reflect']).state.player.conditions[0].turns).toBe(8);
+  expect(start('heatrock').read(['|move|p2a: 0|Sunny Day|p2a: 0', '|-weather|SunnyDay']).state.weather.turns).toBe(5);
+});
+
+test('Baton Pass and Shed Tail hand over what they pass', () => {
+  const before = ['|-boost|p2a: 0|atk|2', '|-start|p2a: 0|Substitute', '|-start|p2a: 0|confusion'];
+  const boosted = read(...before, '|switch|p2a: 1|Ribombee, L50, F|100/100|[from] Baton Pass').log;
+  expect(opponent(boosted, 1)).toMatchObject({ boosts: { atk: 2 }, effects: [{ id: 'substitute' }, { id: 'confusion' }] });
+  expect(opponent(boosted)).toMatchObject({ boosts: {}, effects: [] });
+  const shed = read(...before, '|switch|p2a: 1|Ribombee, L50, F|100/100|[from] Shed Tail').log;
+  expect(opponent(shed, 1)).toMatchObject({ boosts: {}, effects: [{ id: 'substitute' }] });
+  expect(opponent(read(...before, '|switch|p2a: 1|Ribombee, L50, F|100/100|[from] U-turn').log, 1)).toMatchObject({ boosts: {}, effects: [] });
+});
+
+test('moves are still noted after a change of type, and Future Sight is no state of its user', () => {
+  const { log } = read(
+    '|move|p2a: 0|Shadow Sneak|p1a: 0', '|-start|p2a: 0|typechange|Ghost|[from] ability: Protean', '|move|p2a: 0|Play Rough|p1a: 0', '|-start|p2a: 0|Future Sight',
+  );
+  expect(opponent(log)).toMatchObject({ moves: ['shadowsneak', 'playrough'], effects: [] });
+});
+
+test('states that count are shown once, in Japanese', () => {
+  const { log } = read('|-start|p2a: 0|stockpile1', '|-start|p2a: 0|stockpile2', '|-start|p2a: 0|fallen1|[silent]');
+  expect(opponent(log).effects.map(({ ja }) => ja)).toEqual(['たくわえる×2', 'そうだいしょう（倒れた味方1）']);
+});
+
+test('leaving the field undoes a changed form, type and ability', () => {
+  const { log } = read(
+    '|-ability|p2a: 0|Insomnia|Disguise|[from] move: Worry Seed', '|-formechange|p2a: 0|Mimikyu-Busted|', '|-start|p2a: 0|typechange|Water',
+  );
+  expect(opponent(log)).toMatchObject({ ability: 'insomnia', types: ['water'] });
+  log.read(['|switch|p2a: 1|Ribombee, L50, F|100/100']);
+  expect(opponent(log)).toMatchObject({ species: 'mimikyu', ability: 'disguise', types: ['ghost', 'fairy'] });
+});
+
+test('a move both the disguise and the real Pokémon know is credited to both', () => {
+  const log = new BattleLog('p1').read([
+    '|poke|p2|Milotic, F|', '|poke|p2|Zoroark, M|', '|switch|p2a: 0|Milotic, L50, F|100/100', '|move|p2a: 0|Protect|p2a: 0',
+    '|switch|p2a: 0|Milotic, L50, F|100/100', '|move|p2a: 0|Protect|p2a: 0', '|replace|p2a: 1|Zoroark, L50, M',
+  ]);
+  expect([opponent(log).moves, opponent(log, 1).moves]).toEqual([['protect'], ['protect']]);
+});
+
+test('a Pokémon that fainted in disguise is counted once the real one appears', () => {
+  const log = new BattleLog('p1').read([
+    '|poke|p1|Gholdengo|', '|poke|p2|Milotic, F|', '|poke|p2|Zoroark, M|', '|switch|p1a: 0|Gholdengo, L50|162/162', '|switch|p2a: 0|Milotic, L50, F|100/100',
+    '|move|p2a: 0|Memento|p1a: 0', '|faint|p2a: 0', '|switch|p2a: 0|Milotic, L50, F|100/100',
+  ]);
+  expect(opponent(log)).toMatchObject({ fainted: false, hp: 100, moves: [] });
+  expect(opponent(log, 1)).toMatchObject({ species: 'zoroark', fainted: true, ability: 'illusion', moves: ['memento'] });
+});

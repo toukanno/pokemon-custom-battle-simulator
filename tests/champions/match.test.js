@@ -300,3 +300,25 @@ describe('API', () => {
     expect(post('turn', { battleId: last.battleId, action: { type: 'timeout', ms: 1 } }).statusCode).toBe(409);
   });
 });
+
+test('a copied Pokémon does not show the exact stats of the original', () => {
+  const ditto = { ...TEAM[2], species: 'ditto', ability: 'imposter', item: null, moves: ['transform'] };
+  const match = begin({ team: [ditto, TEAM[2], TEAM[5]] });
+  const own = match.view.player.team.find(({ index }) => index === match.view.player.active);
+  expect(match.events.some(({ text }) => text.includes('変身した'))).toBe(true);
+  expect(own.stats).toMatchObject({ atk: 68, def: 68, spe: 68 });
+});
+
+test('running out of time twice within one turn does not lose the match', () => {
+  const { readClock, judgeClock } = require('../../src/champions/clock');
+  const idle = (phase) => ({ phase, ms: 45_000, elapsed: 45_000, idle: true });
+  expect(judgeClock(readClock([idle('turn'), idle('switch')]))).toBeNull();
+  expect(judgeClock(readClock([idle('turn'), idle('switch'), idle('turn')]))).toEqual({ winner: 'opponent', reason: 'idle' });
+});
+
+test('a token whose history stops halfway is rejected', () => {
+  const started = begin();
+  const token = readToken(started.battleId);
+  token.turns[0].choices = [['p1', 'team 123']];
+  expect(() => act({ battleId: writeToken(token) }, { type: 'move', move: 'earthquake' })).toThrow(expect.objectContaining({ statusCode: 400 }));
+});
