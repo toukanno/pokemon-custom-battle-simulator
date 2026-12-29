@@ -93,3 +93,17 @@ test('only an unfinished match of the same regulation is offered again', () => {
   expect(shown[0]).toMatchObject({ regulation: 'M-D', team: [], match: { battleId: 'abc', events: [] } });
   expect(shown.slice(1)).toEqual([null, null, null, null]);
 });
+
+test('saved teams keep their slots, and a team from before there were several moves into the first', () => {
+  const shown = runInClient(`
+    const store = new Map([['champions-team', '[{"species":"garchomp"}]']]);
+    globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+    const moved = client.readTeams();
+    client.storeTeams(3, [[], [], [], [{ species: 'gengar' }]]);
+    const several = client.readTeams();
+    store.set('champions-teams', '{"selected":99,"teams":"x"}');
+    return [moved, several, client.readTeams()];`, null, 'storage.js');
+  expect(shown[0]).toEqual({ selected: 0, teams: [[{ species: 'garchomp' }], [], [], [], [], []] });
+  expect(shown[1]).toEqual({ selected: 3, teams: [[], [], [], [{ species: 'gengar' }], [], []] });
+  expect(shown[2]).toEqual({ selected: 0, teams: [[], [], [], [], [], []] });
+});

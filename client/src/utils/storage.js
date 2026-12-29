@@ -17,11 +17,23 @@ function write(key, value) {
   }
 }
 
-const TEAM = 'champions-team';
+const TEAMS = 'champions-teams';
 const MATCH = 'champions-match';
+const ONLY_TEAM = 'champions-team'; // from before there were several
 
-export const readTeam = () => read(TEAM);
-export const storeTeam = (team) => write(TEAM, team);
+export const TEAM_SLOTS = 6;
+
+/** The saved teams, one per slot, and which one was open. They still need checking. */
+export function readTeams() {
+  const saved = read(TEAMS) ?? { teams: [read(ONLY_TEAM)] };
+  const teams = Array.isArray(saved.teams) ? saved.teams : [];
+  return {
+    selected: Number.isInteger(saved.selected) && saved.selected >= 0 && saved.selected < TEAM_SLOTS ? saved.selected : 0,
+    teams: Array.from({ length: TEAM_SLOTS }, (_, index) => teams[index] ?? []),
+  };
+}
+
+export const storeTeams = (selected, teams) => write(TEAMS, { selected, teams });
 
 /**
  * The unfinished match, so that a reload or a phone closing the tab doesn't
