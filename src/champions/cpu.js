@@ -300,13 +300,13 @@ function rankMoves(ids, me, enemy, context, bench) {
         hp = Math.min(me.stats.hp, hp + heal * me.stats.hp);
       }
     }
-    const saved = (me.item === 'focussash' || me.ability === 'sturdy') && me.hp === me.stats.hp && hp <= 0;
+    const saved = (me.item === 'focussash' || me.ability === 'sturdy') && me.hp === me.stats.hp && hp <= 0 && heal >= 0;
     if (saved) {
       hp = 1;
       if (!first) enemyHp -= dealt;
     }
     let value = lost(enemy.hp, enemyHp, enemy) - lost(me.hp, hp, me);
-    if (enemyHp <= 0) return value + KNOCKOUT + 0.05;
+    if (enemyHp <= 0) return value + KNOCKOUT + 0.05 - (hp <= 0 ? KNOCKOUT : 0);
     if (hp <= 0) return value - KNOCKOUT + aftermath(bench, { ...nextEnemy, hp: enemyHp }, next);
     hp = Math.min(me.stats.hp, hp - residual(nextMe, nextState));
     enemyHp -= residual(nextEnemy, nextState);
@@ -323,25 +323,24 @@ function rankMoves(ids, me, enemy, context, bench) {
     const damage = Math.min(enemy.hp, estimate(id, me, enemy, state));
     const accuracy = accuracyOf(move, me, enemy, state) * (['suckerpunch', 'upperhand', 'focuspunch'].includes(id) ? 0.6 : 1) * (['futuresight', 'lastresort', 'belch'].includes(id) ? 0.2 : 1);
     const first = move.priority > 0 || (me.ability === 'galewings' && move.type === 'Flying' && me.hp === me.stats.hp) ? true : move.priority < 0 ? false : undefined;
-    let after = move.self?.boosts ? withBoosts(me, move.self.boosts) : move.secondary?.chance === 100 && move.secondary.self?.boosts ? withBoosts(me, move.secondary.self.boosts) : me;
+    const after = move.self?.boosts ? withBoosts(me, move.self.boosts) : move.secondary?.chance === 100 && move.secondary.self?.boosts ? withBoosts(me, move.secondary.self.boosts) : me;
     let target = move.secondary?.chance === 100 && move.secondary.boosts ? withBoosts(enemy, move.secondary.boosts) : enemy;
     const inflicted = move.secondary?.status;
     const chance = (move.secondary?.chance ?? 0) / 100;
     if (inflicted && chance === 1 && canStatus(inflicted, enemy, me, state, move)) target = { ...enemy, status: inflicted };
     if (id === 'saltcure') target = withEffect(enemy, 'saltcure');
-    if (move.drain) after = { ...after, hp: Math.min(me.stats.hp, after.hp + (damage * move.drain[0]) / move.drain[1]) };
-    if (move.recoil && me.ability !== 'rockhead') after = { ...after, hp: Math.max(1, after.hp - (damage * move.recoil[0]) / move.recoil[1]) };
-    if (move.selfdestruct) after = { ...after, hp: 1 };
+    // HP the move gives or takes back, once it has been used.
+    let heal = 0;
+    if (move.drain) heal = (damage * move.drain[0]) / move.drain[1] / me.stats.hp;
+    if (move.recoil && !['rockhead', 'magicguard'].includes(me.ability)) heal = -(damage * move.recoil[0]) / move.recoil[1] / me.stats.hp;
+    if (move.selfdestruct) heal = -1;
     const waits = move.flags.recharge ? 1 : move.flags.charge && tempo(move, me, state) < 1 ? 1 : 0;
     const dealt = waits && move.flags.charge ? 0 : damage;
-    let hitValue = exchange(after, target, { dealt, first, myIdle: move.flags.recharge ? 1 : 0, enemyIdle: id === 'fakeout' ? 1 : 0 });
-    if (move.selfdestruct) hitValue -= KNOCKOUT * 0.6;
+    let hitValue = exchange(after, target, { dealt, first, heal, myIdle: move.flags.recharge ? 1 : 0, enemyIdle: id === 'fakeout' ? 1 : 0 });
     if (move.selfSwitch && bench.length && damage < enemy.hp) hitValue = Math.max(hitValue, hitValue * 0.5 + 0.1 + 0.5 * aftermath(bench, { ...enemy, hp: enemy.hp - damage }, context));
     if (inflicted && chance < 1 && !enemy.status) hitValue += chance * 0.25;
     if (move.secondary?.volatileStatus === 'flinch' && speedOf(me, state) > speedOf(enemy, state)) hitValue += chance * 0.3;
     if (damage === 0) hitValue -= 0.1;
-    // Recoil HP was taken off before the race; count it as lost.
-    hitValue -= Math.max(0, me.hp - after.hp) / me.stats.hp * (move.selfdestruct ? 1 : 0.8);
     const missValue = accuracy < 1 ? exchange(me, enemy) : 0;
     return { id, value: accuracy * hitValue + (1 - accuracy) * missValue };
   }).sort((a, b) => b.value - a.value);

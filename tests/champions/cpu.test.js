@@ -74,3 +74,22 @@ test.each([['hard', 'easy', 0.75], ['hard', 'normal', 0.52], ['normal', 'easy', 
   }
   expect(wins / matches).toBeGreaterThan(share);
 });
+
+test('a draining move does not save a Pokémon that faints before using it', () => {
+  // Garchomp is faster and knocks Conkeldurr out; only the priority move gets to act.
+  const mine = member('conkeldurr', 'guts', null, ['drainpunch', 'machpunch'], { nature: 'adamant', points: { atk: 32 } });
+  const garchomp = member('garchomp', 'roughskin', null, ['earthquake'], { nature: 'jolly', points: { atk: 32, spe: 32 } });
+  const game = table([garchomp, SNORLAX, MILOTIC], [mine, SNORLAX, MILOTIC], [['move earthquake', 'move machpunch']]);
+  const [active] = game.side('p2').active;
+  active.sethp(20);
+  for (const pokemon of game.side('p2').pokemon.slice(1)) pokemon.sethp(1);
+  expect(answer(game)).toBe('move machpunch');
+});
+
+test('Purifying Salt halves Ghost damage once', () => {
+  const { estimate } = require('../../src/champions/estimate');
+  const pokemon = (ability) => ({ species: 'garganacl', types: ['rock'], stats: { hp: 175, atk: 120, def: 150, spa: 65, spd: 110, spe: 55 }, hp: 175, status: null, boosts: {}, item: null, ability });
+  const state = { weather: null, fields: [] };
+  const damage = (ability) => estimate('shadowball', pokemon('sturdy'), pokemon(ability), state);
+  expect(damage('purifyingsalt') / damage('sturdy')).toBeCloseTo(0.5);
+});

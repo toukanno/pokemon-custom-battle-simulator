@@ -103,7 +103,6 @@ function estimate(moveId, attacker, defender, state) {
   if (IMMUNE[defenderAbility] === type || (type === 'ground' && defender.item === 'airballoon')) return 0;
   if (defenderAbility === 'soundproof' && move.flags.sound) return 0;
   if (defenderAbility === 'bulletproof' && move.flags.bullet) return 0;
-  if (defenderAbility === 'purifyingsalt' && type === 'ghost') effectiveness *= 0.5;
   if (move.priority > 0 && (['queenlymajesty', 'dazzling', 'armortail'].includes(defenderAbility) || (hasField(state, 'psychicterrain') && isGrounded(defender)))) return 0;
   if (moveId === 'dreameater' && defender.status !== 'slp') return 0;
   if (moveId === 'snore' && attacker.status !== 'slp') return 0;
