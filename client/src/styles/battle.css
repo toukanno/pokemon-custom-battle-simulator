@@ -92,16 +92,16 @@
 /* Keeps a dark Pokémon apart from the night behind it. */
 .arena-landscape.dark .arena-figure img { filter: drop-shadow(0 0 2px #dbe7ffc9); }
 .arena-figure[data-fainted='true'] { opacity: 0; }
-.arena-figure.physical { animation: arena-lunge .72s cubic-bezier(.5,0,.3,1) both; }
-.arena-figure.special, .arena-figure.status, .arena-figure.guard { animation: arena-charge .5s ease both; }
-.arena-figure.special[data-strong='true'] { animation-duration: .8s; }
-.arena-figure.hit { animation: arena-hit .42s ease-out both; }
-.arena-figure.hit[data-strong='true'] { animation-duration: .58s; --hit: 2; }
-.arena-figure.hurt, .arena-figure.lower, .arena-figure.ailment { animation: arena-shiver .32s ease-out both; }
-.arena-figure.raise, .arena-figure.heal { animation: arena-lift .42s ease both; }
-.arena-figure.switch, .arena-figure.form { animation: arena-arrive .52s cubic-bezier(.2,1.3,.4,1) both; }
-.arena-figure.faint { animation: arena-faint .85s ease-in both; }
-.arena-figure.mega, .arena-figure.tera { animation: arena-mega 1.7s ease both; }
+.arena-figure.physical { animation: arena-lunge calc(.72s / var(--pace)) cubic-bezier(.5,0,.3,1) both; }
+.arena-figure.special, .arena-figure.status, .arena-figure.guard { animation: arena-charge calc(.5s / var(--pace)) ease both; }
+.arena-figure.special[data-strong='true'] { animation-duration: calc(.8s / var(--pace)); }
+.arena-figure.hit { animation: arena-hit calc(.42s / var(--pace)) ease-out both; }
+.arena-figure.hit[data-strong='true'] { animation-duration: calc(.58s / var(--pace)); --hit: 2; }
+.arena-figure.hurt, .arena-figure.lower, .arena-figure.ailment { animation: arena-shiver calc(.32s / var(--pace)) ease-out both; }
+.arena-figure.raise, .arena-figure.heal { animation: arena-lift calc(.42s / var(--pace)) ease both; }
+.arena-figure.switch, .arena-figure.form { animation: arena-arrive calc(.52s / var(--pace)) cubic-bezier(.2,1.3,.4,1) both; }
+.arena-figure.faint { animation: arena-faint calc(.85s / var(--pace)) ease-in both; }
+.arena-figure.mega, .arena-figure.tera { animation: arena-mega calc(1.7s / var(--pace)) ease both; }
 
 /* A Terastallized Pokémon stands among crystals in the colour of its new type. */
 .arena-landscape .arena-model.terastallized img { filter: drop-shadow(0 0 .14em #fff) drop-shadow(0 0 .5em var(--tera)) saturate(1.2) brightness(1.06); }
@@ -135,11 +135,11 @@
   line-height: 1;
   white-space: nowrap;
   text-shadow: 0 0 4px #2a1206, 0 2px 0 #7c2410, 2px 0 0 #7c2410, -2px 0 0 #7c2410, 0 -2px 0 #7c2410;
-  animation: arena-pop .7s ease-out both;
+  animation: arena-pop calc(.7s / var(--pace)) ease-out both;
 }
 .arena-pop.critical { color: #ffe36b; font-size: clamp(1.4rem, 5.6cqw, 3rem); }
 .arena-pop.heal { text-shadow: 0 0 4px #0c2a12, 0 2px 0 #1f7a3a, 2px 0 0 #1f7a3a, -2px 0 0 #1f7a3a, 0 -2px 0 #1f7a3a; }
-.arena-pop.banner { top: 30%; font-size: clamp(1.2rem, 5cqw, 2.7rem); font-style: italic; letter-spacing: .04em; animation: arena-banner .6s cubic-bezier(.2,1.5,.4,1) both; }
+.arena-pop.banner { top: 30%; font-size: clamp(1.2rem, 5cqw, 2.7rem); font-style: italic; letter-spacing: .04em; animation: arena-banner calc(.6s / var(--pace)) cubic-bezier(.2,1.5,.4,1) both; }
 .arena-pop.great { color: #ffd27a; }
 
 /* Weather and terrain stay as long as they last, so they are plain CSS layers. */
@@ -240,7 +240,7 @@
 .arena-hp-number { margin-left: auto; color: var(--text); font-weight: 700; }
 .arena-hp { justify-content: flex-start; margin-top: .45em; color: var(--text-2); font-size: .7em; font-weight: 700; line-height: 1; }
 .arena-hp-track { flex: 1; height: .78em; border-radius: 1em; background: var(--hp-empty); overflow: hidden; }
-.arena-hp-fill { height: 100%; border-radius: 1em; background: var(--hp-high); transition: width .22s linear, background .2s; }
+.arena-hp-fill { height: 100%; border-radius: 1em; background: var(--hp-high); transition: width calc(.22s / var(--pace)) linear, background .2s; }
 .arena-hp-fill.mid { background: var(--hp-mid); }
 .arena-hp-fill.low { background: var(--hp-low); }
 
@@ -312,6 +312,7 @@
 .arena-move-info { display: flex; flex-wrap: wrap; column-gap: .6em; }
 .arena-move-info span { white-space: nowrap; }
 .arena-controls .arena-move-note { grid-column: 1 / -1; color: var(--text-2); font-size: .78rem; font-weight: 400; line-height: 1.45; }
+.arena-damage { display: block; color: var(--accent-ink); font-weight: 700; }
 .arena-matchup { align-self: start; justify-self: end; padding: 0 .5em; border-radius: 4px; background: var(--match-even); color: #fff; font-size: max(10.5px, .7em); white-space: nowrap; }
 .arena-matchup.great { background: var(--match-great); color: #fff; }
 .arena-matchup.good { background: var(--match-good); color: var(--ink); }

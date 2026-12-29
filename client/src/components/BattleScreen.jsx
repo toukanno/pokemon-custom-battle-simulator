@@ -9,6 +9,7 @@ import BattleFx from '../utils/battleFx';
 import { BOOST_LABELS, activeMembers, effectivenessInfo, megaForms } from '../utils/champions';
 import { arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
+import { pace } from '../utils/pace';
 import { stageImage, stageOf } from '../utils/stages';
 import { styleOf } from '../utils/styles';
 import TYPE_COLORS from '../utils/typeColors';
@@ -132,11 +133,11 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
         if (!still) fx.current?.play(cue);
         sound.cue(cue);
         if (CHANGES.has(cue.kind) && !still) {
-          await wait(REVEAL, releaseWait);
+          await wait(REVEAL / pace.current, releaseWait);
           if (!current()) return;
           setScene(event.state);
-          if (!fastForward.current) await wait(cue.time - REVEAL, releaseWait);
-        } else await wait(still ? Math.min(cue.time, 620) : cue.time, releaseWait);
+          if (!fastForward.current) await wait((cue.time - REVEAL) / pace.current, releaseWait);
+        } else await wait((still ? Math.min(cue.time, 620) : cue.time) / pace.current, releaseWait);
         if (!current()) return;
       }
     }
@@ -373,7 +374,7 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
                 </div>
                 <div className="arena-command-grid">
                   <BackButton onClick={() => open('menu')} />
-                  <button type="button" className="arena-back" aria-pressed={explaining} onClick={() => setExplaining(!explaining)}>技の効果{explaining ? 'を隠す' : 'を見る'}</button>
+                  <button type="button" className="arena-back" aria-pressed={explaining} onClick={() => setExplaining(!explaining)}>効果とダメージの目安{explaining ? 'を隠す' : ''}</button>
                 </div>
               </>
             )}
@@ -541,6 +542,14 @@ function TargetButton({ target, member, onClick }) {
   );
 }
 
+/** About how much HP an attack takes from an opponent with a usual spread. */
+function DamageHint({ move, onField }) {
+  const hints = move.places ? move.places.flatMap(({ damage, position }) => (damage ? { damage, name: onField.opponent[position]?.ja } : [])) : move.damage ? [{ damage: move.damage }] : [];
+  return hints.map(({ damage: [least, most], name }) => (
+    <b key={name ?? ''} className="arena-damage">{name && `${name}に`}{least === most ? `約${most}%` : `約${least}〜${most}%`}{least >= 100 && '（倒せる見込み）'}</b>
+  ));
+}
+
 function MoveButton({ info, move, onField, explaining, onClick }) {
   if (info.plain) return <button type="button" onClick={onClick}>{info.ja}</button>;
   const type = move.type ?? info.type; // abilities, forms and the weather can change it
@@ -555,7 +564,7 @@ function MoveButton({ info, move, onField, explaining, onClick }) {
         {info.accuracy && <span>命中{info.accuracy}</span>}
       </small>
       {move.maxPp && <span className="arena-pp">PP {move.pp}/{move.maxPp}</span>}
-      {explaining && <small className="arena-move-note">{info.note ?? '追加の効果はない。'}</small>}
+      {explaining && <small className="arena-move-note"><DamageHint move={move} onField={onField} />{info.note ?? '追加の効果はない。'}</small>}
     </button>
   );
 }
