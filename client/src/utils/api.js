@@ -26,8 +26,8 @@ export async function fetchMoves() {
   return (await get('/api/moves')).moves;
 }
 
-export function startBattle(playerTeam, opponentTeam) {
-  return post('/api/battle/start', { playerTeam, opponentTeam });
+export function startBattle(playerTeam, opponentTeam, difficulty) {
+  return post('/api/battle/start', { playerTeam, opponentTeam, difficulty });
 }
 
 export function advanceBattle(battleId, playerAction, signal) {
