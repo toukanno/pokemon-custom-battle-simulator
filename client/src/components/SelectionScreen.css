@@ -1,0 +1,61 @@
+.selection { width: min(100% - 40px, 1100px); margin: 20px auto 32px; }
+.selection-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.selection-heading p { color: var(--text-secondary); font-size: .9rem; }
+.selection-sides { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; }
+.selection section { padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); }
+.selection h3 { margin-bottom: 8px; font-size: 1rem; }
+.selection ul { display: grid; gap: 8px; list-style: none; }
+.selection .type-badges { margin: 0; }
+.selection-foes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.selection-foes li { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 5px; background: #452f35; text-align: center; }
+.selection-foes .type-badges { justify-content: center; }
+.selection-own { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.selection-own button {
+  display: grid;
+  grid-template-columns: 26px 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+}
+.selection-own button[aria-pressed='true'] { border-color: #f3d188; background: #3a4c36; }
+.selection-own button:disabled { opacity: .55; cursor: default; }
+.pick-number { display: grid; place-items: center; width: 26px; height: 26px; border: 1px dashed #8ba48b; border-radius: 50%; font-weight: 800; }
+[aria-pressed='true'] .pick-number { border: 0; background: #f3d188; color: #292c26; }
+.pick-text { display: grid; gap: 3px; min-width: 0; }
+.pick-text small { color: var(--text-secondary); font-size: .74rem; line-height: 1.35; }
+.pick-item { display: flex; align-items: center; gap: 4px; }
+.selection-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.selection-actions button { min-height: 46px; padding: .5em 1.2em; border: 1px solid #6c8c74; border-radius: 4px; font-weight: 700; }
+.selection-actions .secondary { background: #334b3d; color: #e6f0dc; }
+.selection-actions .decide { min-width: 200px; border-color: #a67a41; background: #f3d188; color: #292c26; font-size: 1rem; }
+.selection-actions button:disabled { opacity: .55; cursor: default; }
+
+.countdown { display: inline-flex; align-items: baseline; gap: .45em; padding: .2em .65em; border: 1px solid #6a7d69; border-radius: 4px; background: #1b2c26; color: #f0cf80; white-space: nowrap; }
+.countdown small { color: #c8d6bd; font-size: .72rem; }
+.countdown b { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.countdown.urgent { border-color: #ff9c7a; background: #54251c; color: #ffd9c9; }
+.countdown.urgent small { color: #ffd9c9; font-weight: 700; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .selection { width: calc(100% - 16px); margin-top: 10px; padding-bottom: 72px; }
+  .selection-sides { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .selection section { padding: 8px; }
+  .selection-foes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .selection-foes li { padding: 4px 2px; }
+  .selection-foes .pokemon-art { width: 52px; height: 52px; }
+  .selection-foes strong { font-size: .74rem; }
+  .selection .type-badge { padding: 1px 6px; font-size: .58rem; }
+  .selection-own { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .selection-own button { padding: 4px 8px; }
+  .selection-actions { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; gap: 6px; margin: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg-secondary); }
+  .selection-actions button { flex: 1; min-width: 0 !important; padding: .4em; font-size: .85rem; }
+  .selection-actions .decide { flex: 1.6; }
+}
