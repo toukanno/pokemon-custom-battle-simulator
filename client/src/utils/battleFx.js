@@ -1,3 +1,4 @@
+import { pace } from './pace.js';
 /**
  * Draws the moves on a canvas over the arena. Every effect is made of simple
  * shapes in code; there are no images. A few kinds of layer do all the work:
@@ -84,7 +85,7 @@ export default class BattleFx {
     // Slow frames still take their real time, so the effects keep up with the
     // turn. After a pause, such as a hidden tab, carry on instead of jumping.
     const gap = now - this.previous;
-    const step = (gap > 1000 ? 16 : gap) / 1000;
+    const step = ((gap > 1000 ? 16 : gap) / 1000) * pace.current;
     this.previous = now;
     ctx.clearRect(0, 0, this.width, this.height);
 
@@ -130,7 +131,7 @@ export default class BattleFx {
       this.timers.delete(timer);
       task();
       this.start();
-    }, ms);
+    }, ms / pace.current);
     this.timers.add(timer);
   }
 

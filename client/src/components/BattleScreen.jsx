@@ -9,6 +9,7 @@ import BattleFx from '../utils/battleFx';
 import { BOOST_LABELS, activeMembers, effectivenessInfo, megaForms } from '../utils/champions';
 import { arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
+import { pace } from '../utils/pace';
 import { stageImage, stageOf } from '../utils/stages';
 import { styleOf } from '../utils/styles';
 import TYPE_COLORS from '../utils/typeColors';
@@ -132,11 +133,11 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
         if (!still) fx.current?.play(cue);
         sound.cue(cue);
         if (CHANGES.has(cue.kind) && !still) {
-          await wait(REVEAL, releaseWait);
+          await wait(REVEAL / pace.current, releaseWait);
           if (!current()) return;
           setScene(event.state);
-          if (!fastForward.current) await wait(cue.time - REVEAL, releaseWait);
-        } else await wait(still ? Math.min(cue.time, 620) : cue.time, releaseWait);
+          if (!fastForward.current) await wait((cue.time - REVEAL) / pace.current, releaseWait);
+        } else await wait((still ? Math.min(cue.time, 620) : cue.time) / pace.current, releaseWait);
         if (!current()) return;
       }
     }
