@@ -1,0 +1,497 @@
+const { dex } = require('./dex');
+const data = require('./data.json');
+
+/**
+ * Turns the simulator's battle log into the state and messages one player may
+ * see. It reads only the lines sent to that player, so an item, ability or move
+ * the opponent hasn't shown cannot leak into the result.
+ *
+ * Pokémon are named by their index in the team ("p2a: 4"), see match.js.
+ */
+
+const STAT_NAMES = { atk: '攻撃', def: '防御', spa: '特攻', spd: '特防', spe: '素早さ', accuracy: '命中率', evasion: '回避率' };
+const STATUS_NAMES = { brn: 'やけど', par: 'まひ', slp: 'ねむり', frz: 'こおり', psn: 'どく', tox: 'もうどく' };
+const TYPE_NAMES = {
+  normal: 'ノーマル', fire: 'ほのお', water: 'みず', electric: 'でんき', grass: 'くさ', ice: 'こおり',
+  fighting: 'かくとう', poison: 'どく', ground: 'じめん', flying: 'ひこう', psychic: 'エスパー', bug: 'むし',
+  rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン', dark: 'あく', steel: 'はがね', fairy: 'フェアリー',
+};
+const WEATHER = {
+  sunnyday: { ja: '晴れ', item: 'heatrock' }, raindance: { ja: '雨', item: 'damprock' },
+  sandstorm: { ja: '砂嵐', item: 'smoothrock' }, snowscape: { ja: '雪', item: 'icyrock' }, snow: { ja: '雪', item: 'icyrock' },
+};
+const FIELDS = {
+  electricterrain: 'エレキフィールド', grassyterrain: 'グラスフィールド', mistyterrain: 'ミストフィールド',
+  psychicterrain: 'サイコフィールド', trickroom: 'トリックルーム', gravity: 'じゅうりょく',
+  magicroom: 'マジックルーム', wonderroom: 'ワンダールーム', mudsport: 'どろあそび', watersport: 'みずあそび',
+  fairylock: 'フェアリーロック',
+};
+const TERRAINS = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']);
+const SIDE_CONDITIONS = {
+  reflect: { ja: 'リフレクター', turns: 5, screen: true }, lightscreen: { ja: 'ひかりのかべ', turns: 5, screen: true },
+  auroraveil: { ja: 'オーロラベール', turns: 5, screen: true }, tailwind: { ja: 'おいかぜ', turns: 4 },
+  safeguard: { ja: 'しんぴのまもり', turns: 5 }, mist: { ja: 'しろいきり', turns: 5 },
+  stealthrock: { ja: 'ステルスロック' }, spikes: { ja: 'まきびし', layers: 3 },
+  toxicspikes: { ja: 'どくびし', layers: 2 }, stickyweb: { ja: 'ねばねばネット' }, luckychant: { ja: 'おまじない', turns: 5 },
+  waterpledge: { ja: '虹', turns: 4 }, firepledge: { ja: '火の海', turns: 4 }, grasspledge: { ja: '湿原', turns: 4 },
+};
+// Effects on a single Pokémon that have no move, item or ability of the same name.
+const EFFECTS = {
+  confusion: '混乱', attract: 'メロメロ', substitute: 'みがわり', perish3: 'ほろびのうた（あと3）',
+  perish2: 'ほろびのうた（あと2）', perish1: 'ほろびのうた（あと1）', perish0: 'ほろびのうた（あと0）',
+  trapped: '逃げられない状態', healreplacement: '回復の願い', typechange: 'タイプ変化', typeadd: 'タイプ追加',
+  recharge: '反動', flinch: 'ひるみ', partiallytrapped: '拘束', stockpile: 'たくわえる', dynamax: 'ダイマックス',
+};
+const VOLATILE_TEXT = {
+  confusion: ['{0}は混乱した！', '{0}の混乱が解けた！'],
+  substitute: ['{0}の身代わりが現れた！', '{0}の身代わりは消えた……'],
+  leechseed: ['{0}に種を植えつけた！', '{0}は種から逃れた！'],
+  yawn: ['{0}の眠気を誘った！', ''],
+  taunt: ['{0}は挑発に乗ってしまった！', '{0}の挑発の効果が解けた！'],
+  encore: ['{0}はアンコールに応えた！', '{0}のアンコールが終わった！'],
+  attract: ['{0}はメロメロになった！', '{0}はメロメロ状態から覚めた！'],
+  focusenergy: ['{0}は気合いが入っている！', ''],
+  flashfire: ['{0}のほのお技が強くなった！', ''],
+  futuresight: ['{0}は未来に攻撃を予知した！', '{0}に予知した攻撃が届いた！'],
+  curse: ['{0}は呪いをかけられた！', ''],
+  perish3: ['', ''], perish2: ['', ''], perish1: ['', ''],
+};
+
+const toId = (text = '') => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const clone = (value) => (value === undefined ? value : structuredClone(value));
+
+/** "item: Leftovers" -> { kind: 'item', id: 'leftovers' } */
+function parseEffect(text = '') {
+  const match = /^(item|ability|move): (.+)$/.exec(text);
+  return match ? { kind: match[1], id: toId(match[2]) } : { kind: null, id: toId(text) };
+}
+
+function effectName(text) {
+  const { kind, id } = parseEffect(text);
+  if (kind === 'item') return data.items[id]?.ja ?? text;
+  if (kind === 'ability') return data.abilities[id] ?? text;
+  return EFFECTS[id] ?? STATUS_NAMES[id] ?? FIELDS[id] ?? SIDE_CONDITIONS[id]?.ja ?? WEATHER[id]?.ja ??
+    data.moves[id]?.ja ?? data.items[id]?.ja ?? data.abilities[id] ?? text.replace(/^(item|ability|move): /, '');
+}
+
+function speciesInfo(id) {
+  if (data.species[id]) return data.species[id];
+  if (data.megas[id]) return data.megas[id];
+  // A form that only exists in battle, such as Aegislash's blade form.
+  const species = dex.species.get(id);
+  const base = data.species[dex.species.get(species.battleOnly && typeof species.battleOnly === 'string'
+    ? species.battleOnly : species.baseSpecies).id];
+  return { ja: base?.ja ?? species.name, sprite: base?.sprite ?? species.num, types: species.types.map((type) => type.toLowerCase()) };
+}
+
+class BattleLog {
+  /** @param {'p1'|'p2'} viewer the side whose point of view this is */
+  constructor(viewer) {
+    this.viewer = viewer;
+    this.events = [];
+    this.lastMove = null;
+    this.state = {
+      turn: 0, weather: null, fields: [],
+      player: { active: null, conditions: [], team: [] },
+      opponent: { active: null, conditions: [], team: [] },
+    };
+  }
+
+  sideKey(sideId) {
+    return sideId.startsWith(this.viewer) ? 'player' : 'opponent';
+  }
+
+  snapshot() {
+    const { player, opponent, ...rest } = clone(this.state);
+    delete player.beforeEntry;
+    delete opponent.beforeEntry;
+    return { ...rest, player, opponent };
+  }
+
+  find(ident) {
+    const match = /^(p[12])[a-z]?: (\d+)$/.exec(ident ?? '');
+    if (!match) return null;
+    const key = this.sideKey(match[1]);
+    return { key, index: Number(match[2]), pokemon: this.state[key].team[Number(match[2])] };
+  }
+
+  nameOf(target) {
+    return (target.key === 'opponent' ? '相手の' : '') + target.pokemon.ja;
+  }
+
+  setSpecies(pokemon, details) {
+    const [name, ...rest] = details.split(', ');
+    const id = dex.species.get(name).id;
+    const { ja, sprite, types } = speciesInfo(id);
+    Object.assign(pokemon, { species: id, ja, sprite, types: [...types], gender: rest.find((part) => /^[MF]$/.test(part)) ?? null });
+  }
+
+  setCondition(pokemon, condition) {
+    const [health, status] = condition.split(' ');
+    const [hp, maxHp] = health.split('/').map(Number);
+    pokemon.fainted = status === 'fnt';
+    pokemon.hp = pokemon.fainted ? 0 : hp;
+    if (maxHp) pokemon.maxHp = maxHp;
+    pokemon.status = pokemon.fainted ? null : status ?? null;
+  }
+
+  reveal(target, effect) {
+    if (!target?.pokemon || !effect) return;
+    if (effect.kind === 'item' && data.items[effect.id]) target.pokemon.item = effect.id;
+    if (effect.kind === 'ability' && data.abilities[effect.id]) target.pokemon.ability = effect.id;
+  }
+
+  push(type, target, text, extra) {
+    if (!text) return;
+    this.events.push({
+      type, side: target?.key ?? null, text, ...extra, state: this.snapshot(),
+    });
+  }
+
+  read(lines) {
+    for (const line of lines) if (line.startsWith('|')) this.readLine(line);
+    return this;
+  }
+
+  readLine(line) {
+    const [, type, ...rest] = line.split('|');
+    const args = [];
+    const tags = {};
+    for (const part of rest) {
+      const tag = /^\[([a-z0-9]+)\] ?(.*)$/.exec(part);
+      if (tag) tags[tag[1]] = tag[2] || true;
+      else args.push(part);
+    }
+    const target = this.find(args[0]);
+    const from = typeof tags.from === 'string' ? parseEffect(tags.from) : null;
+    const of = this.find(tags.of);
+    if (from && type !== '-ability' && type !== '-item') this.reveal(of ?? target, from);
+    const context = { args, tags, target, from, of, silent: Boolean(tags.silent) };
+    const handler = HANDLERS[type];
+    if (handler) handler.call(this, context);
+  }
+}
+
+function changeBoost(sign) {
+  return function handle({ args: [, stat, amount], target, silent }) {
+    const { boosts } = target.pokemon;
+    const stages = Number(amount) * sign;
+    boosts[stat] = Math.max(-6, Math.min(6, (boosts[stat] ?? 0) + stages));
+    if (!boosts[stat]) delete boosts[stat];
+    if (silent) return;
+    const how = stages === 0 ? 'もう変わらない！'
+      : `${Math.abs(stages) >= 3 ? 'ぐぐーんと' : Math.abs(stages) === 2 ? 'ぐーんと' : ''}${stages > 0 ? '上がった！' : '下がった！'}`;
+    this.push('stat', target, `${this.nameOf(target)}の${STAT_NAMES[stat]}が${how}`, { stages });
+  };
+}
+
+function enter({ args: [, details, condition], target }, how) {
+  const side = this.state[target.key];
+  const previous = side.team[side.active];
+  if (previous) {
+    previous.boosts = {};
+    previous.effects = [];
+    // Leaving the field undoes Transform and changed types.
+    if (previous.home) Object.assign(previous, previous.home, { home: undefined });
+  }
+  side.active = target.index;
+  const known = side.team[target.index];
+  // Kept in case this turns out to be another Pokémon in disguise.
+  side.beforeEntry = clone(known);
+  side.team[target.index] = { moves: [], item: null, ability: null, ...known, boosts: {}, effects: [], seen: true };
+  const pokemon = side.team[target.index];
+  this.setSpecies(pokemon, details);
+  this.setCondition(pokemon, condition);
+  const text = how === 'drag' ? `${this.nameOf({ ...target, pokemon })}が引きずり出された！`
+    : target.key === 'player' ? `${pokemon.ja}、出番だ！` : `相手は${pokemon.ja}を出してきた！`;
+  this.push('switch', target, text);
+}
+
+function loseItem({ args: [, item], target, tags, from, silent }) {
+  const id = toId(item);
+  if (data.items[id]) Object.assign(target.pokemon, { item: null, lostItem: id });
+  if (silent) return;
+  const name = data.items[id]?.ja ?? item;
+  const text = tags.eat ? `${this.nameOf(target)}は${name}を食べた！`
+    : from?.kind === 'move' ? `${this.nameOf(target)}は${name}を失った！`
+      : `${this.nameOf(target)}の${name}が発動した！`;
+  this.push('item', target, text);
+}
+
+function changeHp({ args: [, condition], target, tags, from, of, silent }) {
+  const before = target.pokemon.hp;
+  this.setCondition(target.pokemon, condition);
+  if (silent) return;
+  const amount = target.pokemon.hp - before;
+  const name = this.nameOf(target);
+  const cause = tags.from === 'drain' || !tags.from ? null
+    : tags.from === 'Recoil' ? '反動' : effectName(tags.from);
+  const owner = of && of.key !== target.key ? `${this.nameOf(of)}の` : '';
+  const unit = target.pokemon.maxHp === 100 && target.key === 'opponent' ? '%' : '';
+  const text = amount >= 0
+    ? `${cause ? `${cause}で` : ''}${name}のHPが${amount}${unit}回復した！`
+    : `${cause ? `${owner}${cause}で` : ''}${name}に${-amount}${unit}のダメージ！`;
+  this.push(amount >= 0 ? 'heal' : 'damage', target, text, { amount: Math.abs(amount), indirect: Boolean(from ?? cause) });
+}
+
+const HANDLERS = {
+  poke({ args: [sideId, details] }) {
+    const { team } = this.state[this.sideKey(sideId)];
+    const pokemon = { seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], item: null, ability: null };
+    this.setSpecies(pokemon, details);
+    team.push(pokemon);
+  },
+  turn({ args: [turn] }) {
+    this.state.turn = Number(turn);
+    this.push('turn', null, `ターン ${turn}`);
+  },
+  upkeep() {
+    for (const side of [this.state.player, this.state.opponent]) {
+      for (const condition of side.conditions) if (condition.turns) condition.turns -= 1;
+    }
+    for (const field of this.state.fields) if (field.turns) field.turns -= 1;
+  },
+  switch(context) { enter.call(this, context, 'switch'); },
+  drag(context) { enter.call(this, context, 'drag'); },
+  replace({ args: [, details], target }) {
+    // What was seen since the switch happened to this Pokémon, not to the one it posed as.
+    const side = this.state[target.key];
+    const disguise = side.team[side.active];
+    const { hp, maxHp, status, fainted, boosts, effects, moves } = disguise;
+    const pokemon = side.team[target.index];
+    Object.assign(pokemon, { hp, maxHp, status, fainted, boosts, effects, moves: [...new Set([...pokemon.moves, ...moves])].slice(0, 4), seen: true });
+    this.setSpecies(pokemon, details);
+    if (side.active !== target.index && side.beforeEntry) side.team[side.active] = side.beforeEntry;
+    side.active = target.index;
+    this.push('form', target, `変装が解けて、${this.nameOf(target)}が正体を現した！`);
+  },
+  detailschange({ args: [, details], target }) { this.setSpecies(target.pokemon, details); },
+  '-formechange'({ args: [, details], target }) {
+    const before = target.pokemon.species;
+    this.setSpecies(target.pokemon, details);
+    if (before !== target.pokemon.species) this.push('form', target, `${this.nameOf(target)}の姿が変わった！`);
+  },
+  '-mega'({ args: [, , stone], target }) {
+    this.reveal(target, { kind: 'item', id: toId(stone) });
+    const mega = data.megas[target.pokemon.species];
+    if (mega) target.pokemon.ability = mega.ability;
+    this.state[target.key].megaUsed = true;
+    this.push('mega', target, `${this.nameOf(target)}にメガシンカ！`);
+  },
+  '-transform'({ target, args: [, into] }) {
+    const copied = this.find(into)?.pokemon;
+    if (!copied) return;
+    const { species, ja, sprite, types } = target.pokemon;
+    target.pokemon.home = { species, ja, sprite, types };
+    Object.assign(target.pokemon, { sprite: copied.sprite, types: [...copied.types], boosts: { ...copied.boosts } });
+    this.push('form', target, `${this.nameOf(target)}は${copied.ja}に変身した！`);
+  },
+  move({ args: [, name], target, tags }) {
+    const id = toId(name);
+    this.lastMove = id;
+    // Moves called by another move, such as Metronome, aren't part of its set.
+    if (!tags.from && data.moves[id] && !target.pokemon.home && !target.pokemon.moves.includes(id)) target.pokemon.moves.push(id);
+    this.push('move', target, `${this.nameOf(target)}の${data.moves[id]?.ja ?? (id === 'struggle' ? 'わるあがき' : name)}！`, { move: id });
+    if (tags.notarget) this.push('notice', target, 'しかし、相手がいない……');
+  },
+  cant({ args: [, reason, move], target }) {
+    const name = this.nameOf(target);
+    const { kind, id } = parseEffect(reason);
+    if (kind) this.reveal(target, { kind, id });
+    const texts = {
+      par: `${name}は体がしびれて動けない！`, slp: `${name}は眠り続けている……`, frz: `${name}は凍って動けない！`,
+      flinch: `${name}はひるんで動けない！`, recharge: `${name}は反動で動けない！`, attract: `${name}はメロメロで動けない！`,
+      truant: `${name}はなまけている……`, nopp: `${name}の技のPPがない！`, focuspunch: `${name}は集中が途切れて動けない！`,
+    };
+    const blocked = move && data.moves[toId(move)] ? `${name}は${data.moves[toId(move)].ja}を出せない！` : `${name}は動けない！`;
+    this.push('cant', target, texts[id] ?? blocked, { reason: id });
+  },
+  faint({ target }) {
+    Object.assign(target.pokemon, { hp: 0, fainted: true, status: null });
+    this.push('faint', target, `${this.nameOf(target)}は倒れた！`);
+  },
+  '-damage': changeHp,
+  '-heal': changeHp,
+  '-sethp': changeHp,
+  '-status'({ args: [, status], target, silent }) {
+    target.pokemon.status = status;
+    if (!silent) this.push('status', target, `${this.nameOf(target)}は${STATUS_NAMES[status]}状態になった！`, { status });
+  },
+  '-curestatus'({ args: [, status], target, silent }) {
+    if (!target?.pokemon) return;
+    target.pokemon.status = null;
+    if (!silent) this.push('status', target, status === 'slp' ? `${this.nameOf(target)}は目を覚ました！` : `${this.nameOf(target)}の${STATUS_NAMES[status]}が治った！`);
+  },
+  '-cureteam'({ target }) {
+    for (const pokemon of this.state[target.key].team) if (pokemon) pokemon.status = null;
+    this.push('status', target, `${target.key === 'opponent' ? '相手' : '味方'}全員の状態異常が治った！`);
+  },
+  '-boost': changeBoost(1),
+  '-unboost': changeBoost(-1),
+  '-setboost'({ args: [, stat, amount], target }) {
+    target.pokemon.boosts[stat] = Number(amount);
+    this.push('stat', target, `${this.nameOf(target)}の${STAT_NAMES[stat]}が最大まで上がった！`, { stages: 6 });
+  },
+  '-clearboost'({ target }) { target.pokemon.boosts = {}; this.push('stat', target, `${this.nameOf(target)}の能力変化が元に戻った！`); },
+  '-clearallboost'() {
+    for (const side of [this.state.player, this.state.opponent]) if (side.team[side.active]) side.team[side.active].boosts = {};
+    this.push('stat', null, '全員の能力変化が元に戻った！');
+  },
+  '-clearpositiveboost'({ target }) {
+    const { boosts } = target.pokemon;
+    for (const stat of Object.keys(boosts)) if (boosts[stat] > 0) delete boosts[stat];
+    this.push('stat', target, `${this.nameOf(target)}の上がった能力が元に戻った！`);
+  },
+  '-clearnegativeboost'({ target, silent }) {
+    const { boosts } = target.pokemon;
+    for (const stat of Object.keys(boosts)) if (boosts[stat] < 0) delete boosts[stat];
+    if (!silent) this.push('stat', target, `${this.nameOf(target)}の下がった能力が元に戻った！`);
+  },
+  '-invertboost'({ target }) {
+    const { boosts } = target.pokemon;
+    for (const stat of Object.keys(boosts)) boosts[stat] *= -1;
+    this.push('stat', target, `${this.nameOf(target)}の能力変化が逆になった！`);
+  },
+  '-swapboost'({ args: [, other, stats], target }) {
+    const second = this.find(other);
+    for (const stat of stats ? stats.split(', ') : Object.keys(STAT_NAMES)) {
+      const [a, b] = [target.pokemon.boosts[stat], second.pokemon.boosts[stat]];
+      if (b) target.pokemon.boosts[stat] = b; else delete target.pokemon.boosts[stat];
+      if (a) second.pokemon.boosts[stat] = a; else delete second.pokemon.boosts[stat];
+    }
+    this.push('stat', target, `${this.nameOf(target)}は能力変化を入れ替えた！`);
+  },
+  '-copyboost'({ args: [, other], target }) {
+    target.pokemon.boosts = { ...this.find(other).pokemon.boosts };
+    this.push('stat', target, `${this.nameOf(target)}は能力変化を写し取った！`);
+  },
+  '-weather'({ args: [name], tags, of }) {
+    const id = toId(name);
+    if (id === 'none') {
+      if (this.state.weather) this.push('field', null, `${this.state.weather.ja}がおさまった！`);
+      this.state.weather = null;
+    } else if (tags.upkeep) {
+      if (this.state.weather?.turns) this.state.weather.turns -= 1;
+    } else {
+      const info = WEATHER[id] ?? { ja: name };
+      // An extended duration is only known when the item that extends it is.
+      const extended = of && info.item && of.pokemon.item === info.item;
+      this.state.weather = { id, ja: info.ja, turns: extended ? 8 : 5 };
+      this.push('field', of, `${of && tags.from ? `${this.nameOf(of)}の${effectName(tags.from)}で` : ''}天気が${info.ja}になった！`);
+    }
+  },
+  '-fieldstart'({ args: [name], of }) {
+    const { id } = parseEffect(name);
+    if (TERRAINS.has(id)) this.state.fields = this.state.fields.filter((field) => !TERRAINS.has(field.id));
+    this.state.fields.push({ id, ja: effectName(name), turns: of?.pokemon.item === 'terrainextender' && TERRAINS.has(id) ? 8 : 5 });
+    this.push('field', of, `${effectName(name)}が広がった！`);
+  },
+  '-fieldend'({ args: [name] }) {
+    const { id } = parseEffect(name);
+    this.state.fields = this.state.fields.filter((field) => field.id !== id);
+    this.push('field', null, `${effectName(name)}の効果が消えた！`);
+  },
+  '-sidestart'({ args: [sideId, name] }) {
+    const key = this.sideKey(sideId);
+    const { id } = parseEffect(name);
+    const info = SIDE_CONDITIONS[id] ?? { ja: effectName(name) };
+    const { conditions, team, active } = this.state[key];
+    const existing = conditions.find((condition) => condition.id === id);
+    if (existing) existing.layers = Math.min((existing.layers ?? 1) + 1, info.layers ?? 1);
+    else {
+      const extended = info.screen && team[active]?.item === 'lightclay';
+      conditions.push({ id, ja: info.ja, ...(info.turns && { turns: extended ? 8 : info.turns }), ...(info.layers && { layers: 1 }) });
+    }
+    this.push('field', { key }, `${key === 'player' ? '味方' : '相手'}の場に${info.ja}！`);
+  },
+  '-sideend'({ args: [sideId, name] }) {
+    const key = this.sideKey(sideId);
+    const { id } = parseEffect(name);
+    this.state[key].conditions = this.state[key].conditions.filter((condition) => condition.id !== id);
+    this.push('field', { key }, `${key === 'player' ? '味方' : '相手'}の場の${effectName(name)}が消えた！`);
+  },
+  '-swapsideconditions'() {
+    const { player, opponent } = this.state;
+    [player.conditions, opponent.conditions] = [opponent.conditions, player.conditions];
+    this.push('field', null, 'お互いの場の状態が入れ替わった！');
+  },
+  '-start'({ args: [, name, detail], target, from, tags, silent }) {
+    const effect = parseEffect(name);
+    if (effect.kind === 'ability') this.reveal(target, effect);
+    if (effect.id === 'typechange') {
+      const types = from?.id === 'reflecttype' ? this.find(tags.of)?.pokemon.types : detail?.split('/').map((type) => type.toLowerCase());
+      if (types) {
+        target.pokemon.home ??= { types: target.pokemon.types };
+        target.pokemon.types = [...types];
+      }
+      this.push('form', target, `${this.nameOf(target)}のタイプが${target.pokemon.types.map((type) => TYPE_NAMES[type] ?? type).join('・')}に変わった！`);
+      return;
+    }
+    const label = effectName(name);
+    const { effects } = target.pokemon;
+    if (/^perish\d$/.test(effect.id)) target.pokemon.effects = effects.filter((entry) => !/^perish\d$/.test(entry.id));
+    if (!target.pokemon.effects.some((entry) => entry.id === effect.id)) target.pokemon.effects.push({ id: effect.id, ja: label });
+    if (silent) return;
+    const text = VOLATILE_TEXT[effect.id]?.[0];
+    this.push('effect', target, text === undefined ? `${this.nameOf(target)}は${label}の状態になった！` : text.replace('{0}', this.nameOf(target)), { effect: effect.id });
+  },
+  '-end'({ args: [, name], target, silent }) {
+    if (!target?.pokemon) return;
+    const { id } = parseEffect(name);
+    target.pokemon.effects = target.pokemon.effects.filter((entry) => entry.id !== id);
+    if (silent) return;
+    const text = VOLATILE_TEXT[id]?.[1];
+    this.push('effect', target, text === undefined ? `${this.nameOf(target)}の${effectName(name)}の効果が切れた！` : text.replace('{0}', this.nameOf(target)));
+  },
+  '-singleturn'({ args: [, name], target }) {
+    const { id } = parseEffect(name);
+    const guard = ['protect', 'detect', 'endure', 'maxguard'].includes(id);
+    this.push('guard', target, guard ? `${this.nameOf(target)}は守りの体勢に入った！` : `${this.nameOf(target)}は${effectName(name)}の構え！`);
+  },
+  '-singlemove'({ args: [, name], target }) { this.push('effect', target, `${this.nameOf(target)}は${effectName(name)}の構え！`); },
+  '-activate'({ args: [, name], target }) {
+    if (!target || !name) return;
+    const effect = parseEffect(name);
+    this.reveal(target, effect);
+    if (effect.id === 'protect') this.push('guard', target, `${this.nameOf(target)}は攻撃を防いだ！`);
+    else if (effect.id === 'confusion') this.push('effect', target, `${this.nameOf(target)}は混乱している！`);
+    else if (effect.id === 'substitute') this.push('guard', target, `${this.nameOf(target)}の身代わりが攻撃を受けた！`);
+    else this.push('effect', target, `${this.nameOf(target)}の${effectName(name)}！`);
+  },
+  '-block'({ args: [, name], target }) {
+    this.reveal(target, parseEffect(name));
+    this.push('guard', target, `${this.nameOf(target)}は${effectName(name)}で防いだ！`);
+  },
+  '-ability'({ args: [, name], target, of, from }) {
+    this.reveal(target, { kind: 'ability', id: toId(name) });
+    if (from?.id === 'trace') this.reveal(of, { kind: 'ability', id: toId(name) });
+    this.push('ability', target, `${this.nameOf(target)}の${data.abilities[toId(name)] ?? name}！`);
+  },
+  '-endability'({ target }) { target.pokemon.ability = null; this.push('ability', target, `${this.nameOf(target)}の特性が消えた！`); },
+  '-item'({ args: [, name], target, from }) {
+    this.reveal(target, { kind: 'item', id: toId(name) });
+    if (from?.kind === 'ability') this.reveal(target, from);
+    this.push('item', target, `${this.nameOf(target)}の持ち物は${data.items[toId(name)]?.ja ?? name}！`);
+  },
+  '-enditem': loseItem,
+  '-crit'({ target }) { this.push('critical', target, '急所に命中！'); },
+  '-supereffective'({ args: [, level], target }) {
+    this.push('effectiveness', target, Number(level) >= 2 ? '効果は超ばつぐん！' : '効果ばつぐん！', { effectiveness: Number(level) >= 2 ? 4 : 2 });
+  },
+  '-resisted'({ args: [, level], target }) {
+    this.push('effectiveness', target, Number(level) >= 2 ? '効果はかなり薄い……' : '効果はいまひとつ……', { effectiveness: Number(level) >= 2 ? 0.25 : 0.5 });
+  },
+  '-immune'({ target }) { this.push('effectiveness', target, `${this.nameOf(target)}には効かない……`, { effectiveness: 0 }); },
+  '-miss'({ args: [, other], target }) {
+    const dodger = this.find(other);
+    this.push('miss', target, dodger ? `${this.nameOf(dodger)}には当たらなかった！` : '攻撃は当たらなかった！');
+  },
+  '-fail'({ target }) { this.push('fail', target, 'しかし、うまくいかなかった！'); },
+  '-notarget'({ target }) { this.push('fail', target, 'しかし、相手がいない……'); },
+  '-ohko'({ target }) { this.push('critical', target, '一撃で倒した！'); },
+  '-prepare'({ args: [, name], target }) { this.push('effect', target, `${this.nameOf(target)}は${effectName(name)}の準備をしている！`); },
+  '-hitcount'({ args: [, count], target }) { this.push('notice', target, `${count}回当たった！`); },
+  '-fieldactivate'({ args: [name] }) { this.push('field', null, `${effectName(name)}！`); },
+};
+
+module.exports = { BattleLog, WEATHER, STATUS_NAMES, speciesInfo, toId };

@@ -1,0 +1,17 @@
+const { Dex, TeamValidator } = require('@pkmn/sim');
+
+// The mod carries every number and mechanic that differs from the main series.
+const dex = Dex.mod('champions', require('@pkmn/mods/champions'));
+
+const REGULATION = 'M-D';
+const FORMAT_NAME = `[Gen 9 Champions] BSS Reg ${REGULATION}`;
+
+// Ranked singles registers 3 to 6 Pokémon, while the simulator's own ladder
+// asks for 6. The rule is relaxed here so both sizes can be played.
+const format = dex.formats.get(`${FORMAT_NAME}@@@!! Min Team Size = 3`, true);
+
+function createValidator() {
+  return new TeamValidator(format, dex);
+}
+
+module.exports = { dex, format, REGULATION, createValidator };

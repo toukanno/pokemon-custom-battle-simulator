@@ -1,5 +1,7 @@
 const { randomInt } = require('node:crypto');
 const { POKEDEX, buildTeam, validateTeam } = require('./teambuilder');
+const champions = require('./champions/match');
+const { createRandomTeam } = require('./champions/team');
 const { MOVES, MOVE_CATEGORIES } = require('./moves');
 const { Battle } = require('./battle');
 const { InfoGatherer } = require('./infoGatherer');
@@ -234,6 +236,19 @@ function playBattleTurn(body) {
   }, battle);
 }
 
+/** Matches played by the rules of Pokémon Champions, see docs/champions-battle-design.md. */
+function routeChampions(path, body) {
+  try {
+    if (path === '/api/champions/random-team') return { statusCode: 200, payload: { team: createRandomTeam() } };
+    if (path === '/api/champions/start') return { statusCode: 200, payload: champions.startMatch(body) };
+    if (path === '/api/champions/turn') return { statusCode: 200, payload: champions.playTurn(body) };
+  } catch (error) {
+    if (!(error instanceof champions.MatchError)) throw error;
+    return { statusCode: error.statusCode, payload: { error: error.message, details: error.details } };
+  }
+  return failure(404, 'Not found');
+}
+
 function routeApi(method, path, input) {
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   if (method === 'GET' && path === '/api/health') {
@@ -254,6 +269,7 @@ function routeApi(method, path, input) {
   if (method === 'POST' && path === '/api/battle/simulate-turn') return buildTurnSimulation(body);
   if (method === 'POST' && path === '/api/battle/start') return startBattle(body);
   if (method === 'POST' && path === '/api/battle/turn') return playBattleTurn(body);
+  if (method === 'POST' && path.startsWith('/api/champions/')) return routeChampions(path, body);
   return failure(404, 'Not found');
 }
 
