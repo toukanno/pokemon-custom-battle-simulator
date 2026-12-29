@@ -146,7 +146,7 @@ function describeOwnTeam(table) {
 
 /** The matchup, with an ability or item of the opponent only once the player has seen it. */
 function shownEffectiveness(moveId, own, opponent, state) {
-  const effectiveness = effectivenessOf(moveId, own, opponent.types, state);
+  const effectiveness = effectivenessOf(moveId, own, opponent, state);
   return effectiveness && isBlocked(moveId, own, opponent, state) ? 0 : effectiveness;
 }
 
@@ -167,7 +167,7 @@ function describeOptions(table) {
   const { state } = table.logs.p1;
   const opponent = state.opponent.team[state.opponent.active];
   const [pokemon] = side.active;
-  const own = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()) };
+  const own = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()), effects: state.player.team[state.player.active]?.effects };
   return {
     type: 'move',
     canMega: Boolean(active.canMegaEvo),

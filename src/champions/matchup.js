@@ -16,15 +16,19 @@ function typeMultiplier(moveType, defenderTypes) {
 /** The weather a Pokémon's own moves are used in. */
 const weatherOf = (state, attacker) => (attacker?.ability === 'megasol' ? 'sunnyday' : state.weather?.id);
 
-/** Whether a Pokémon ({ types, ability, item }) stands on the ground, as far as is known. */
-const isGrounded = (pokemon) => pokemon.item === 'ironball' ||
+/** Whether something keeps a Pokémon on the ground that could otherwise float. */
+const isPulledDown = ({ item, effects = [] }, state) => item === 'ironball' ||
+  state.fields.some(({ id }) => id === 'gravity') || effects.some(({ id }) => ['smackdown', 'ingrain'].includes(id));
+
+/** Whether a Pokémon ({ types, ability, item, effects }) stands on the ground, as far as is known. */
+const isGrounded = (pokemon, state) => isPulledDown(pokemon, state) ||
   (!pokemon.types.includes('flying') && !['levitate', 'eelevate'].includes(pokemon.ability) && pokemon.item !== 'airballoon');
 
 /** The type a move has when this Pokémon ({ species, types, ability, item }) uses it now. */
 function typeOf(moveId, attacker, state) {
   const move = dex.moves.get(moveId);
   if (moveId === 'weatherball') return WEATHER_TYPES[weatherOf(state, attacker)] ?? 'normal';
-  if (moveId === 'terrainpulse') return ((state.fields.some(({ id }) => id === 'gravity') || isGrounded(attacker)) && state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean)) || 'normal';
+  if (moveId === 'terrainpulse') return (isGrounded(attacker, state) && state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean)) || 'normal';
   if (moveId === 'ragingbull') return RAGING_BULL_TYPES[attacker.species] ?? 'normal';
   if (moveId === 'aurawheel') return attacker.species === 'morpekohangry' ? 'dark' : 'electric';
   if (moveId === 'struggle' || !move.exists) return 'normal';
@@ -34,19 +38,19 @@ function typeOf(moveId, attacker, state) {
 }
 
 /**
- * How well a move works against a Pokémon's types: 0, 0.25, 0.5, 1, 2 or 4, or
+ * How well a move works against a Pokémon's types ({ types, item, effects }): 0, 0.25, 0.5, 1, 2 or 4, or
  * null for moves that deal no damage. The defender's ability is left out on
  * purpose, because showing its effect would give away one not yet seen.
  */
-function effectivenessOf(moveId, attacker, defenderTypes, state) {
+function effectivenessOf(moveId, attacker, defender, state) {
   const move = dex.moves.get(moveId);
   // A Pokémon that has to rest is offered a move that doesn't exist, "recharge".
   if (move.category === 'Status' || !move.exists) return null;
   if (moveId === 'struggle') return 1;
   const type = title(typeOf(moveId, attacker, state));
-  let types = defenderTypes.map(title);
+  let types = defender.types.map(title);
   if (attacker.ability === 'scrappy' && ['Normal', 'Fighting'].includes(type)) types = types.filter((entry) => entry !== 'Ghost');
-  if (type === 'Ground' && state.fields.some(({ id }) => id === 'gravity')) types = types.filter((entry) => entry !== 'Flying');
+  if (type === 'Ground' && isPulledDown(defender, state)) types = types.filter((entry) => entry !== 'Flying');
   let result = typeMultiplier(type, types);
   if (moveId === 'freezedry' && types.includes('Water')) result *= 4;
   if (moveId === 'flyingpress') result *= typeMultiplier('Flying', types);
@@ -64,7 +68,7 @@ function isBlocked(moveId, attacker, defender, state) {
   const move = dex.moves.get(moveId);
   const type = typeOf(moveId, attacker, state);
   const ability = attacker.ability === 'moldbreaker' ? null : defender.ability;
-  const grounded = state.fields.some(({ id }) => id === 'gravity') || defender.item === 'ironball';
+  const grounded = isPulledDown(defender, state);
   if (type === 'ground' && grounded && ['levitate', 'eelevate'].includes(ability)) return false;
   if (type === 'ground' && !grounded && defender.item === 'airballoon') return true;
   return IMMUNE[ability] === type || (ability === 'soundproof' && Boolean(move.flags.sound)) || (ability === 'bulletproof' && Boolean(move.flags.bullet));
