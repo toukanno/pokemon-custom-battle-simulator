@@ -40,7 +40,7 @@
   isolation: isolate;
   container-type: inline-size;
   aspect-ratio: 2.2;
-  background: #8cbd92 url('/battle/coastal-arena.webp') center 53% / cover no-repeat;
+  background: #5d7f72 center 53% / cover no-repeat;
   image-rendering: pixelated;
   overflow: hidden;
   min-height: 260px;
@@ -95,8 +95,9 @@
   height: calc(var(--model-size) * .12);
   transform: translate(-50%, -80%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, #223c2fa0 0 33%, #315b3e70 58%, transparent 75%);
+  background: radial-gradient(ellipse, #1f3030a0 0 33%, #2c464070 58%, transparent 75%);
 }
+.arena-landscape.dark .arena-platform { background: radial-gradient(ellipse, #aebff03d 0 33%, #8ea3e02b 58%, transparent 75%); }
 
 .arena-model {
   position: absolute;
@@ -120,6 +121,8 @@
   filter: drop-shadow(1px 2px 0 #16302146);
 }
 
+/* Keeps a dark Pokémon apart from the night behind it. */
+.arena-landscape.dark .arena-figure img { filter: drop-shadow(0 0 2px #dbe7ffc9); }
 .arena-figure[data-fainted='true'] { opacity: 0; }
 .arena-figure.physical { animation: arena-lunge .72s cubic-bezier(.5,0,.3,1) both; }
 .arena-figure.special, .arena-figure.status, .arena-figure.guard { animation: arena-charge .5s ease both; }
@@ -133,7 +136,7 @@
 .arena-figure.mega, .arena-figure.tera { animation: arena-mega 1.7s ease both; }
 
 /* A Terastallized Pokémon stands among crystals in the colour of its new type. */
-.arena-model.terastallized img { filter: drop-shadow(0 0 .14em #fff) drop-shadow(0 0 .5em var(--tera)) saturate(1.2) brightness(1.06); }
+.arena-landscape .arena-model.terastallized img { filter: drop-shadow(0 0 .14em #fff) drop-shadow(0 0 .5em var(--tera)) saturate(1.2) brightness(1.06); }
 .arena-model.terastallized::before {
   content: '';
   position: absolute;

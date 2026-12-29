@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -178,4 +179,15 @@ test('every cue that is drawn has a sound', () => {
   [...new Set(Object.values(data.moves).map(({ type }) => type))], '../audio/effects.js');
   expect(types).toBe(18);
   expect(silent).toEqual([]);
+});
+
+test('a match takes place where it was asked to, or somewhere new each time', () => {
+  const { ids, chosen, unknown, drawn } = runInClient(`
+    const ids = client.STAGES.map(({ id }) => id);
+    return { ids, chosen: ids.map((id) => client.drawStage(id, 'coastal')), unknown: client.stageImage('nowhere'),
+      drawn: ids.map((last) => [0, 0.5, 0.999].map((roll) => client.drawStage('random', last, () => roll))) };`, null, 'stages.js');
+  expect(chosen).toEqual(ids);
+  expect(unknown).toBe('/battle/coastal-arena.webp');
+  drawn.forEach((list, index) => { for (const id of list) { expect(ids).toContain(id); expect(id).not.toBe(ids[index]); } });
+  for (const id of ids) expect(fs.existsSync(path.join(__dirname, `../../client/public/battle/${id}-arena.webp`))).toBe(true);
 });

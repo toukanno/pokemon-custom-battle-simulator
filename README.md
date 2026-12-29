@@ -13,6 +13,7 @@
 - 1ターン45秒、持ち時間7分、対戦20分の時間制限
 - メガシンカ、特性、持ち物、天気、場の状態を含むシングルバトル
 - 「使えるポケモン」を全ポケモンに切り替えられる。ほかの849匹、しんかのきせきなどの持ち物、テラスタルはこちらだけ。チームは別に保存する
+- 対戦場所は6つ。選んでおくか、おまかせで毎回変える
 - [ポケモンダメージ計算](https://pokemon-damage-calculator-three.vercel.app)へのリンク（新しいタブで開く）
 - 途中でページを閉じても、次に開いたときに続きから対戦できる
 - 相手の技、特性、持ち物は、対戦中に分かったものだけを表示
@@ -40,6 +41,7 @@
 ├─ scripts/
 │  ├─ generate-champions-data.js  # data.json を作る
 │  ├─ generate-all-data.js        # data-all.json を作る
+│  ├─ draw_arenas.py             # 対戦場所の絵を描く
 │  └─ descriptions.js、descriptions-all.js  # 技、特性、持ち物の説明
 └─ tests/
 ```

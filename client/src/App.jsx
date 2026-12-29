@@ -6,6 +6,7 @@ import DifficultyPicker from './components/DifficultyPicker';
 import PoolPicker from './components/PoolPicker';
 import ResultScreen from './components/ResultScreen';
 import SelectionScreen from './components/SelectionScreen';
+import StagePicker from './components/StagePicker';
 import SoundControl from './components/SoundControl';
 import TeamEditor from './components/TeamEditor';
 import TeamTabs from './components/TeamTabs';
@@ -14,7 +15,8 @@ import { fetchRandomTeam, loadData, playTurn, startMatch } from './utils/api';
 import { cleanTeam } from './utils/champions';
 import { INITIAL_DIFFICULTY } from './utils/difficulty';
 import { DEFAULT_POOL } from './utils/pools';
-import { TEAM_SLOTS, forgetMatch, readMatch, readPool, readTeams, storeMatch, storePool, storeSelected, storeTeam, watchTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, readMatch, readPool, readStage, readTeams, storeMatch, storePool, storeSelected, storeStage, storeTeam, watchTeams } from './utils/storage';
+import { drawStage } from './utils/stages';
 
 const DAMAGE_CALCULATOR = 'https://pokemon-damage-calculator-three.vercel.app';
 
@@ -28,6 +30,9 @@ export default function App() {
   const team = teams[slot];
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [match, setMatch] = useState(null);
+  // Where matches take place, and where this one does.
+  const [stageChoice, setStageChoice] = useState(readStage);
+  const [stage, setStage] = useState(null);
   // The team of the current match, which isn't always the one being edited.
   const [matchTeam, setMatchTeam] = useState([]);
   // The same goes for the Pokémon it is played with.
@@ -137,16 +142,17 @@ export default function App() {
   }
 
   /** Takes in a response, and keeps it for a visitor who has to come back. */
-  function follow(response, chosen = matchTeam) {
+  function follow(response, chosen = matchTeam, place = stage) {
     setMatch(response);
-    keep(response, chosen);
+    keep(response, chosen, [], place);
   }
-  const keep = (response, chosen = matchTeam, history = []) => storeMatch(data.regulation, matchId.current, { ...response, history }, chosen);
+  const keep = (response, chosen = matchTeam, history = [], place = stage) => storeMatch(data.regulation, matchId.current, { ...response, history, stage: place }, chosen);
 
   const resume = () => run(async () => {
     setMatchData(await loadData(saved.match.pool).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); }));
     matchId.current = saved.id;
     setMatch(saved.match);
+    setStage(saved.match.stage);
     setMatchTeam(saved.team);
     show(saved.match.options?.type === 'select' ? 'selection' : 'battle');
     setSaved(null);
@@ -171,7 +177,9 @@ export default function App() {
     }
     const response = await startMatch(chosen, level, from);
     matchId.current = `${Date.now()}-${Math.random()}`;
-    follow(response, chosen);
+    const place = drawStage(stageChoice, stage);
+    setStage(place);
+    follow(response, chosen, place);
     setMatchTeam(chosen);
     setMatchData(await loadData(from));
     setSaved(null);
@@ -230,17 +238,18 @@ export default function App() {
           )}
           <PoolPicker value={pool} onChange={changePool} disabled={busy} />
           <DifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />
+          <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
           <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
           <TeamEditor key={`${pool}-${slot}`} data={data} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
         </main>
       )}
 
       {screen === 'selection' && (
-        <SelectionScreen data={matchData} match={match} busy={busy} error={error} onDecide={decide} onLeave={leave} />
+        <SelectionScreen data={matchData} stage={stage} match={match} busy={busy} error={error} onDecide={decide} onLeave={leave} />
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={matchData} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
+        <BattleScreen data={matchData} stage={stage} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
       )}
 
       {screen === 'result' && (
