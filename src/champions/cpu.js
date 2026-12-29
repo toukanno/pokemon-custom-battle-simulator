@@ -507,4 +507,8 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   return `move ${move.id}${change}`;
 }
 
-module.exports = { DIFFICULTIES, DEFAULT_DIFFICULTY, isDifficulty, choose };
+module.exports = {
+  DIFFICULTIES, DEFAULT_DIFFICULTY, isDifficulty, choose,
+  // Shared with cpuDoubles.js.
+  CARELESS_RATES, TYPICAL_MOVES, own, foe, fieldWith, accuracyOf, tempo, goesFirst, canStatus, hazardDamage, withBoosts, terastallized,
+};

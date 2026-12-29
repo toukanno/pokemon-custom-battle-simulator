@@ -19,11 +19,18 @@ for (const [id, isUnusable] of Object.entries(unusable)) {
 const dex = Dex.mod('champions', { ...champions, Moves });
 
 const REGULATION = 'M-D';
-const FORMAT_NAME = `[Gen 9 Champions] BSS Reg ${REGULATION}`;
+const SINGLES = `[Gen 9 Champions] BSS Reg ${REGULATION}`;
+const DOUBLES = `[Gen 9 Champions] VGC 2026 Reg ${REGULATION}`;
 
-// Ranked singles registers 3 to 6 Pokémon, while the simulator's own ladder
-// asks for 6. The rule is relaxed here so both sizes can be played.
-const format = dex.formats.get(`${FORMAT_NAME}@@@!! Min Team Size = 3`, true);
+// Ranked singles registers 3 to 6 Pokémon and doubles 4 to 6, while the
+// simulator's own ladder asks for 6. The rule is relaxed here so every size can
+// be played. Neither shows the other side's items and moves beforehand.
+const formatsOf = (from) => ({
+  singles: from.formats.get(`${SINGLES}@@@!! Min Team Size = 3`, true),
+  doubles: from.formats.get(`${DOUBLES}@@@!Open Team Sheets,!! Min Team Size = 4`, true),
+});
+const formats = formatsOf(dex);
+const format = formats.singles;
 
 /**
  * The rules for a match with every Pokémon: the same game with
@@ -34,7 +41,7 @@ const ALL = 'championsall';
 const allDex = Dex.mod(ALL, {
   ...champions, Moves,
   // A battle finds its rules by the mod its format names.
-  Formats: champions.Formats.filter(({ name }) => name === FORMAT_NAME).map((entry) => ({ ...entry, mod: ALL })),
+  Formats: champions.Formats.filter(({ name }) => name === SINGLES || name === DOUBLES).map((entry) => ({ ...entry, mod: ALL })),
   Scripts: {
     ...champions.Scripts,
     actions: {
@@ -45,7 +52,7 @@ const allDex = Dex.mod(ALL, {
     },
   },
 });
-const RULES = { champions: { dex, format }, all: { dex: allDex, format: allDex.formats.get(`${FORMAT_NAME}@@@!! Min Team Size = 3`, true) } };
+const RULES = { champions: { dex, formats }, all: { dex: allDex, formats: formatsOf(allDex) } };
 
 function createValidator() {
   return new TeamValidator(format, dex);

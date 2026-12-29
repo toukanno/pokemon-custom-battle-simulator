@@ -1,5 +1,5 @@
-import { PICK_SIZE } from '../utils/champions';
 import { difficultyJa } from '../utils/difficulty';
+import { styleOf } from '../utils/styles';
 
 const RESULTS = {
   player: { title: '勝利！', style: 'win' },
@@ -17,6 +17,7 @@ const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length
 
 export default function ResultScreen({ match, onRematch, onReturnToSetup, busy }) {
   const { result, view, difficulty } = match;
+  const { picks } = styleOf(match.style);
   const outcome = RESULTS[result.winner];
 
   return (
@@ -26,8 +27,8 @@ export default function ResultScreen({ match, onRematch, onReturnToSetup, busy }
       <div className="result-stats">
         <p>CPUの強さ <strong>{difficultyJa(difficulty)}</strong></p>
         <p>ターン数 <strong>{view.turn}</strong></p>
-        <p>自分の残り <strong>{PICK_SIZE - faintedCount(view.player)} 匹</strong></p>
-        <p>相手の残り <strong>{PICK_SIZE - faintedCount(view.opponent)} 匹</strong></p>
+        <p>自分の残り <strong>{picks - faintedCount(view.player)} 匹</strong></p>
+        <p>相手の残り <strong>{picks - faintedCount(view.opponent)} 匹</strong></p>
       </div>
       <button type="button" className="play-again-btn" disabled={busy} onClick={onRematch}>
         {busy ? '対戦を準備中…' : '同じチームでもう一度'}

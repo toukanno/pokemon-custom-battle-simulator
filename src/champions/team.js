@@ -1,9 +1,15 @@
 const { dex, createValidator } = require('./dex');
 const { all, POOLS, DEFAULT_POOL } = require('./catalog');
 const { RANKING } = require('./usage');
+const { STONES } = require('./usageDoubles');
+const doubles = require('./data-doubles.json');
 
-const TEAM_SIZE = { min: 3, max: 6 };
-const PICK_SIZE = 3;
+// How a match is fought: Pokémon on each side of the field, taken along, and the fewest a team needs.
+const STYLES = { singles: { places: 1, picks: 3, min: 3 }, doubles: { places: 2, picks: 4, min: 4 } };
+const DEFAULT_STYLE = 'singles';
+const isStyle = (value) => typeof value === 'string' && Object.hasOwn(STYLES, value);
+const TEAM_SIZE = { min: STYLES.singles.min, max: 6 };
+const PICK_SIZE = STYLES.singles.picks;
 const MAX_POINTS = 66;
 const MAX_POINTS_PER_STAT = 32;
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -56,9 +62,10 @@ function checkMember(input, pool) {
 }
 
 /** Checks a whole team against the regulation, or against what the pool with every Pokémon allows. */
-function checkTeam(input, pool = DEFAULT_POOL) {
-  if (!Array.isArray(input) || input.length < TEAM_SIZE.min || input.length > TEAM_SIZE.max) {
-    return { errors: [`ポケモンは${TEAM_SIZE.min}〜${TEAM_SIZE.max}匹選んでください。`] };
+function checkTeam(input, pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
+  const { min } = STYLES[style];
+  if (!Array.isArray(input) || input.length < min || input.length > TEAM_SIZE.max) {
+    return { errors: [`${style === 'doubles' ? 'ダブルバトルでは、' : ''}ポケモンは${min}〜${TEAM_SIZE.max}匹選んでください。`] };
   }
   const checked = input.map((member) => checkMember(member, pool));
   const errors = checked.flatMap(({ error }) => error ?? []);
@@ -113,13 +120,17 @@ for (const [id, item] of Object.entries(all.items)) {
 }
 const usageOf = new Map(RANKING.map((entry) => [entry.species, entry]));
 const placesOf = (ids) => new Map(ids.map((id, index) => [id, index + 1]));
-const PLACES = { champions: placesOf(RANKING.map(({ species }) => species)), all: placesOf(all.rank) };
+const PLACES = {
+  singles: { champions: placesOf(RANKING.map(({ species }) => species)), all: placesOf(all.rank) },
+  doubles: { champions: placesOf(doubles.rank.filter((id) => POOLS.champions.species[id])), all: placesOf(doubles.rank) },
+};
 // Without these the set makes no sense, so there is no replacement for them.
 const ESSENTIAL_ITEMS = new Set(['toxicorb', 'flameorb', 'lightclay']);
 
 /** The stone a species usually holds, and how many of its users, in percent, have one. */
-function usualStone(speciesId) {
+function usualStone(speciesId, style) {
   const stones = megaStones.get(speciesId) ?? [];
+  if (style === 'doubles' && STONES[speciesId]) return { stones, ...STONES[speciesId] };
   const usual = usageOf.get(speciesId);
   if (!stones.length) return { stones, share: 0 };
   if (usual?.item === 'mega') return { stones, stone: stones[0], share: usual.share };
@@ -131,9 +142,10 @@ function usualStone(speciesId) {
  * used more come up more often: `likeness` 0 draws all alike, and the higher
  * it is, the more a team resembles those of ranked matches.
  */
-function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POOL) {
+function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
   const data = POOLS[pool];
-  const places = PLACES[pool];
+  const places = PLACES[style][pool];
+  const setsOf = (id) => (style === 'doubles' ? { set: doubles.sets[id], megaSets: doubles.megaSets[id] } : data.species[id]);
   const team = [];
   const numbers = new Set();
   const items = new Set();
@@ -146,8 +158,8 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
 
   for (const [speciesId, species] of order) {
     if (team.length === TEAM_SIZE.max) break;
-    const { items: preferred, ...set } = species.set;
-    const { stones, stone, share } = usualStone(speciesId);
+    const { set: { items: preferred, ...set }, megaSets } = setsOf(speciesId);
+    const { stones, stone, share } = usualStone(speciesId, style);
     const needsMega = !team.some(({ item }) => data.items[item]?.mega);
     if (numbers.has(species.num) || set.moves.length < 4) continue;
     // The last place is kept for a Pokémon that can Mega Evolve.
@@ -163,12 +175,12 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
     if (!item) continue;
     numbers.add(species.num);
     items.add(item);
-    team.push({ species: speciesId, item, ...structuredClone(species.megaSets?.[item] ?? set), ...(pool === 'all' && { tera: data.tera[speciesId] }) });
+    team.push({ species: speciesId, item, ...structuredClone(megaSets?.[item] ?? set), ...(pool === 'all' && { tera: data.tera[speciesId] }) });
   }
   return shuffle(team, random);
 }
 
 module.exports = {
-  TEAM_SIZE, PICK_SIZE, TERA_TYPES, MAX_POINTS, MAX_POINTS_PER_STAT, STATS,
+  STYLES, DEFAULT_STYLE, isStyle, TEAM_SIZE, PICK_SIZE, TERA_TYPES, MAX_POINTS, MAX_POINTS_PER_STAT, STATS,
   checkTeam, toSimulatorTeam, createRandomTeam, shuffle,
 };

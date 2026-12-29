@@ -4,7 +4,7 @@ import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import SpeciesPicker from './SpeciesPicker';
 import { TEAM_SIZE, createMember } from '../utils/champions';
 
-export default function TeamEditor({ data, team, onChange, onStart, onRandom, busy }) {
+export default function TeamEditor({ data, min, team, onChange, onStart, onRandom, busy }) {
   // The index of the member being edited, or null while choosing a new one.
   const [chosen, setChosen] = useState(null);
   // The team before it was replaced as a whole, so that can be undone.
@@ -14,7 +14,7 @@ export default function TeamEditor({ data, team, onChange, onStart, onRandom, bu
   // There is nothing to add to a full team, so it opens on its first member.
   const selected = team[chosen] ? chosen : team.length >= TEAM_SIZE.max ? 0 : null;
   const current = selected === null ? null : team[selected];
-  const missing = Math.max(0, TEAM_SIZE.min - team.length);
+  const missing = Math.max(0, min - team.length);
 
   function select(index) {
     moved.current = true;

@@ -11,7 +11,6 @@ export const STATS = [
 export const BOOST_LABELS = { ...Object.fromEntries(STATS.map(({ id, label }) => [id, label])), accuracy: '命中', evasion: '回避' };
 
 export const TEAM_SIZE = { min: 3, max: 6 };
-export const PICK_SIZE = 3;
 export const MAX_POINTS = 66;
 export const MAX_POINTS_PER_STAT = 32;
 
@@ -112,6 +111,8 @@ export const effectivenessInfo = (value) => EFFECTIVENESS[value > 2 ? 4 : value 
 /** Team entries carry their index once a match has begun; before that, position is the index. */
 export const findMember = (side, index) => side.team.find((member, position) => (member.index ?? position) === index);
 export const activeMember = (side) => (side.active === null ? null : findMember(side, side.active) ?? null);
+/** Everyone on the field, in the order of their places; null where nobody stands. */
+export const activeMembers = (side) => (side.actives ?? [side.active]).map((index) => (index === null ? null : findMember(side, index) ?? null));
 
 export const formatClock = (ms) => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));

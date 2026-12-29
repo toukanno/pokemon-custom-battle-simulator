@@ -1,5 +1,6 @@
 import { DEFAULT_POOL, POOLS } from './pools.js';
 import { RANDOM_STAGE, STAGES } from './stages.js';
+import { styleOf } from './styles.js';
 
 // Private browsing can refuse storage. Everything still works for that visit.
 
@@ -23,6 +24,7 @@ function write(key, value) {
 const TEAMS = 'champions-teams';
 const POOL = 'champions-pool';
 const STAGE = 'champions-stage';
+const STYLE = 'champions-style';
 // Each pool has its own teams, so nothing is lost by going from one to the other.
 const teamsKey = (pool) => (pool === DEFAULT_POOL ? TEAMS : `${TEAMS}-${pool}`);
 const MATCH = 'champions-match';
@@ -61,6 +63,9 @@ export function readPool() {
   return POOLS.some(({ id }) => id === pool) ? pool : DEFAULT_POOL;
 }
 export const storePool = (pool) => write(POOL, pool);
+
+export const readStyle = () => styleOf(read(STYLE)).id;
+export const storeStyle = (style) => write(STYLE, style);
 
 export function readStage() {
   const stage = read(STAGE);

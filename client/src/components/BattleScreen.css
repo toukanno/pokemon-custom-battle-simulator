@@ -252,8 +252,6 @@
 }
 
 .arena-hud {
-  position: absolute;
-  z-index: 2;
   width: clamp(128px, 30cqw, 282px);
   padding: clamp(6px, 1.3cqw, 13px) clamp(7px, 1.6cqw, 16px);
   background: linear-gradient(165deg, #f9f6e5, #e7ecd1);
@@ -265,8 +263,10 @@
   line-height: 1.25;
 }
 
-.arena-combatant.opponent .arena-hud { top: 9%; left: 4%; }
-.arena-combatant.player .arena-hud { right: 4%; bottom: 9%; border-radius: 15px 5px 5px 5px; }
+.arena-huds { position: absolute; z-index: 2; display: flex; gap: 1cqw; }
+.arena-huds.opponent { top: 9%; left: 4%; }
+.arena-huds.player { right: 4%; bottom: 9%; align-items: flex-end; }
+.arena-huds.player .arena-hud { border-radius: 15px 5px 5px 5px; }
 
 .arena-hud-title, .arena-hud-foot, .arena-hp {
   display: flex;
@@ -553,4 +553,28 @@
   .arena-command-grid:not(.explaining) .arena-matchup { grid-area: 2 / 1; justify-self: start; }
   .arena-command-grid:not(.explaining) .arena-pp { grid-area: 2 / 2; }
   .arena-command-grid:not(.explaining) .arena-move-info { grid-column: 1 / -1; }
+}
+
+/* Two against two. */
+.arena-landscape.pair .opponent { --model-size: clamp(88px, 20cqw, 230px); }
+.arena-landscape.pair .player { --model-size: clamp(100px, 24cqw, 270px); }
+.arena-landscape.pair .opponent.place-0 { --model-x: 61%; --model-y: 55%; }
+.arena-landscape.pair .opponent.place-1 { --model-x: 86%; --model-y: 61%; }
+.arena-landscape.pair .player.place-0 { --model-x: 14%; --model-y: 93%; }
+.arena-landscape.pair .player.place-1 { --model-x: 38%; --model-y: 98%; }
+.arena-landscape.pair .arena-huds.opponent { top: 4%; left: 2%; }
+.arena-landscape.pair .arena-huds.player { right: 2%; bottom: 4%; }
+.arena-landscape.pair .arena-hud { width: clamp(124px, 22cqw, 230px); padding: clamp(5px, .9cqw, 10px) clamp(8px, 1.1cqw, 12px); font-size: clamp(.62rem, 1.7cqw, .9rem); }
+.arena-landscape.pair .arena-hud.fainted { opacity: .55; }
+
+@media (max-width: 600px) {
+  .arena-landscape.pair { aspect-ratio: 1.16; }
+  .arena-landscape.pair .arena-huds { flex-direction: column; gap: 4px; }
+  .arena-landscape.pair .arena-hud { width: 37cqw; }
+  .arena-landscape.pair .opponent { --model-size: 25cqw; }
+  .arena-landscape.pair .player { --model-size: 29cqw; }
+  .arena-landscape.pair .opponent.place-0 { --model-x: 57%; --model-y: 43%; }
+  .arena-landscape.pair .opponent.place-1 { --model-x: 84%; --model-y: 50%; }
+  .arena-landscape.pair .player.place-0 { --model-x: 16%; --model-y: 88%; }
+  .arena-landscape.pair .player.place-1 { --model-x: 43%; --model-y: 97%; }
 }

@@ -3,10 +3,12 @@ const { Battle, extractChannelMessages } = require('@pkmn/sim');
 const { RULES } = require('./dex');
 const { DEFAULT_POOL, isPool } = require('./catalog');
 const { BattleLog } = require('./battleLog');
-const { TEAM_SIZE, PICK_SIZE, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
+const { STYLES, DEFAULT_STYLE, isStyle, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
+const { describeSlots, writeChoice, plainChoices } = require('./doubles');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
 const { IMMUNE, typeOf, typeMultiplier, effectivenessOf, isBlocked } = require('./matchup');
 const cpu = require('./cpu');
+const cpuDoubles = require('./cpuDoubles');
 
 /**
  * A match against the CPU, kept entirely in the token the client holds.
@@ -38,7 +40,12 @@ function decode(token) {
   } catch {
     return null;
   }
-  const isChoice = (choice) => typeof choice === 'string' && /^(team [1-6]{3}|move [a-z0-9]+( mega| terastallize)?|switch [1-6])$/.test(choice);
+  const style = match?.style ?? DEFAULT_STYLE;
+  if (!isStyle(style)) return null;
+  // In a double battle there is a part for each place of the field.
+  const isChoice = (choice) => typeof choice === 'string' && (style === 'doubles'
+    ? /^team [1-6]{4}$/.test(choice) || (choice.split(', ').length === 2 && choice.split(', ').every((part) => /^(pass|move [a-z0-9]+( -?[12])?( mega| terastallize)?|switch [1-6])$/.test(part)))
+    : /^(team [1-6]{3}|move [a-z0-9]+( mega| terastallize)?|switch [1-6])$/.test(choice));
   const isTurn = (turn) => turn && ['select', 'turn', 'switch'].includes(turn.phase) && Boolean(readTime(turn)) &&
     Array.isArray(turn.choices) && turn.choices.every((entry) => Array.isArray(entry) && ['p1', 'p2'].includes(entry[0]) && isChoice(entry[1]));
   const valid = match?.version === VERSION &&
@@ -47,7 +54,7 @@ function decode(token) {
     Array.isArray(match.turns) && match.turns.every(isTurn) &&
     match.turns.reduce((sum, turn) => sum + turn.choices.length, 0) <= MAX_CHOICES;
   if (!valid) return null;
-  const [player, opponent] = [checkTeam(match.player, match.pool), checkTeam(match.opponent, match.pool)];
+  const [player, opponent] = [checkTeam(match.player, match.pool, style), checkTeam(match.opponent, match.pool, style)];
   if (player.errors || opponent.errors) return null;
   return { ...match, player: player.team, opponent: opponent.team };
 }
@@ -56,7 +63,11 @@ function decode(token) {
 class Table {
   constructor(match) {
     this.match = match;
-    const { dex, format } = RULES[match.pool ?? DEFAULT_POOL];
+    this.style = match.style ?? DEFAULT_STYLE;
+    const { places, picks } = STYLES[this.style];
+    this.picks = picks;
+    const { dex, formats } = RULES[match.pool ?? DEFAULT_POOL];
+    const format = formats[this.style];
     this.battle = new Battle({
       formatid: format.id, format, seed: match.seed.join(','),
       p1: { name: 'player', team: toSimulatorTeam(match.player) },
@@ -70,7 +81,7 @@ class Table {
       if (lost && this.sides.every((side) => !side.pokemonLeft)) return this.win(lost.foe);
       return Battle.prototype.checkWin.call(this, faintData);
     };
-    this.logs = { p1: new BattleLog('p1', match.player), p2: new BattleLog('p2', match.opponent) };
+    this.logs = { p1: new BattleLog('p1', match.player, places), p2: new BattleLog('p2', match.opponent, places) };
     this.readPosition = 0;
     this.result = null;
     for (const turn of match.turns) {
@@ -109,6 +120,11 @@ class Table {
     return this.side(sideId).pokemon.findIndex((pokemon) => pokemon.name === String(index)) + 1;
   }
 
+  /** What the CPU wants to do now. */
+  think(random) {
+    return (this.style === 'doubles' ? cpuDoubles : cpu).choose(this, this.match.difficulty, random);
+  }
+
   /**
    * Enters the CPU's choice and returns it. The simulator can turn one down for
    * a reason the CPU couldn't know, such as a move sealed by Imprison; it then
@@ -117,7 +133,7 @@ class Table {
   enterCpuChoice(choice, random) {
     for (let i = 0; i < 6; i += 1) {
       if (this.battle.choose('p2', choice)) return choice;
-      choice = cpu.choose(this, this.match.difficulty, random);
+      choice = this.think(random);
     }
     throw new Error(`The CPU has no valid choice: ${choice}`);
   }
@@ -126,7 +142,7 @@ class Table {
   playCpu(choices, random) {
     // Only so many answers can be needed in a turn; stop if something loops.
     for (let i = 0; i < 20 && this.request('p2'); i += 1) {
-      const choice = this.enterCpuChoice(cpu.choose(this, this.match.difficulty, random), random);
+      const choice = this.enterCpuChoice(this.think(random), random);
       choices.push(['p2', choice]);
       this.readLog();
       if (this.request('p1')) return;
@@ -137,11 +153,11 @@ class Table {
 /** The player's own Pokémon, with the details only their owner knows. */
 function describeOwnTeam(table) {
   const { state } = table.logs.p1;
-  const [active] = table.side('p1').active;
+  const { active } = table.side('p1');
   return table.side('p1').pokemon.map((pokemon) => {
     const index = Number(pokemon.name);
     // The log follows a disguised Pokémon under the name it poses as.
-    const { boosts, effects } = state.player.team[pokemon === active ? state.player.active : index] ?? state.player.team[index];
+    const { boosts, effects } = state.player.team[state.player.actives[active.indexOf(pokemon)] ?? index] ?? state.player.team[index];
     return {
       ...state.player.team[index],
       index, boosts, effects,
@@ -184,7 +200,9 @@ function describeMatchups(table) {
 function describeOptions(table) {
   const request = table.request('p1');
   if (!request || table.result) return null;
-  if (request.teamPreview) return { type: 'select', count: PICK_SIZE, matchups: describeMatchups(table) };
+  if (request.teamPreview) return { type: 'select', count: table.picks, matchups: describeMatchups(table) };
+
+  if (table.style === 'doubles') return { type: request.forceSwitch ? 'switch' : 'move', slots: describeSlots(table, 'p1') };
 
   const side = table.side('p1');
   const reviving = request.side.pokemon.some((pokemon) => pokemon.reviving);
@@ -221,21 +239,24 @@ function describeResult(table) {
 
 function respond(match, table, events = []) {
   const state = table.logs.p1.snapshot();
-  const [active] = table.side('p1').active;
+  const indexes = table.side('p1').active.map((pokemon) => (pokemon ? Number(pokemon.name) : null));
+  const shown = state.player.actives.map((index) => state.player.team[index] ?? null);
   return {
     battleId: encode(match),
     revision: match.turns.length,
     difficulty: match.difficulty,
     pool: match.pool ?? DEFAULT_POOL,
+    style: table.style,
     view: {
       turn: state.turn,
       weather: state.weather,
       fields: state.fields,
       player: {
         ...state.player,
-        active: active ? Number(active.name) : null,
+        active: indexes[0] ?? null,
+        actives: state.player.actives.map((_, place) => indexes[place] ?? null),
         // What stands on the field, which is a disguise while Illusion lasts.
-        shown: state.player.team[state.player.active] ?? null,
+        ...(table.style === 'doubles' ? { shownActives: shown } : { shown: shown[0] }),
         team: describeOwnTeam(table),
       },
       opponent: state.opponent,
@@ -251,17 +272,18 @@ function respond(match, table, events = []) {
 // The stronger the CPU, the closer its team is to what ranked matches look like.
 const TEAM_LIKENESS = { easy: 0.3, normal: 1, hard: 1.5 };
 
-function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL } = {}, random = Math.random) {
+function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE } = {}, random = Math.random) {
+  if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
   if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
   if (!cpu.isDifficulty(difficulty)) throw new MatchError(400, '難易度が正しくありません。');
-  const player = checkTeam(team, pool);
+  const player = checkTeam(team, pool, style);
   if (player.errors) throw new MatchError(400, player.errors[0], player.errors);
-  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty], pool) } : checkTeam(opponentTeam, pool);
+  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty], pool, style) } : checkTeam(opponentTeam, pool, style);
   if (opponent.errors) throw new MatchError(400, opponent.errors[0], opponent.errors);
 
   const match = {
     version: VERSION, seed: Array.from({ length: 4 }, () => randomInt(65536)), difficulty,
-    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }),
+    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }), ...(style !== DEFAULT_STYLE && { style }),
   };
   return respond(match, new Table(match));
 }
@@ -273,8 +295,13 @@ function toChoice(table, action) {
     const order = Array.isArray(action.order) ? action.order : [];
     const size = table.match.player.length;
     const valid = order.every((index) => Number.isInteger(index) && index >= 0 && index < size) && new Set(order).size === order.length;
-    if (action.type !== 'select' || !valid || order.length !== PICK_SIZE) throw new MatchError(400, `${PICK_SIZE}匹選んでください。`);
+    if (action.type !== 'select' || !valid || order.length !== table.picks) throw new MatchError(400, `${table.picks}匹選んでください。`);
     return `team ${order.map((index) => index + 1).join('')}`;
+  }
+  if (options.slots) {
+    const { choice, error } = writeChoice(options.slots, options.type === 'switch', action.type === 'pair' ? action.actions : null, (index) => table.slotOf('p1', index));
+    if (error) throw new MatchError(400, error);
+    return choice;
   }
   if (action.type === 'switch') {
     if (options.trapped) throw new MatchError(409, '今は交代できません。');
@@ -298,8 +325,9 @@ function defaultChoice(table, action) {
     const chosen = (Array.isArray(action.order) ? action.order : [])
       .filter((index, position, all) => Number.isInteger(index) && table.match.player[index] && all.indexOf(index) === position);
     const rest = table.match.player.map((_, index) => index).filter((index) => !chosen.includes(index));
-    return `team ${[...chosen, ...rest].slice(0, PICK_SIZE).map((index) => index + 1).join('')}`;
+    return `team ${[...chosen, ...rest].slice(0, table.picks).map((index) => index + 1).join('')}`;
   }
+  if (options.slots) return plainChoices(options.slots, options.type === 'switch', (index) => table.slotOf('p1', index)).next().value;
   if (options.type === 'switch') return `switch ${table.slotOf('p1', options.switches[0])}`;
   const move = options.moves.find(({ disabled }) => !disabled) ?? options.moves[0];
   return `move ${move.id}`;
@@ -312,6 +340,13 @@ function defaultChoice(table, action) {
  */
 function enterPlayerChoice(table, choice, action) {
   if (table.battle.choose('p1', choice)) return choice;
+  if (action.type === 'pair') {
+    // The simulator stops at the place it can't accept.
+    const position = Math.min(1, table.side('p1').choice.actions.length);
+    const wrong = action.actions[position];
+    if (wrong?.type === 'switch') throw new MatchError(409, '相手のポケモンの影響で、今は交代できません。', { position, trapped: true });
+    throw new MatchError(409, 'その技は封じられていて使えません。', { position, disabled: wrong?.move });
+  }
   if (action.type === 'switch') throw new MatchError(409, '相手のポケモンの影響で、今は交代できません。', { trapped: true });
   if (action.type === 'move') throw new MatchError(409, 'その技は封じられていて使えません。', { disabled: action.move });
   throw new MatchError(400, 'その行動はできません。');
@@ -319,8 +354,10 @@ function enterPlayerChoice(table, choice, action) {
 
 /** The same for a player who ran out of time: tries the next move until one is accepted. */
 function enterDefault(table, choice) {
-  const moves = (describeOptions(table).moves ?? []).filter(({ disabled }) => !disabled).map(({ id }) => `move ${id}`);
-  const entered = [choice, ...moves].find((entry) => table.battle.choose('p1', entry));
+  const options = describeOptions(table);
+  const others = options.slots ? [...plainChoices(options.slots, options.type === 'switch', (index) => table.slotOf('p1', index))]
+    : (options.moves ?? []).filter(({ disabled }) => !disabled).map(({ id }) => `move ${id}`);
+  const entered = [choice, ...others].find((entry) => table.battle.choose('p1', entry));
   if (!entered) throw new MatchError(400, 'その行動はできません。');
   return entered;
 }
@@ -354,7 +391,7 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
 
   const choice = late ? defaultChoice(table, action) : toChoice(table, action);
   // The CPU answers before the player's choice is entered, so it can't react to it.
-  const answer = table.request('p2') ? cpu.choose(table, match.difficulty, random) : null;
+  const answer = table.request('p2') ? table.think(random) : null;
   const entered = late ? enterDefault(table, choice) : enterPlayerChoice(table, choice, action);
   turn.choices.push(['p1', entered]);
   if (answer) turn.choices.push(['p2', table.enterCpuChoice(answer, random)]);
@@ -364,4 +401,4 @@ function playTurn({ battleId, action } = {}, random = Math.random) {
   return respond(next, table, table.logs.p1.events.slice(shown));
 }
 
-module.exports = { startMatch, playTurn, MatchError, Table, decode, TEAM_SIZE };
+module.exports = { startMatch, playTurn, MatchError, Table, decode };

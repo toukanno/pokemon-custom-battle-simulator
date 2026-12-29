@@ -1,12 +1,13 @@
 const { startMatch, playTurn, MatchError } = require('./champions/match');
 const { DEFAULT_POOL, isPool } = require('./champions/catalog');
-const { createRandomTeam } = require('./champions/team');
+const { DEFAULT_STYLE, createRandomTeam, isStyle } = require('./champions/team');
 
 const ROUTES = {
   'GET /api/health': () => ({ ok: true }),
-  'POST /api/champions/random-team': ({ pool = DEFAULT_POOL }) => {
+  'POST /api/champions/random-team': ({ pool = DEFAULT_POOL, style = DEFAULT_STYLE }) => {
     if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
-    return { team: createRandomTeam(Math.random, 1, pool) };
+    if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
+    return { team: createRandomTeam(Math.random, 1, pool, style) };
   },
   'POST /api/champions/start': startMatch,
   'POST /api/champions/turn': playTurn,

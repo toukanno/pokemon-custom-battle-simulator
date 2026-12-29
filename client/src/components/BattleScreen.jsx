@@ -6,10 +6,11 @@ import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import { sound } from '../audio/player';
 import { playTurn } from '../utils/api';
 import BattleFx from '../utils/battleFx';
-import { BOOST_LABELS, PICK_SIZE, activeMember, effectivenessInfo, megaForms } from '../utils/champions';
+import { BOOST_LABELS, activeMembers, effectivenessInfo, megaForms } from '../utils/champions';
 import { arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import { stageImage, stageOf } from '../utils/stages';
+import { styleOf } from '../utils/styles';
 import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
 
@@ -56,10 +57,30 @@ function withoutBlocked(options, { trapped, moves }) {
 
 const prefersStillness = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-function promptFor(match) {
+/** The places of the field that need an order, one after the other. A single battle has one. */
+function placesToOrder(options) {
+  if (!options?.slots) return [0];
+  const places = options.slots.flatMap((slot, place) => (slot ? place : []));
+  // With fewer Pokémon left than empty places, some of those stay empty.
+  return options.type === 'switch' ? places.slice(0, new Set(places.flatMap((place) => options.slots[place].switches)).size) : places;
+}
+
+/** What can be chosen for one place, after what the places before it have taken. */
+function optionsAt(options, place, plan) {
+  if (!options?.slots) return options;
+  const { canMega, canTera, switches, ...slot } = options.slots[place];
+  return {
+    ...slot, type: options.type, switches: switches.filter((index) => !plan.some((action) => action.type === 'switch' && action.index === index)),
+    canMega: canMega && !plan.some(({ mega }) => mega), canTera: plan.some(({ tera }) => tera) ? undefined : canTera,
+  };
+}
+
+function promptFor(match, plan = []) {
   if (match.result) return RESULT_LABELS[match.result.winner];
-  if (match.options.type === 'switch') return match.options.reviving ? '復活させるポケモンを選んでください。' : '次に出すポケモンを選んでください。';
-  return `${activeMember(match.view.player).ja}はどうする？`;
+  const place = placesToOrder(match.options)[plan.length];
+  const options = optionsAt(match.options, place, plan);
+  if (options.type === 'switch') return options.reviving ? '復活させるポケモンを選んでください。' : `${plan.length > 0 ? 'もう1匹、' : ''}次に出すポケモンを選んでください。`;
+  return `${activeMembers(match.view.player)[place].ja}はどうする？`;
 }
 
 export default function BattleScreen({ data, stage, initialMatch, onProgress, onLeave, onEnd }) {
@@ -75,7 +96,9 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
   const [tera, setTera] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const [error, setError] = useState(null);
-  const [blocked, setBlocked] = useState(NOTHING_BLOCKED);
+  const [blocked, setBlocked] = useState([]); // what the server turned down, for each place
+  const [plan, setPlan] = useState([]); // in a double battle, the orders given so far this turn
+  const [aiming, setAiming] = useState(null); // a move that still needs someone to hit
   const [played, setPlayed] = useState(0); // how long showing the turn took
   const respondedAt = useRef(0);
   const releaseWait = useRef(null);
@@ -126,7 +149,8 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
     const giveUp = givingUp.current && !response.result;
     setPanel(giveUp ? 'forfeit' : 'menu');
     givingUp.current = false;
-    setBlocked(NOTHING_BLOCKED);
+    setBlocked([]);
+    setPlan([]);
     setPlayed(Math.min(Date.now() - respondedAt.current, MAX_PLAYBACK));
     setMessage(promptFor(response));
     if (giveUp) setMessage('この対戦をギブアップしますか？');
@@ -157,12 +181,15 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
     };
   }, [show, stop, initialMatch]);
 
+  const { picks, places } = styleOf(match.style);
   // One side is down to its last Pokémon.
-  const tight = [scene.player, scene.opponent].some(({ team }) => team.filter(({ fainted }) => fainted).length >= PICK_SIZE - 1);
+  const tight = [scene.player, scene.opponent].some(({ team }) => team.filter(({ fainted }) => fainted).length >= picks - 1);
   useEffect(() => { sound.play(tight ? 'lastStand' : 'battle'); }, [tight]);
 
   const { clock, result } = match;
-  const options = withoutBlocked(match.options, blocked);
+  const orders = placesToOrder(match.options);
+  const place = orders[plan.length] ?? orders[0];
+  const options = withoutBlocked(optionsAt(match.options, place, plan), blocked[place] ?? NOTHING_BLOCKED);
   const matchLeft = Math.max(0, clock.match - played);
   const { used, expired, readTime } = useDecisionClock({
     limit: phase === 'showing' || result ? null : Math.min(clock.turn, matchLeft),
@@ -184,8 +211,12 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
         onLeave();
         return;
       }
-      const { trapped = false, disabled } = failure.details ?? {};
-      setBlocked((now) => ({ trapped: now.trapped || trapped, moves: disabled ? [...now.moves, disabled] : now.moves }));
+      const { trapped = false, disabled, position = 0 } = failure.details ?? {};
+      setBlocked((now) => {
+        const before = now[position] ?? NOTHING_BLOCKED;
+        return Object.assign([...now], { [position]: { trapped: before.trapped || trapped, moves: disabled ? [...before.moves, disabled] : before.moves } });
+      });
+      setPlan([]);
       setError(failure.message);
       moveFocus.current = true;
       setPhase('choosing');
@@ -202,15 +233,15 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
     moveFocus.current = false;
   }, [phase, panel]);
 
-  function open(next) {
+  function open(next, given = plan) {
     sound.cue({ kind: 'press' });
     moveFocus.current = true;
-    openedAt.current = Date.now();
+    openedAt.current = window.performance.now();
     setPanel(next);
     setMessage({
       fight: '使う技を選んでください。', switch: '交代するポケモンを選んでください。',
-      forfeit: 'この対戦をギブアップしますか？',
-    }[next] ?? promptFor(match));
+      forfeit: 'この対戦をギブアップしますか？', target: 'だれに使いますか？',
+    }[next] ?? promptFor(match, given));
   }
 
   function skip() {
@@ -222,14 +253,41 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
   }
 
   function ignoreDoubleTap(event) {
-    if (Date.now() - openedAt.current < DOUBLE_TAP) event.stopPropagation();
+    if (window.performance.now() - openedAt.current < DOUBLE_TAP) event.stopPropagation();
+  }
+
+  /** Gives one Pokémon its order. The turn is sent once everyone has theirs. */
+  function order(action) {
+    if (places === 1) return act(action);
+    const next = [...plan, action];
+    if (next.length === orders.length) return act({ type: 'pair', actions: match.options.slots.map((_, i) => next[orders.indexOf(i)] ?? null) });
+    goOnWith(next);
+    return undefined;
+  }
+
+  function goOnWith(next) {
+    setPlan(next);
+    setMega(false);
+    setTera(false);
+    open('menu', next);
+  }
+
+  function chooseMove(move) {
+    const action = { type: 'move', move: move.id, mega: mega && Boolean(options.canMega), tera: tera && Boolean(options.canTera) };
+    if (!move.aimed) {
+      order(action);
+      return;
+    }
+    setAiming({ action, places: move.places });
+    open('target');
   }
 
   const visible = phase !== 'choosing' ? phase : result ? 'result' : panel === 'forfeit' ? 'forfeit' : expired ? 'retry'
     : options.type === 'switch' && panel !== 'details' ? 'switch' : panel;
 
   const terrain = scene.fields.find(({ id }) => TERRAINS.includes(id));
-  const own = activeMember(match.view.player);
+  const own = activeMembers(match.view.player)[place];
+  const onField = { player: activeMembers(match.view.player), opponent: activeMembers(match.view.opponent) };
   // テラバースト becomes a move of the Tera type once the change is chosen.
   const typeAfter = (move) => (tera && options.canTera && move.id === 'terablast' ? { ...move, type: options.canTera } : move);
   const megaForm = own && megaForms(data, own.species).find(({ stone }) => stone === own.item)?.form;
@@ -246,12 +304,22 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
       </header>
 
       <div className="arena-frame">
-        <div className={`arena-landscape ${stageOf(stage).dark ? 'dark' : ''}`} style={{ backgroundImage: `url('${stageImage(stage)}')` }}>
+        <div className={`arena-landscape ${stageOf(stage).dark ? 'dark' : ''} ${places > 1 ? 'pair' : ''}`} style={{ backgroundImage: `url('${stageImage(stage)}')` }}>
           <span className="arena-turn">TURN <b>{String(Math.max(1, scene.turn)).padStart(2, '0')}</b></span>
           {scene.weather && <div className="arena-weather" data-weather={scene.weather.id} aria-hidden="true" />}
           {terrain && <div className="arena-terrain" data-terrain={terrain.id} aria-hidden="true" />}
-          <Combatant side={scene.opponent} position="opponent" effect={effect} />
-          <Combatant side={scene.player} position="player" effect={effect} roster={match.view.player.team} />
+          {['opponent', 'player'].map((side) => {
+            const members = (scene[side].shownActives ?? (scene[side].shown ? [scene[side].shown] : activeMembers(scene[side])));
+            return (
+              <section key={side} aria-label={side === 'player' ? '自分のポケモン' : '相手のポケモン'}>
+                {members.map((member, i) => member && <Combatant key={i} member={member} side={side} position={i} effect={effect?.side === side && (effect.position ?? 0) === i ? effect : null} />)}
+                <div className={`arena-huds ${side}`}>
+                  {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'}
+                    party={i === members.findIndex(Boolean) ? partyOf(scene[side], picks, side === 'player' && match.view.player.team) : null} />)}
+                </div>
+              </section>
+            );
+          })}
           <canvas ref={canvas} className="arena-canvas" aria-hidden="true" />
         </div>
         <FieldSummary state={scene} />
@@ -263,6 +331,7 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
             {phase === 'choosing' && !result && clock.idle > 0 && (
               <p className="arena-warning">時間切れのため、自動で行動しました。{options.type === 'move' && '続けてもう一度時間切れになると負けです。'}</p>
             )}
+            {phase === 'choosing' && plan.map((action, i) => <p key={i} className="arena-plan">{describeOrder(action, data, onField, orders[i], match.view.player.team)}</p>)}
             {error && <p className="arena-error" role="alert">{error}</p>}
           </div>
 
@@ -273,6 +342,7 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
                 <button type="button" onClick={() => open('switch')}><CommandIcon name="switch" />ポケモン</button>
                 <button type="button" onClick={() => open('details')}><CommandIcon name="intel" />状況</button>
                 <button type="button" onClick={() => open('forfeit')}><CommandIcon name="leave" />ギブアップ</button>
+                {plan.length > 0 && <BackButton onClick={() => goOnWith([])} />}
               </div>
             )}
             {visible === 'fight' && (
@@ -290,7 +360,7 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
                 <div className={`arena-command-grid ${explaining ? 'explaining' : ''}`}>
                   {options.moves.map((move) => (
                     <MoveButton key={move.id} info={moveInfo(data, move.id)} move={typeAfter(move)} explaining={explaining}
-                      onClick={() => act({ type: 'move', move: move.id, mega: mega && options.canMega, tera: tera && Boolean(options.canTera) })} />
+                      onField={onField} onClick={() => chooseMove(move)} />
                   ))}
                 </div>
                 <div className="arena-command-grid">
@@ -299,11 +369,22 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
                 </div>
               </>
             )}
+            {visible === 'target' && aiming && (
+              <>
+                <div className="arena-command-grid">
+                  {aiming.places.map((target) => (
+                    <TargetButton key={`${target.side}${target.position}`} target={target} member={onField[target.side][target.position]} onClick={() => order({ ...aiming.action, target: { side: target.side, position: target.position } })} />
+                  ))}
+                </div>
+                <BackButton onClick={() => open('fight')} />
+              </>
+            )}
             {visible === 'switch' && (
               <>
-                <Bench data={data} view={match.view} options={options} onPick={(index) => act({ type: 'switch', index })} />
+                <Bench data={data} view={match.view} options={options} onPick={(index) => order({ type: 'switch', index })} />
                 {options.type === 'move' ? <BackButton onClick={() => open('menu')} /> : (
                   <div className="arena-command-grid">
+                    {plan.length > 0 && <BackButton onClick={() => goOnWith([])} />}
                     <button type="button" onClick={() => open('details')}><CommandIcon name="intel" />状況</button>
                     <button type="button" onClick={() => open('forfeit')}><CommandIcon name="leave" />ギブアップ</button>
                   </div>
@@ -349,22 +430,24 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
   );
 }
 
-function Combatant({ side, position, effect, roster }) {
-  const member = side.shown ?? activeMember(side);
-  if (!member) return null;
-  const isPlayer = position === 'player';
-  const percent = Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100));
-  const health = member.level ?? (percent > 50 ? 'high' : percent > 20 ? 'mid' : 'low');
-  const current = effect?.side === position ? effect : null;
-  const boosts = Object.entries(member.boosts);
-  // Only three Pokémon take part. Of the opponent's, just the seen ones are known.
-  const party = isPlayer
-    ? roster.map(({ index }) => (side.team.find((entry, i) => (entry.index ?? i) === index)?.fainted ? 'fainted' : index === side.active ? 'active' : ''))
-    : [0, 1, 2].map((i) => (i < side.team.filter(({ fainted }) => fainted).length ? 'fainted' : '')).reverse();
-  const left = party.filter((state) => state !== 'fainted').length;
+/** A dot for everyone who takes part. Of the opponent's, just the seen ones are known. */
+function partyOf(side, picks, roster) {
+  if (!roster) return Array.from({ length: picks }, (_, i) => (i < side.team.filter(({ fainted }) => fainted).length ? 'fainted' : '')).reverse();
+  return roster.map(({ index }) => (side.team.find((entry, i) => (entry.index ?? i) === index)?.fainted ? 'fainted' : (side.actives ?? [side.active]).includes(index) ? 'active' : ''));
+}
 
+/** An order that was given while the other Pokémon still waits for its own. */
+function describeOrder(action, data, onField, place, team) {
+  const name = onField.player[place]?.ja;
+  if (action.type === 'switch') return `${name ? `${name}：` : ''}${team.find(({ index }) => index === action.index).ja}に交代`;
+  const target = action.target && `${action.target.side === 'player' ? '味方の' : ''}${onField[action.target.side][action.target.position]?.ja}に`;
+  return `${name}：${action.mega ? 'メガシンカして' : action.tera ? 'テラスタルして' : ''}${target ?? ''}${moveInfo(data, action.move).ja}`;
+}
+
+function Combatant({ member, side, position, effect: current }) {
+  const isPlayer = side === 'player';
   return (
-    <section className={`arena-combatant ${position}`} aria-label={isPlayer ? '自分のポケモン' : '相手のポケモン'}>
+    <div className={`arena-combatant ${side} place-${position}`}>
       <div className="arena-platform" aria-hidden="true" />
       <div className={`arena-model ${member.tera && !member.fainted ? 'terastallized' : ''}`} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
         <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-strong={current?.big || current?.strength >= 1.7} data-fainted={member.fainted && current?.kind !== 'faint'}>
@@ -373,43 +456,90 @@ function Combatant({ side, position, effect, roster }) {
         {current?.amount > 0 && <b key={`amount-${current.key}`} className={`arena-pop ${current.kind === 'heal' ? 'heal' : current.critical ? 'critical' : ''}`}>{current.kind === 'heal' ? '+' : '−'}{current.amount}{!isPlayer && '%'}</b>}
         {current?.kind === 'banner' && <b key={`banner-${current.key}`} className={`arena-pop banner ${current.tone}`}>{current.text}</b>}
       </div>
-      <div className="arena-hud">
-        <div className="arena-hud-title">
-          <strong>{member.ja}</strong>
-          {member.tera && <TypeBadge type={member.tera} className="tera-badge" />}
-          <span>{{ M: '♂', F: '♀' }[member.gender] ?? ''}</span>
-        </div>
-        <div className="arena-hp">
-          <span>HP</span>
-          <div className="arena-hp-track" role="progressbar" aria-label={`${member.ja}のHP`} aria-valuenow={Math.ceil(percent)} aria-valuemin={0} aria-valuemax={100}>
-            <div className={`arena-hp-fill ${health}`} style={{ width: `${percent}%` }} />
-          </div>
-        </div>
-        <div className="arena-hud-foot">
-          <div className="arena-party" role="img" aria-label={`残り${left}匹`}>
-            {party.map((state, index) => <span key={index} className={state} />)}
-          </div>
-          {member.status && <span className="arena-status" data-status={member.status}>{statusJa(member.status)}</span>}
-          <span className="arena-hp-number">{isPlayer ? `${member.hp}/${member.maxHp}` : `${Math.ceil(percent)}%`}</span>
-        </div>
-        {boosts.length > 0 && (
-          <ul className="arena-boosts" aria-label="能力変化">
-            {boosts.map(([stat, stages]) => <li key={stat} className={stages > 0 ? 'up' : 'down'}>{BOOST_LABELS[stat]}{stages > 0 ? '+' : ''}{stages}</li>)}
-          </ul>
-        )}
-      </div>
-    </section>
+    </div>
   );
 }
 
-function MoveButton({ info, move, explaining, onClick }) {
+function Hud({ member, isPlayer, party }) {
+  const percent = Math.max(0, Math.min(100, (member.hp / member.maxHp) * 100));
+  const health = member.level ?? (percent > 50 ? 'high' : percent > 20 ? 'mid' : 'low');
+  const boosts = Object.entries(member.boosts);
+  return (
+    <div className={`arena-hud ${member.fainted ? 'fainted' : ''}`}>
+      <div className="arena-hud-title">
+        <strong>{member.ja}</strong>
+        {member.tera && <TypeBadge type={member.tera} className="tera-badge" />}
+        <span>{{ M: '♂', F: '♀' }[member.gender] ?? ''}</span>
+      </div>
+      <div className="arena-hp">
+        <span>HP</span>
+        <div className="arena-hp-track" role="progressbar" aria-label={`${member.ja}のHP`} aria-valuenow={Math.ceil(percent)} aria-valuemin={0} aria-valuemax={100}>
+          <div className={`arena-hp-fill ${health}`} style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+      <div className="arena-hud-foot">
+        {party && (
+          <div className="arena-party" role="img" aria-label={`残り${party.filter((state) => state !== 'fainted').length}匹`}>
+            {party.map((state, index) => <span key={index} className={state} />)}
+          </div>
+        )}
+        {member.status && <span className="arena-status" data-status={member.status}>{statusJa(member.status)}</span>}
+        <span className="arena-hp-number">{isPlayer ? `${member.hp}/${member.maxHp}` : `${Math.ceil(percent)}%`}</span>
+      </div>
+      {boosts.length > 0 && (
+        <ul className="arena-boosts" aria-label="能力変化">
+          {boosts.map(([stat, stages]) => <li key={stat} className={stages > 0 ? 'up' : 'down'}>{BOOST_LABELS[stat]}{stages > 0 ? '+' : ''}{stages}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Matchup({ effectiveness }) {
+  const matchup = effectivenessInfo(effectiveness);
+  return <span className={`arena-matchup ${matchup?.tone ?? ''}`}>{matchup ? <><span aria-hidden="true">{matchup.mark}</span> {matchup.label}</> : categoryJa('status')}</span>;
+}
+
+/** How a move does against each of the two opponents, and whether it hits the ally as well. */
+function PairMatchup({ move, onField }) {
+  const foes = move.places.filter(({ side }) => side === 'opponent');
+  const ally = !move.aimed && move.places.find(({ side, effectiveness }) => side === 'player' && effectiveness > 0);
+  if (foes.every(({ effectiveness }) => typeof effectiveness !== 'number')) return <Matchup effectiveness={null} />;
+  return (
+    <span className="arena-matchups">
+      {foes.map(({ position, effectiveness }) => {
+        const matchup = effectivenessInfo(effectiveness);
+        return (
+          <span key={position} className={`arena-matchup ${matchup?.tone ?? ''}`} title={`${onField.opponent[position]?.ja}に${matchup?.label}`}>
+            <span aria-hidden="true">{matchup?.mark}</span><span className="visually-hidden">{onField.opponent[position]?.ja}に{matchup?.label}</span>
+          </span>
+        );
+      })}
+      {ally && <span className="arena-matchup ally">味方にも</span>}
+    </span>
+  );
+}
+
+function TargetButton({ target, member, onClick }) {
+  return (
+    <button type="button" className={`arena-target ${target.side}`} onClick={onClick}>
+      <PokemonSprite sprite={member.sprite} size={44} />
+      <span className="arena-bench-text">
+        <small>{target.side === 'player' ? '味方' : '相手'}</small>
+        <strong>{member.ja}</strong>
+      </span>
+      {typeof target.effectiveness === 'number' && <Matchup effectiveness={target.effectiveness} />}
+    </button>
+  );
+}
+
+function MoveButton({ info, move, onField, explaining, onClick }) {
   if (info.plain) return <button type="button" onClick={onClick}>{info.ja}</button>;
-  const matchup = effectivenessInfo(move.effectiveness);
   const type = move.type ?? info.type; // abilities, forms and the weather can change it
   return (
     <button type="button" className="arena-move" style={{ '--move-color': TYPE_COLORS[type] }} disabled={move.disabled} onClick={onClick}>
       <strong>{info.ja}</strong>
-      <span className={`arena-matchup ${matchup?.tone ?? ''}`}>{matchup ? <><span aria-hidden="true">{matchup.mark}</span> {matchup.label}</> : categoryJa('status')}</span>
+      {move.places ? <PairMatchup move={move} onField={onField} /> : <Matchup effectiveness={move.effectiveness} />}
       <small className="arena-move-info">
         <span>{typeJa(type)}</span>
         {info.category !== 'status' && <span>{categoryJa(info.category)}</span>}
@@ -427,7 +557,7 @@ function Bench({ data, view, options, onPick }) {
     <div className="arena-roster">
       {options.trapped && <p className="arena-note">今は交代できません。</p>}
       {view.player.team.map((member) => {
-        const active = member.index === view.player.active && !member.fainted;
+        const active = (view.player.actives ?? [view.player.active]).includes(member.index) && !member.fainted;
         const item = data.items[member.item];
         return (
           <button type="button" key={member.index} disabled={!options.switches.includes(member.index)} onClick={() => onPick(member.index)}>
