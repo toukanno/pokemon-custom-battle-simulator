@@ -36,6 +36,8 @@ export async function loadData(pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
 export const fetchRandomTeam = async (pool, style) => (await post('/api/champions/random-team', { pool, style })).team;
 /** Without `opponentTeam` the CPU gets a team of its own. */
 export const startMatch = (team, { difficulty, pool, style, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, opponentTeam });
+/** The match of the day, the same for everybody: { date, team, match }. */
+export const startDaily = () => post('/api/champions/daily', {});
 /** A match after its first `step` decisions, and what the last of them led to. */
 export const fetchReview = (battleId, step) => post('/api/champions/review', { battleId, step });
 /** Lets the CPU play a team against others, itself on both sides. */

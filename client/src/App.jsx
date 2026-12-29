@@ -5,6 +5,7 @@ import ChallengeCard from './components/ChallengeCard';
 import ChallengeResult from './components/ChallengeResult';
 import ChoiceRow from './components/ChoiceRow';
 import CpuTeamPicker from './components/CpuTeamPicker';
+import DailyCard from './components/DailyCard';
 import PastMatches from './components/PastMatches';
 import QuizCard from './components/QuizCard';
 import QuizScreen from './components/QuizScreen';
@@ -19,13 +20,13 @@ import TeamTrial from './components/TeamTrial';
 import TeamText from './components/TeamText';
 import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
-import { fetchRandomTeam, fetchReview, loadData, loadScenes, playTurn, startMatch, startShared } from './utils/api';
+import { fetchRandomTeam, fetchReview, loadData, loadScenes, playTurn, startDaily, startMatch, startShared } from './utils/api';
 import { beatenIn, levelAfter } from './utils/challenge';
 import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
 import { DEFAULT_POOL, POOLS } from './utils/pools';
-import { TEAM_SLOTS, forgetMatch, readChallenge, readMatch, readPast, readPool, readQuiz, readRival, readStage, readStyle, readTeams, storeChallenge, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
-import { drawStage } from './utils/stages';
+import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readMatch, readPast, readPool, readQuiz, readRival, readStage, readStyle, readTeams, storeChallenge, storeDaily, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
+import { drawStage, stageOfDay } from './utils/stages';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
 const RIVALS = [
@@ -67,6 +68,8 @@ export default function App() {
   // The run of wins with a borrowed team: { run: { wins, team, pool, style }, best }.
   const [challenge, setChallenge] = useState(readChallenge);
   const [quiz, setQuiz] = useState(readQuiz);
+  // The matches of the day, by date.
+  const [days, setDays] = useState(readDaily);
   const [scenes, setScenes] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -197,7 +200,7 @@ export default function App() {
     setMatchData(await loadData(saved.match.pool).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); }));
     matchId.current = saved.id;
     setMatch(saved.match);
-    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null, ...(saved.match.challenge && { challenge: true }) });
+    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null, ...(saved.match.challenge && { challenge: true }), ...(saved.match.daily && { daily: saved.match.daily }) });
     setMatchTeam(saved.team);
     show(saved.match.options?.type === 'select' ? 'selection' : 'battle');
     setSaved(null);
@@ -222,6 +225,7 @@ export default function App() {
       const wins = challenge.run.wins + (result.winner === 'player' ? 1 : 0);
       updateChallenge({ run: result.winner === 'opponent' ? null : { ...challenge.run, wins }, best: Math.max(challenge.best, wins), last: wins });
     }
+    if (setting.daily) setDays(storeDaily(setting.daily, { winner: result.winner, turn: view.turn, left: styleOf(as).picks - view.player.team.filter(({ fainted }) => fainted).length }));
     show('result');
   }
 
@@ -275,11 +279,15 @@ export default function App() {
     show('battle');
   }
 
+  /** A match that isn't over yet is only given up on the second press. */
+  function warnOnce() {
+    if (!saved || warned) return;
+    setWarned(true);
+    throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
+  }
+
   async function open(chosen, { level = difficulty, from = pool, as = style, against = teams[cpuSlot]?.length >= min ? teams[cpuSlot] : null, inChallenge = false, who = inChallenge ? 'cpu' : rival } = {}) {
-    if (who === 'cpu' && saved && !warned) {
-      setWarned(true);
-      throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
-    }
+    if (who === 'cpu') warnOnce();
     if (who === 'person') {
       const second = against ?? await fetchRandomTeam(from, as);
       const start = await startShared(chosen, { pool: from, style: as, opponentTeam: second });
@@ -291,15 +299,24 @@ export default function App() {
       return;
     }
     const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, opponentTeam: against ?? undefined });
+    await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: against, ...(inChallenge && { challenge: true }) });
+  }
+
+  /** Opens the selection of a match that was just made. */
+  async function enter(response, chosen, around) {
     matchId.current = `${Date.now()}-${Math.random()}`;
-    const around = { stage: drawStage(stageChoice, setting.stage), cpuTeam: against, ...(inChallenge && { challenge: true }) };
     setSetting(around);
     follow(response, chosen, around);
     setMatchTeam(chosen);
-    setMatchData(await loadData(from));
+    setMatchData(await loadData(response.pool));
     setSaved(null);
     show('selection');
   }
+  const playDaily = () => run(async () => {
+    warnOnce();
+    const { date, team: borrowed, match: response } = await startDaily();
+    await enter(response, borrowed, { stage: stageOfDay(date), cpuTeam: null, daily: date });
+  });
   const begin = (chosen, options) => run(() => open(chosen, options));
   const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style)));
   // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
@@ -352,6 +369,7 @@ export default function App() {
             </section>
           )}
           <div className="setup-extras">
+            <DailyCard days={days} onPlay={playDaily} busy={busy} />
             <ChallengeCard data={data} challenge={challenge} busy={busy} onStart={startChallenge} onGoOn={() => nextInChallenge(challenge.run.team)} onStop={() => updateChallenge({ run: null, best: challenge.best })} />
             <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
           </div>
@@ -403,7 +421,7 @@ export default function App() {
       )}
 
       {screen === 'result' && !setting.challenge && (
-        <ResultScreen match={match} shared={Boolean(setting.shared)} busy={busy} onWatch={() => watch(past[0])} onRematch={() => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu' })} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} busy={busy} onWatch={() => watch(past[0])} onRematch={() => (setting.daily ? playDaily() : begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu' }))} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );

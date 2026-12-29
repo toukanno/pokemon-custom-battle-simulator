@@ -155,7 +155,7 @@
 .team-text-buttons button:disabled { opacity: .55; }
 
 /* ---- Other ways to play ---- */
-.setup-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.setup-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; margin-bottom: 24px; }
 .challenge-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 16px 20px; border-radius: var(--radius-l); background: var(--surface); }
 .challenge-card > div:first-child { flex: 1 1 260px; }
 .challenge-card h3 { font-size: var(--size-m); }
@@ -198,6 +198,9 @@
 .trial-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent-line); }
 .trial-bar.lose i { background: var(--danger); }
 
+.result-daily { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 4px 0 12px; }
+.result-daily p { margin: 0; }
+
 .quiz-answers { display: grid; gap: 4px; width: min(100%, 560px); margin: 8px 0; padding: 14px 16px; border-radius: var(--radius-l); background: var(--surface); list-style: none; text-align: left; }
 .quiz-answers li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 3em; align-items: center; gap: 12px; padding: 7px 10px; border-radius: var(--radius-s); font-size: var(--size-s); }
 .quiz-answers li.chosen { background: var(--accent-soft); }
@@ -234,7 +237,7 @@
   .setup-intro .quick-match { width: 100%; }
   .setup-resume, .setup-extras { margin-bottom: 12px; }
   .setup-resume, .challenge-card { padding: 12px 14px; }
-  .setup-extras { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .setup-extras { gap: 8px; }
   .trial-result li { grid-template-columns: 36px minmax(0, 7em) minmax(0, 1fr) 6.6em; gap: 6px; font-size: .78rem; }
   .recruit-sides { grid-template-columns: minmax(0, 1fr); }
   .recruit-sides section { padding: 10px; }

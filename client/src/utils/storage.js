@@ -107,6 +107,21 @@ export function readQuiz() {
 }
 export const storeQuiz = (answers) => write(QUIZ, answers);
 
+const DAILY = 'champions-daily';
+const DAYS_KEPT = 60;
+
+/** How the matches of the day went, only the first try of each: { [date]: { winner, turn, left } }. */
+export function readDaily() {
+  const saved = read(DAILY);
+  return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+}
+export function storeDaily(date, result) {
+  const kept = Object.entries({ [date]: result, ...readDaily() }).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, DAYS_KEPT);
+  const days = Object.fromEntries(kept);
+  write(DAILY, days);
+  return days;
+}
+
 const CHALLENGE = 'champions-challenge';
 
 /** The run of wins that is going on, if any, and the longest so far. */

@@ -1,3 +1,5 @@
+import CopyButton from './CopyButton';
+import { describeDay } from '../utils/daily';
 import { difficultyJa } from '../utils/difficulty';
 import { styleOf } from '../utils/styles';
 
@@ -15,7 +17,7 @@ const REASONS = {
 
 const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length;
 
-export default function ResultScreen({ match, shared = false, onRematch, onWatch, onReturnToSetup, busy }) {
+export default function ResultScreen({ match, shared = false, daily = null, days = {}, onRematch, onWatch, onReturnToSetup, busy }) {
   const { result, view, difficulty } = match;
   const { picks } = styleOf(match.style);
   const outcome = shared && result.winner !== 'draw' ? { title: `${result.winner === 'player' ? '1人目' : '2人目'}の勝ち！`, style: 'win' } : RESULTS[result.winner];
@@ -30,6 +32,12 @@ export default function ResultScreen({ match, shared = false, onRematch, onWatch
         <p>{shared ? '1人目' : '自分'}の残り <strong>{picks - faintedCount(view.player)} 匹</strong></p>
         <p>{shared ? '2人目' : '相手'}の残り <strong>{picks - faintedCount(view.opponent)} 匹</strong></p>
       </div>
+      {daily && days[daily] && (
+        <div className="result-daily">
+          <p>今日の一戦の記録：{describeDay(daily, days[daily], days).split('\n')[0].replace('今日の一戦 ', '')}</p>
+          <CopyButton read={() => describeDay(daily, days[daily], days)}>結果をコピー</CopyButton>
+        </div>
+      )}
       <button type="button" className="play-again-btn" disabled={busy} onClick={onRematch}>
         {busy ? '対戦を準備中…' : '同じチームでもう一度'}
       </button>
