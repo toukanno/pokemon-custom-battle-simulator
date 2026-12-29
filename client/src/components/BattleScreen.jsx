@@ -216,7 +216,15 @@ export default function BattleScreen({ data, stage, initialMatch, onProgress, on
         const before = now[position] ?? NOTHING_BLOCKED;
         return Object.assign([...now], { [position]: { trapped: before.trapped || trapped, moves: disabled ? [...before.moves, disabled] : before.moves } });
       });
-      setPlan([]);
+      if (action.type === 'pair') {
+        // The orders are given again from the first Pokémon, with nothing left over from the second.
+        setPlan([]);
+        setAiming(null);
+        setMega(false);
+        setTera(false);
+        setPanel('menu');
+        setMessage(promptFor(match));
+      }
       setError(failure.message);
       moveFocus.current = true;
       setPhase('choosing');
