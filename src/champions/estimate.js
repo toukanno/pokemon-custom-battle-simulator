@@ -141,7 +141,7 @@ function estimate(moveId, attacker, defender, state) {
   if (attacker.ability === 'hadronengine' && hasField(state, 'electricterrain') && !physical) attack *= 4 / 3;
   if (defender.ability === RUIN[attackStat] && attacker.ability !== defender.ability) attack *= 0.75;
   if (attacker.ability === RUIN[defenseStat] && defender.ability !== attacker.ability) defense *= 0.75;
-  if (defender.item === 'eviolite') defense *= 1.5;
+  if (defender.item === 'eviolite' && dex.species.get(defender.species).nfe) defense *= 1.5;
   if (defender.item === 'assaultvest' && defenseStat === 'spd') defense *= 1.5;
   if (defenderAbility === 'furcoat' && physical) defense *= 2;
   if (defenderAbility === 'marvelscale' && defender.status && physical) defense *= 1.5;

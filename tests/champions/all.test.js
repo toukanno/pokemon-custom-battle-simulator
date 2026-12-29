@@ -125,6 +125,8 @@ test('the CPU’s estimate knows Tera types and しんかのきせき', () => {
   const calm = { weather: null, fields: [] };
   const plain = estimate('earthquake', me, wall, calm);
   expect(estimate('earthquake', me, { ...wall, item: 'eviolite' }, calm)).toBeLessThan(plain * 0.7);
+  // It does nothing for a Pokémon that has no stage left to grow into.
+  expect(estimate('earthquake', me, { ...wall, species: 'snorlax', item: 'eviolite' }, calm)).toBeCloseTo(plain);
   const ground = { ...me, tera: 'ground', baseTypes: me.types, types: ['ground'] };
   const fire = { ...me, tera: 'fire', baseTypes: me.types, types: ['fire'] };
   expect(estimate('earthquake', ground, wall, calm) / plain).toBeCloseTo(4 / 3);
