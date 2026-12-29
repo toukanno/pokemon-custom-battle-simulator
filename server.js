@@ -1,7 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildCatalog, buildBattlePreview, buildTurnSimulation, routeApi } = require('./src/battleApi');
+const { routeApi } = require('./src/battleApi');
 
 const DIST_DIR = path.join(__dirname, 'client', 'dist');
 const MAX_BODY_LENGTH = 1_000_000;
@@ -103,4 +103,4 @@ if (require.main === module) {
   startServer();
 }
 
-module.exports = { buildCatalog, buildBattlePreview, buildTurnSimulation, createServer, startServer };
+module.exports = { createServer, startServer };
