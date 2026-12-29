@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import BattleDetails, { FieldSummary } from './BattleDetails';
 import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
+import { sound } from '../audio/player';
 import { playTurn } from '../utils/api';
 import BattleFx from '../utils/battleFx';
-import { BOOST_LABELS, activeMember, effectivenessInfo, megaForms } from '../utils/champions';
+import { BOOST_LABELS, PICK_SIZE, activeMember, effectivenessInfo, megaForms } from '../utils/champions';
 import { arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import TYPE_COLORS from '../utils/typeColors';
@@ -100,6 +101,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
         setEffect(cue.kind && { ...cue, key: `${response.revision}-${index}` });
         if (event.type !== 'turn') setMessage(event.text);
         if (!still) fx.current?.play(cue);
+        sound.cue(cue);
         if (cue.kind === 'mega' && !still) {
           await wait(MEGA_REVEAL, releaseWait);
           if (!current()) return;
@@ -145,6 +147,10 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     };
   }, [show, stop, initialMatch]);
 
+  // One side is down to its last Pokémon.
+  const tight = [scene.player, scene.opponent].some(({ team }) => team.filter(({ fainted }) => fainted).length >= PICK_SIZE - 1);
+  useEffect(() => { sound.play(tight ? 'lastStand' : 'battle'); }, [tight]);
+
   const { clock, result } = match;
   const options = withoutBlocked(match.options, blocked);
   const matchLeft = Math.max(0, clock.match - played);
@@ -187,6 +193,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   }, [phase, panel]);
 
   function open(next) {
+    sound.cue({ kind: 'press' });
     moveFocus.current = true;
     openedAt.current = Date.now();
     setPanel(next);
@@ -200,6 +207,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
     fastForward.current = true;
     setSkipped(true);
     fx.current?.clear();
+    sound.hush();
     releaseWait.current?.();
   }
 
@@ -220,7 +228,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
         <h2>海風アリーナ</h2>
         <div className="arena-clocks">
           {matchLeft - used <= SHOW_MATCH_TIME && !result && <Countdown label="試合" ms={matchLeft - used} urgentBelow={60_000} />}
-          {phase !== 'showing' && !result && <Countdown label="選択" ms={Math.min(clock.turn, matchLeft) - used} />}
+          {phase !== 'showing' && !result && <Countdown label="選択" ms={Math.min(clock.turn, matchLeft) - used} ticking />}
           <Countdown label="持ち時間" ms={clock.player - used} urgentBelow={45_000} />
         </div>
       </header>

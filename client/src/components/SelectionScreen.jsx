@@ -11,7 +11,7 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
   const onExpire = useRef(null);
   const limit = match.limits.selection;
   const { used, expired, readTime } = useDecisionClock({ limit, decision: match.battleId, paused: busy, onExpire });
-  const countdown = <Countdown label="残り" ms={limit - used} />;
+  const countdown = <Countdown label="残り" ms={limit - used} ticking />;
   const locked = busy || expired;
   useEffect(() => { onExpire.current = (ms) => onDecide({ type: 'timeout', order, ms }); });
   const { player, opponent } = match.view;
