@@ -48,6 +48,12 @@ export function storeTeam(slot, team, pool = DEFAULT_POOL) {
   write(teamsKey(pool), { selected: slot, teams: teams.map((entry, index) => (index === slot ? team : entry)) });
 }
 
+/** Saves several slots at once: [{ slot, team }]. */
+export function storeTeams(entries, pool = DEFAULT_POOL) {
+  const saved = readTeams(pool);
+  write(teamsKey(pool), { ...saved, teams: saved.teams.map((team, index) => entries.findLast(({ slot }) => slot === index)?.team ?? team) });
+}
+
 export const storeSelected = (selected, pool = DEFAULT_POOL) => write(teamsKey(pool), { ...readTeams(pool), selected });
 
 export function readPool() {

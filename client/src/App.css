@@ -262,6 +262,17 @@ main:focus, .editor-panel:focus { outline: none; }
 .difficulty-picker strong { display: block; }
 .difficulty-picker small { display: block; color: var(--text-secondary); }
 
+.cpu-team { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; color: var(--accent); font-weight: 700; }
+.cpu-team select { flex: 0 1 320px; min-width: 0; min-height: 42px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font-size: 1rem; }
+
+.team-text { margin-top: 14px; padding: 4px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); }
+.team-text summary { padding: 10px 0; color: var(--accent); font-weight: 700; cursor: pointer; }
+.team-text p { margin: 0 0 8px; color: var(--text-secondary); font-size: .84rem; overflow-wrap: anywhere; }
+.team-text textarea { display: block; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font: 16px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+.team-text-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.team-text-buttons button { min-height: 42px; padding: 0 1em; border: 1px solid #6c8c74; border-radius: 4px; background: #334b3d; color: #e6f0dc; font-weight: 600; }
+.team-text-buttons button:disabled { opacity: .55; }
+
 .stage-picker { margin: 0 0 14px; min-width: 0; border: 0; }
 .stage-picker legend { margin-bottom: 6px; color: var(--accent); font-weight: 700; }
 .stage-picker div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }

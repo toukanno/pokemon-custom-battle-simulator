@@ -32,5 +32,6 @@ export async function loadData(pool = DEFAULT_POOL) {
 }
 
 export const fetchRandomTeam = async (pool) => (await post('/api/champions/random-team', { pool })).team;
-export const startMatch = (team, difficulty, pool) => post('/api/champions/start', { team, difficulty, pool });
+/** Without `opponentTeam` the CPU gets a team of its own. */
+export const startMatch = (team, difficulty, pool, opponentTeam) => post('/api/champions/start', { team, difficulty, pool, opponentTeam });
 export const playTurn = (battleId, action) => post('/api/champions/turn', { battleId, action });

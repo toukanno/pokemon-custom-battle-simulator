@@ -143,19 +143,22 @@ test('the client merges the data and keeps its teams like the server expects', (
     const { cleanTeam, createMember, calculateStats } = await import(${url('champions.js')});
     const storage = await import(${url('storage.js')});
     const { TERA_TYPES } = await import(${url('ja.js')});
+    const { readTeamText, teamToText } = await import(${url('teamText.js')});
     const load = (name) => JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions'))} + '/' + name));
     const all = mergeData(load('data.json'), load('data-all.json'));
     const team = ['shedinja', 'porygon2', 'charizard', 'ogerponwellspring'].reduce((sum, id) => [...sum, createMember(all, id, sum)], []);
+    const unread = Object.keys(all.species).filter((id) => { const [one] = [[createMember(all, id, [])]]; const read = readTeamText(all, teamToText(all, one)); return JSON.stringify(read.teams?.[0].team) !== JSON.stringify(cleanTeam(all, one)) || read.changes.length > 0; });
     storage.storeTeam(0, [{ species: 'garchomp' }]);
     const first = storage.readTeams('all').teams[0];
     storage.storeTeam(0, team, 'all');
     process.stdout.write(JSON.stringify({
-      all, team, first, types: TERA_TYPES, own: storage.readTeams().teams[0], other: storage.readTeams('all').teams[0].length,
+      all, team, first, unread, types: TERA_TYPES, own: storage.readTeams().teams[0], other: storage.readTeams('all').teams[0].length,
       cleaned: cleanTeam(all, [{ ...team[0], tera: 'sound' }, { ...team[3], tera: 'fire', item: 'leftovers' }]), hp: calculateStats(all.species.shedinja.stats, { hp: 32 }, 'hardy').hp,
     }));`;
   const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { maxBuffer: 2 ** 26 }));
   expect(result.all).toEqual(JSON.parse(JSON.stringify(all)));
   expect(checkTeam(result.team, 'all').errors).toBeUndefined();
+  expect(result.unread).toEqual([]);
   expect(result).toMatchObject({ first: [{ species: 'garchomp' }], own: [{ species: 'garchomp' }], other: 4, hp: 1, types: TERA_TYPES });
   expect(result.cleaned).toMatchObject([{ tera: all.tera.shedinja }, { tera: 'water', item: 'wellspringmask' }]);
 });
