@@ -26,8 +26,8 @@ function checkMember(input, pool) {
   if (input.item !== null && input.item !== undefined && !has(data.items, input.item)) return fail('この持ち物は使えません。');
   if (typeof input.nature !== 'string' || !dex.natures.get(input.nature).exists) return fail('性格が正しくありません。');
   // Some forms exist only with their item, which nothing else can use.
-  const { user } = data.items[input.item] ?? {};
-  if ((species.items && !species.items.includes(input.item)) || (user && user !== input.species)) return fail('この持ち物では使えません。');
+  const { users } = data.items[input.item] ?? {};
+  if ((species.items && !species.items.includes(input.item)) || (users && !users.includes(input.species))) return fail('この持ち物では使えません。');
   const { moves } = input;
   if (!Array.isArray(moves) || moves.length < 1 || moves.length > 4 || new Set(moves).size !== moves.length) {
     return fail('技は1〜4個で、重複なしにしてください。');

@@ -17,6 +17,7 @@ const TYPE_COLORS = {
   dark: '#705746',
   steel: '#B7B7CE',
   fairy: '#D685AD',
+  stellar: '#4FA7A0',
 };
 
 export default TYPE_COLORS;

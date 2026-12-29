@@ -53,6 +53,11 @@ export function soundsFor(cue) {
     return [layer('sawtooth', 130, 520, 0.9, 0.18), layer('sine', 260, 1560, 0.9, 0.22), layer('noise', 900, 6000, 0.9, 0.2),
       ...[392, 494, 587, 784, 988].map((pitch) => layer('sawtooth', pitch, pitch, 0.8, 0.12, 0.9)), layer('sine', 85, 32, 0.8, 0.8, 0.9), layer('noise', 5200, 1200, 0.6, 0.4, 0.9)];
   }
+  if (kind === 'tera') {
+    // Crystal closing in, then breaking open into a bright chord.
+    return [...[1319, 1568, 1760, 2093, 2349, 2637].map((pitch, i) => layer('sine', pitch, pitch * 1.02, 0.3, 0.2, i * 0.13)), layer('noise', 3000, 9000, 0.85, 0.16), layer('triangle', 110, 220, 0.9, 0.3),
+      ...[523, 659, 784, 1175].map((pitch) => layer('triangle', pitch, pitch, 0.9, 0.2, 0.9)), layer('noise', 8000, 2600, 0.4, 0.45, 0.9), layer('sine', 95, 36, 0.7, 0.75, 0.9)];
+  }
   if (kind === 'switch' || kind === 'form') return [layer('sine', 380, 1140, 0.16, 0.3), layer('noise', 2600, 5200, 0.2, 0.2, 0.05), layer('sine', 1140, 760, 0.18, 0.2, 0.14)];
   if (kind === 'heal') return chime([659, 784, 988, 1319], 'sine', 0.07, 0.3, 0.24);
   if (kind === 'raise') return chime([440, 554, 659], 'square', 0.07, 0.14, 0.13);

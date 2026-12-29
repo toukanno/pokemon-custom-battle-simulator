@@ -8,10 +8,13 @@ const total = (species) => species.stats.reduce((sum, value) => sum + value, 0);
 export default function SpeciesPicker({ data, team, onPick }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
-  const [sort, setSort] = useState('number');
+  // With every Pokémon to choose from, those that are used in battle come first.
+  const [sort, setSort] = useState(data.rank ? 'usage' : 'number');
+  const [everyone, setEveryone] = useState(false);
   const [megaOnly, setMegaOnly] = useState(false);
 
   const megaSpecies = useMemo(() => new Set(Object.values(data.items).flatMap(({ mega }) => Object.keys(mega ?? {}))), [data]);
+  const places = useMemo(() => new Map((data.rank ?? []).map((id, index) => [id, index])), [data]);
   const numbers = new Set(team.map(({ species }) => data.species[species].num));
   const full = team.length >= 6;
 
@@ -25,12 +28,16 @@ export default function SpeciesPicker({ data, team, onPick }) {
     const list = Object.entries(data.species).filter(([id, species]) =>
       (!query || searchKey(species.ja).includes(query) || species.name.toLowerCase().includes(query) || has(id, species)) &&
       (!type || species.types.includes(type)) && (!megaOnly || megaSpecies.has(id)));
-    if (sort === 'total') list.sort(([, a], [, b]) => total(b) - total(a));
+    if (sort === 'usage') list.sort(([a, one], [b, two]) => (places.get(a) ?? places.size) - (places.get(b) ?? places.size) || one.num - two.num);
+    else if (sort === 'total') list.sort(([, a], [, b]) => total(b) - total(a));
     else if (sort === 'speed') list.sort(([, a], [, b]) => b.stats[5] - a.stats[5]);
     else if (sort === 'name') list.sort(([, a], [, b]) => a.ja.localeCompare(b.ja, 'ja'));
     else list.sort(([, a], [, b]) => a.num - b.num);
     return list;
-  }, [data, search, type, sort, megaOnly, megaSpecies]);
+  }, [data, search, type, sort, megaOnly, megaSpecies, places]);
+  // The rest is a search or a press away: over a thousand cards at once help nobody.
+  const searching = search.trim() !== '' || type !== '' || megaOnly;
+  const shown = places.size === 0 || searching || everyone ? entries : entries.filter(([id]) => places.has(id));
 
   return (
     <section className="species-picker" aria-label="ポケモンを選ぶ">
@@ -42,6 +49,7 @@ export default function SpeciesPicker({ data, team, onPick }) {
           {TYPES.map((id) => <option key={id} value={id}>{typeJa(id)}</option>)}
         </select>
         <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
+          {data.rank && <option value="usage">よく使われる順</option>}
           <option value="number">図鑑順</option>
           <option value="name">名前順</option>
           <option value="total">種族値合計順</option>
@@ -52,9 +60,9 @@ export default function SpeciesPicker({ data, team, onPick }) {
           メガシンカできる
         </label>
       </div>
-      <p className="picker-count" role="status">{entries.length}匹</p>
+      <p className="picker-count" role="status">{shown.length < entries.length ? `対戦でよく使われる${shown.length}匹。ほかの${entries.length - shown.length}匹は検索で` : `${entries.length}匹`}</p>
       <div className="species-grid">
-        {entries.map(([id, species]) => {
+        {shown.map(([id, species]) => {
           const taken = numbers.has(species.num);
           return (
             <button type="button" key={id} className="species-card" disabled={full || taken} onClick={() => onPick(id)}>
@@ -67,6 +75,7 @@ export default function SpeciesPicker({ data, team, onPick }) {
             </button>
           );
         })}
+        {shown.length < entries.length && <button type="button" className="show-everyone" onClick={() => setEveryone(true)}>全部の{entries.length}匹を表示</button>}
         {entries.length === 0 && <p className="picker-empty">当てはまるポケモンがいません。</p>}
       </div>
     </section>

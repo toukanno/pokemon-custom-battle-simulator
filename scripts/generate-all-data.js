@@ -44,6 +44,11 @@ const SPRITES = {
   miniormeteor: 'miniorredmeteor', minior: 'miniorred',
 };
 
+// Items that do nothing for anyone else.
+const ONE_USE = {
+  blueorb: ['kyogre'], redorb: ['groudon'], adamantorb: ['dialga'], lustrousorb: ['palkia'], griseousorb: ['giratina'], souldew: ['latios', 'latias'],
+};
+
 const LEFT_OUT_MOVES = new Set(['frustration', 'sketch']);
 const SKETCHED = (move) => !move.flags.nosketch && !['struggle', 'hiddenpower', 'return'].includes(move.id);
 
@@ -144,8 +149,9 @@ function generate(csvDirectory) {
       ...(needs.length > 0 && { items: needs.slice(0, 1) }),
       ...(species.requiredTeraType && { tera: species.requiredTeraType.toLowerCase() }),
     };
-    for (const id of needs.slice(0, 1)) extra.items[id].user = species.id;
+    for (const id of needs.slice(0, 1)) extra.items[id].users = [species.id];
   }
+  for (const [id, users] of Object.entries(ONE_USE)) extra.items[id].users = users;
   // Forms that such a Pokémon takes in battle, for their names and pictures.
   for (const species of dex.species.all()) {
     if (!species.battleOnly && species.forme !== 'Primal') continue;

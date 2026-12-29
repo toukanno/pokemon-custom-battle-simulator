@@ -86,6 +86,8 @@
 .species-text small, .picker-count { color: var(--text-secondary); font-size: .74rem; }
 .species-card .type-badges { margin: 0; }
 .picker-count { margin: -6px 0 8px; }
+.show-everyone { grid-column: 1 / -1; min-height: 48px; border: 1px dashed #6c8c74; border-radius: 5px; background: none; color: var(--text-primary); font-weight: 600; }
+.show-everyone:hover { background: var(--bg-card-hover); }
 .picker-empty { padding: 20px 0; color: var(--text-secondary); }
 .filter-check { display: inline-flex; align-items: center; gap: .4em; min-height: 40px; color: var(--text-secondary); font-size: .88rem; }
 .filter-check input { width: 18px; height: 18px; accent-color: var(--accent); }

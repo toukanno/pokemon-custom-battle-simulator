@@ -1,3 +1,5 @@
+import { DEFAULT_POOL, POOLS } from './pools.js';
+
 // Private browsing can refuse storage. Everything still works for that visit.
 
 function read(key) {
@@ -18,6 +20,9 @@ function write(key, value) {
 }
 
 const TEAMS = 'champions-teams';
+const POOL = 'champions-pool';
+// Each pool has its own teams, so nothing is lost by going from one to the other.
+const teamsKey = (pool) => (pool === DEFAULT_POOL ? TEAMS : `${TEAMS}-${pool}`);
 const MATCH = 'champions-match';
 const MATCH_VERSION = 1; // raise it when a response changes in a way the screens can't show
 const ONLY_TEAM = 'champions-team'; // from before there were several
@@ -25,8 +30,9 @@ const ONLY_TEAM = 'champions-team'; // from before there were several
 export const TEAM_SLOTS = 6;
 
 /** The saved teams, one per slot, and which one was open. They still need checking. */
-export function readTeams() {
-  const saved = read(TEAMS) ?? { teams: [read(ONLY_TEAM)] };
+export function readTeams(pool = DEFAULT_POOL) {
+  // The other pool starts from the same teams: everything in them can be used there too.
+  const saved = read(teamsKey(pool)) ?? read(TEAMS) ?? { teams: [read(ONLY_TEAM)] };
   const teams = Array.isArray(saved.teams) ? saved.teams : [];
   return {
     selected: Number.isInteger(saved.selected) && saved.selected >= 0 && saved.selected < TEAM_SLOTS ? saved.selected : 0,
@@ -35,16 +41,22 @@ export function readTeams() {
 }
 
 /** Saves one slot. The others are read again first, because another tab may have changed them. */
-export function storeTeam(slot, team) {
-  const { teams } = readTeams();
-  write(TEAMS, { selected: slot, teams: teams.map((entry, index) => (index === slot ? team : entry)) });
+export function storeTeam(slot, team, pool = DEFAULT_POOL) {
+  const { teams } = readTeams(pool);
+  write(teamsKey(pool), { selected: slot, teams: teams.map((entry, index) => (index === slot ? team : entry)) });
 }
 
-export const storeSelected = (selected) => write(TEAMS, { ...readTeams(), selected });
+export const storeSelected = (selected, pool = DEFAULT_POOL) => write(teamsKey(pool), { ...readTeams(pool), selected });
+
+export function readPool() {
+  const pool = read(POOL);
+  return POOLS.some(({ id }) => id === pool) ? pool : DEFAULT_POOL;
+}
+export const storePool = (pool) => write(POOL, pool);
 
 /** Calls back when another tab has saved a team. Returns how to stop. */
-export function watchTeams(callback) {
-  const listen = ({ key }) => { if (key === TEAMS) callback(readTeams().teams); };
+export function watchTeams(callback, pool = DEFAULT_POOL) {
+  const listen = ({ key }) => { if (key === teamsKey(pool)) callback(readTeams(pool).teams); };
   window.addEventListener('storage', listen);
   return () => window.removeEventListener('storage', listen);
 }

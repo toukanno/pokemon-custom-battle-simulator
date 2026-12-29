@@ -3,6 +3,7 @@ import Countdown from './Countdown';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { PICK_SIZE, megaForms } from '../utils/champions';
+import { typeJa } from '../utils/ja';
 import useDecisionClock from '../utils/useDecisionClock';
 import './SelectionScreen.css';
 
@@ -53,7 +54,7 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
       <header className="selection-heading">
         <div>
           <h2>選出</h2>
-          <p>出す順に{PICK_SIZE}匹選んでください。1匹目が最初に出ます。</p>
+          <p>出す順に{PICK_SIZE}匹選んでください。1匹目が最初に出ます。{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
         </div>
         {countdown}
       </header>
@@ -92,6 +93,7 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
                       <span className="type-badges">{member.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
                       <small className="pick-item"><ItemSprite item={data.items[member.item]} size={20} />{data.items[member.item]?.ja ?? '持ち物なし'}</small>
                       <small>特性 {data.abilities[member.ability]}{mega && <b className="pick-mega"> → メガシンカ後 {data.abilities[mega.ability]}</b>}</small>
+                      {member.teraType && <small>テラスタイプ {typeJa(member.teraType)}</small>}
                       <small>{member.moves.map(({ id }) => data.moves[id].ja).join('・')}</small>
                       {matchups && (
                         <span className="pick-matchups">

@@ -342,8 +342,14 @@ const HANDLERS = {
     const pokemon = { seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], used: [], item: null, ability: null };
     this.setSpecies(pokemon, details);
     if (sideId === this.viewer) {
-      const { item, ability } = this.ownTeam[team.length] ?? {};
+      const { species, item, ability } = this.ownTeam[team.length] ?? {};
+      if (species) this.setSpecies(pokemon, `${data.species[species].name}, ${details}`);
       Object.assign(pokemon, { item: item ?? null, ability: ability ?? null });
+    } else if (details.split(', ')[0].endsWith('-*')) {
+      // Which of its forms it is can't be told yet, so neither can what sets them apart.
+      const { num } = data.species[pokemon.species];
+      const forms = Object.values(data.species).filter((entry) => entry.num === num);
+      pokemon.types = pokemon.types.filter((type) => forms.every(({ types }) => types.includes(type)));
     }
     team.push(pokemon);
   },

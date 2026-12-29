@@ -747,6 +747,51 @@ export default class BattleFx {
     });
   }
 
+  /** Splinters of crystal close around a Pokémon until they burst, in the colours of its new type. */
+  tera({ side, element }) {
+    const { x, y, floor, size } = this.spots[side];
+    const colors = element === 'stellar' ? RAINBOW : (ELEMENTS[element] ?? ELEMENTS.normal).colors.slice(1);
+    this.dim(1650, 0.6, '#0b1526');
+    const shards = Array.from({ length: 14 }, (_, i) => ({
+      angle: (i / 14) * TAU + rand(-0.12, 0.12), reach: rand(0.55, 0.85), width: rand(0.09, 0.17), height: rand(0.34, 0.6), color: colors[i % colors.length], delay: rand(0, 0.35),
+    }));
+    this.layer(920, (ctx, t) => {
+      for (const { angle, reach, width, height, color, delay } of shards) {
+        const at = easeOut(Math.max(0, Math.min(1, (t - delay) / (0.85 - delay))));
+        if (at === 0) continue;
+        ctx.save();
+        ctx.translate(x + Math.cos(angle) * size * lerp(1.5, reach * 0.62, at), y + Math.sin(angle) * size * lerp(1.2, reach * 0.55, at));
+        ctx.rotate(angle + Math.PI / 2 + (1 - at) * 2.4);
+        const [w, h] = [size * width, size * height * lerp(0.4, 1, at)];
+        ctx.globalAlpha = Math.min(1, at * 1.6) * 0.92;
+        for (const [half, shade] of [[-1, color], [1, '#ffffff']]) {
+          ctx.fillStyle = shade;
+          if (half === 1) ctx.globalAlpha *= 0.62;
+          ctx.beginPath();
+          ctx.moveTo(0, -h / 2);
+          ctx.lineTo((half * w) / 2, -h * 0.1);
+          ctx.lineTo(0, h / 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    });
+    this.glow(x, y, colors[0], { radius: 200, time: 1000, alpha: 0.85, swell: true });
+    this.later(900, () => {
+      this.flash('#f2fbff', 0.42);
+      this.shake(2);
+      this.glow(x, y, '#ffffff', { radius: 250, time: 520 });
+      this.rays(x, y, colors[0], { count: 18, length: 320, time: 560, width: 13 });
+      for (let i = 0; i < 3; i += 1) this.ring(x, floor, colors[i % colors.length], { to: 1.5 + i * 0.35, flat: 0.32, delay: i * 80, time: 600, width: 9 });
+      for (let i = 0; i < 54 * this.density(); i += 1) {
+        const angle = rand(0, TAU);
+        const speed = rand(160, 560) * this.unit;
+        this.emit({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 80 * this.unit, gravity: 520, drag: 1.2, life: rand(0.5, 1), size: rand(5, 12) * this.unit, color: pick([...colors, '#ffffff']), shape: 'shard', spin: rand(-8, 8) });
+      }
+    });
+  }
+
   switch({ side }) {
     const { x, y, floor } = this.spots[side];
     this.glow(x, y, '#e8ffe0', { radius: 170, time: 420 });

@@ -12,6 +12,7 @@
 - お互いの6匹を見てから3匹を選ぶ選出（90秒）
 - 1ターン45秒、持ち時間7分、対戦20分の時間制限
 - メガシンカ、特性、持ち物、天気、場の状態を含むシングルバトル
+- 「使えるポケモン」を全ポケモンに切り替えられる。ほかの849匹、しんかのきせきなどの持ち物、テラスタルはこちらだけ。チームは別に保存する
 - [ポケモンダメージ計算](https://pokemon-damage-calculator-three.vercel.app)へのリンク（新しいタブで開く）
 - 途中でページを閉じても、次に開いたときに続きから対戦できる
 - 相手の技、特性、持ち物は、対戦中に分かったものだけを表示
@@ -34,10 +35,12 @@
 │     ├─ team.js                  # 編成の検査とおまかせ編成
 │     ├─ cpu.js                   # CPU の行動
 │     ├─ estimate.js              # CPU が使うダメージの見積もり
-│     └─ data.json                # 自動生成のデータ
+│     ├─ data.json                # 自動生成のデータ（レギュレーション）
+│     └─ data-all.json            # 全ポケモンにしたとき足すデータ
 ├─ scripts/
 │  ├─ generate-champions-data.js  # data.json を作る
-│  └─ descriptions.js             # 技、特性、持ち物の説明
+│  ├─ generate-all-data.js        # data-all.json を作る
+│  └─ descriptions.js、descriptions-all.js  # 技、特性、持ち物の説明
 └─ tests/
 ```
 
@@ -103,6 +106,7 @@ npm run build
 
 ```bash
 node scripts/generate-champions-data.js <CSVのディレクトリ>
+node scripts/generate-all-data.js <CSVのディレクトリ>
 ```
 
 ## 使っているもの
