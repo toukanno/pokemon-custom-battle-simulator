@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -178,4 +179,34 @@ test('every cue that is drawn has a sound', () => {
   [...new Set(Object.values(data.moves).map(({ type }) => type))], '../audio/effects.js');
   expect(types).toBe(18);
   expect(silent).toEqual([]);
+});
+
+test('a match takes place where it was asked to, or somewhere new each time', () => {
+  const { ids, chosen, unknown, drawn } = runInClient(`
+    const ids = client.STAGES.map(({ id }) => id);
+    return { ids, chosen: ids.map((id) => client.drawStage(id, 'coastal')), unknown: client.stageImage('nowhere'),
+      drawn: ids.map((last) => [0, 0.5, 0.999].map((roll) => client.drawStage('random', last, () => roll))) };`, null, 'stages.js');
+  expect(chosen).toEqual(ids);
+  expect(unknown).toBe('/battle/coastal-arena.webp');
+  drawn.forEach((list, index) => { for (const id of list) { expect(ids).toContain(id); expect(id).not.toBe(ids[index]); } });
+  for (const id of ids) expect(fs.existsSync(path.join(__dirname, `../../client/public/battle/${id}-arena.webp`))).toBe(true);
+});
+
+test('a team survives being written out as text and read back', () => {
+  const result = runInClient(`
+    const teams = [input, [], input.slice(0, 3)];
+    const text = client.teamToText(data, input);
+    const broken = client.readTeamText(data, 'ガブリアス @ ただのいし\\n特性: さめはだ\\n技: じしん / おどる');
+    const odd = client.readTeamText(data, text.replace('ガブリアス', 'ｶﾞﾌﾞﾘｱｽ').replace(/技: [^\\n]+/, '技：じしん、ハイドロポンプ').replace(/努力値: [^\\n]+/, '努力値: 40-32-0-0-0-32').replaceAll('\\n', '\\r\\n'));
+    return { text, back: client.readTeamText(data, text), all: client.readTeamText(data, client.teamsToText(data, teams)), broken, odd, empty: client.readTeamText(data, ' \\n '),
+      wrong: client.readTeamText(data, 'ポリゴン2\\n技: トライアタック') };`, TEAM.map((member) => ({ ...member, points: Object.fromEntries(server.STATS.map((stat) => [stat, member.points[stat] ?? 0])) })), 'teamText.js');
+  expect(result.text.split('\n').slice(0, 5)).toEqual(['ガブリアス @ いのちのたま', '特性: さめはだ', '性格: ようき', '努力値: 2-32-0-0-0-32', '技: じしん / ドラゴンクロー / つるぎのまい / まもる']);
+  expect(checkTeam(result.back.teams[0].team).errors).toBeUndefined();
+  expect(result.back).toMatchObject({ changes: [], teams: [{ slot: null, team: TEAM.map(({ species, item, moves }) => ({ species, item, moves })) }] });
+  expect(result.all.teams.map(({ slot, team }) => [slot, team.length])).toEqual([[0, 6], [2, 3]]);
+  expect(result.broken.errors).toEqual([expect.stringContaining('ただのいし'), expect.stringContaining('おどる')]);
+  expect(result.odd.teams[0].team[0].moves).toEqual(['earthquake']);
+  expect(result.odd.changes).toEqual(['ガブリアスのハイドロポンプ', 'ガブリアスの努力値の一部']);
+  expect(result.empty.errors).toHaveLength(1);
+  expect(result.wrong.errors[0]).toContain('ポリゴン2');
 });

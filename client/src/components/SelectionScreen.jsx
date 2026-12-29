@@ -4,6 +4,7 @@ import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { PICK_SIZE, megaForms } from '../utils/champions';
 import { typeJa } from '../utils/ja';
+import { stageImage, stageOf } from '../utils/stages';
 import useDecisionClock from '../utils/useDecisionClock';
 import './SelectionScreen.css';
 
@@ -22,7 +23,7 @@ function readHints() {
   }
 }
 
-export default function SelectionScreen({ data, match, busy, error, onDecide, onLeave }) {
+export default function SelectionScreen({ data, stage, match, busy, error, onDecide, onLeave }) {
   const [order, setOrder] = useState([]);
   const [hints, setHints] = useState(readHints);
   const onExpire = useRef(null);
@@ -56,6 +57,8 @@ export default function SelectionScreen({ data, match, busy, error, onDecide, on
           <h2>選出</h2>
           <p>出す順に{PICK_SIZE}匹選んでください。1匹目が最初に出ます。{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
         </div>
+        {/* Shown here, the picture is ready when the battle opens. */}
+        <span className="selection-stage" style={{ backgroundImage: `url('${stageImage(stage)}')` }}><span>{stageOf(stage).ja}</span></span>
         {countdown}
       </header>
 

@@ -9,6 +9,7 @@ import BattleFx from '../utils/battleFx';
 import { BOOST_LABELS, PICK_SIZE, activeMember, effectivenessInfo, megaForms } from '../utils/champions';
 import { arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
+import { stageImage, stageOf } from '../utils/stages';
 import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
 import './BattleScreen.css';
@@ -62,7 +63,7 @@ function promptFor(match) {
   return `${activeMember(match.view.player).ja}はどうする？`;
 }
 
-export default function BattleScreen({ data, initialMatch, onProgress, onLeave, onEnd }) {
+export default function BattleScreen({ data, stage, initialMatch, onProgress, onLeave, onEnd }) {
   const [match, setMatch] = useState(initialMatch);
   const [scene, setScene] = useState(initialMatch.events[0]?.state ?? initialMatch.view);
   const [panel, setPanel] = useState('menu');
@@ -237,7 +238,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
   return (
     <main className="arena-shell">
       <header className="arena-heading">
-        <h2>海風アリーナ{data.tera && <span className="pool-mark">全ポケモン</span>}</h2>
+        <h2>{stageOf(stage).ja}{data.tera && <span className="pool-mark">全ポケモン</span>}</h2>
         <div className="arena-clocks">
           {matchLeft - used <= SHOW_MATCH_TIME && !result && <Countdown label="試合" ms={matchLeft - used} urgentBelow={60_000} />}
           {phase !== 'showing' && !result && <Countdown label="選択" ms={Math.min(clock.turn, matchLeft) - used} ticking />}
@@ -246,7 +247,7 @@ export default function BattleScreen({ data, initialMatch, onProgress, onLeave, 
       </header>
 
       <div className="arena-frame">
-        <div className="arena-landscape">
+        <div className={`arena-landscape ${stageOf(stage).dark ? 'dark' : ''}`} style={{ backgroundImage: `url('${stageImage(stage)}')` }}>
           <span className="arena-turn">TURN <b>{String(Math.max(1, scene.turn)).padStart(2, '0')}</b></span>
           {scene.weather && <div className="arena-weather" data-weather={scene.weather.id} aria-hidden="true" />}
           {terrain && <div className="arena-terrain" data-terrain={terrain.id} aria-hidden="true" />}

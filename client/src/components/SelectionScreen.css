@@ -79,3 +79,7 @@
 .pick-matchups .good { background: #31543a; color: #d3efc6; }
 .pick-matchups .even { color: #a9b8a4; }
 .pick-matchups .bad { background: #6a3029; color: #ffd9c9; }
+
+.selection-stage { display: flex; align-items: flex-end; flex: 0 1 190px; height: 58px; margin-left: auto; border-radius: 5px; background: center 60% / cover; image-rendering: pixelated; overflow: hidden; }
+.selection-stage span { width: 100%; padding: 1px 8px; background: #14211ad0; font-size: .74rem; font-weight: 700; text-align: center; white-space: nowrap; }
+@media (max-width: 600px) { .selection-stage { flex-basis: 118px; height: 46px; } .selection-stage span { padding: 1px 2px; font-size: .66rem; } }
