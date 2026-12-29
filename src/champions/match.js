@@ -275,7 +275,7 @@ function respond(match, table, events = [], sideId = 'p1') {
 // The stronger the CPU, the closer its team is to what ranked matches look like.
 const TEAM_LIKENESS = { easy: 0.3, normal: 1, hard: 1.5 };
 
-function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE } = {}, random = Math.random) {
+function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE } = {}, random = Math.random, seed = Array.from({ length: 4 }, () => randomInt(65536))) {
   if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
   if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
   if (!cpu.isDifficulty(difficulty)) throw new MatchError(400, '難易度が正しくありません。');
@@ -285,7 +285,7 @@ function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, p
   if (opponent.errors) throw new MatchError(400, opponent.errors[0], opponent.errors);
 
   const match = {
-    version: VERSION, seed: Array.from({ length: 4 }, () => randomInt(65536)), difficulty,
+    version: VERSION, seed, difficulty,
     player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }), ...(style !== DEFAULT_STYLE && { style }),
   };
   return respond(match, new Table(match));

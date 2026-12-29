@@ -1,5 +1,6 @@
 const { startMatch, playTurn, reviewMatch, MatchError } = require('./champions/match');
 const { advise } = require('./champions/advise');
+const { startDaily } = require('./champions/daily');
 const { startShared, playShared } = require('./champions/shared');
 const { playTrials } = require('./champions/trial');
 const { DEFAULT_POOL, isPool } = require('./champions/catalog');
@@ -12,7 +13,8 @@ const ROUTES = {
     if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
     return { team: createRandomTeam(Math.random, 1, pool, style) };
   },
-  'POST /api/champions/start': startMatch,
+  'POST /api/champions/start': (body) => startMatch(body),
+  'POST /api/champions/daily': (body) => startDaily(body),
   'POST /api/champions/turn': playTurn,
   'POST /api/champions/review': reviewMatch,
   'POST /api/champions/trial': playTrials,

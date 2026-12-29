@@ -19,3 +19,6 @@ export function drawStage(choice, last, random = Math.random) {
   const others = STAGES.filter(({ id }) => id !== last);
   return others[Math.floor(random() * others.length)].id;
 }
+
+/** The place of a day's match, the same for everybody. */
+export const stageOfDay = (date) => STAGES[Math.floor(Date.parse(date) / 86_400_000) % STAGES.length].id;
