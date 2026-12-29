@@ -12,6 +12,8 @@ import { cleanTeam } from './utils/champions';
 import { INITIAL_DIFFICULTY } from './utils/difficulty';
 import { TEAM_SLOTS, forgetMatch, readMatch, readTeams, storeMatch, storeSelected, storeTeam, watchTeams } from './utils/storage';
 
+const DAMAGE_CALCULATOR = 'https://pokemon-damage-calculator-three.vercel.app';
+
 export default function App() {
   const [screen, setScreen] = useState('loading');
   const [data, setData] = useState(null);
@@ -148,6 +150,8 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1><i aria-hidden="true" /> ポケモン対戦シミュレーター</h1>
+        {/* A new tab, so a match that is under way stays open. */}
+        <a className="header-link" href={DAMAGE_CALCULATOR} target="_blank" rel="noreferrer">ダメージ計算<span aria-hidden="true"> ↗</span><span className="visually-hidden">（新しいタブで開く）</span></a>
       </header>
 
       {error && ['setup', 'failed', 'result'].includes(screen) && (

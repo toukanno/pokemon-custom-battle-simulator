@@ -166,7 +166,14 @@
   background: #202d25;
   border-bottom-color: #405849;
   text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
+.header-link { flex: none; margin: -6px 0; padding: 8px 12px; border: 1px solid #6c8c74; border-radius: 4px; background: #334b3d; color: #e6f0dc; font-size: .82rem; font-weight: 700; text-decoration: none; }
+.header-link:hover { background: #45614f; }
+.header-link:focus-visible { outline: 3px solid #ffca61; outline-offset: 2px; }
 
 .app-header h1 {
   display: flex;
