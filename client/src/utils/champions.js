@@ -45,9 +45,13 @@ export const megaForms = (data, speciesId) => Object.entries(data.items)
 
 export const totalPoints = (points) => Object.values(points).reduce((sum, value) => sum + value, 0);
 
-export const spriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
-export const backSpriteUrl = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
-export const itemSpriteUrl = (name) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${name}.png`;
+// PokeAPI's pictures. GitHub turns a visitor away for a while after many of them
+// at once, so a CDN that serves the same repository comes second.
+const SPRITE_HOSTS = ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites', 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites'];
+const from = (path) => SPRITE_HOSTS.map((host) => `${host}/${path}.png`);
+/** Where to look for a picture, one address after the other. Not every Pokémon has a back view. */
+export const spriteUrls = (id, back = false) => [...(back ? from(`pokemon/back/${id}`) : []), ...from(`pokemon/${id}`), '/battle-mark.svg'];
+export const itemSpriteUrls = (name) => from(`items/${name}`);
 
 export function createMember(data, speciesId, team) {
   const { stone, megaSets, set: { items, ...set } } = data.species[speciesId];

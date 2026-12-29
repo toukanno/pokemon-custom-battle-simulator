@@ -164,6 +164,8 @@ class BattleLog {
     pokemon.fainted = status === 'fnt';
     pokemon.hp = pokemon.fainted ? 0 : hp;
     if (maxHp) pokemon.maxHp = maxHp;
+    // Of the opponent only whole percents are given, so the simulator adds on which side of a half and a fifth it is.
+    pokemon.level = { g: 'high', y: 'mid', r: 'low' }[health.at(-1)] ?? null;
     pokemon.status = pokemon.fainted ? null : status ?? null;
   }
 
@@ -230,7 +232,12 @@ function changeBoost(sign) {
     if (silent) return;
     const how = stages === 0 ? 'もう変わらない！'
       : `${Math.abs(stages) >= 3 ? 'ぐぐーんと' : Math.abs(stages) === 2 ? 'ぐーんと' : ''}${stages > 0 ? '上がった！' : '下がった！'}`;
-    this.push('stat', target, `${this.nameOf(target)}の${STAT_NAMES[stat]}が${how}`, { stages });
+    // Stats that change together are told in one line.
+    const last = this.events.at(-1);
+    const together = last?.type === 'stat' && last.side === target.key && last.how === how && !last.stats.includes(STAT_NAMES[stat]);
+    const stats = [...(together ? last.stats : []), STAT_NAMES[stat]];
+    if (together) this.events.pop();
+    this.push('stat', target, `${this.nameOf(target)}の${stats.join('と')}が${how}`, { stages, stats, how });
   };
 }
 

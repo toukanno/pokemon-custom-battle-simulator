@@ -4,7 +4,7 @@ const { dex, format } = require('./dex');
 const { BattleLog } = require('./battleLog');
 const { TEAM_SIZE, PICK_SIZE, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
-const { typeOf, effectivenessOf, isBlocked } = require('./matchup');
+const { IMMUNE, typeOf, typeMultiplier, effectivenessOf, isBlocked } = require('./matchup');
 const cpu = require('./cpu');
 
 /**
@@ -60,6 +60,14 @@ class Table {
       p1: { name: 'player', team: toSimulatorTeam(match.player) },
       p2: { name: 'opponent', team: toSimulatorTeam(match.opponent) },
     }, dex);
+    // The simulator gives a double knockout to whoever faints last. After Steel
+    // Beam that is its user, who loses in the game.
+    const { battle } = this;
+    battle.checkWin = function checkWin(faintData) {
+      const lost = faintData?.effect?.id === 'steelbeam' && faintData.source === faintData.target ? faintData.target.side : null;
+      if (lost && this.sides.every((side) => !side.pokemonLeft)) return this.win(lost.foe);
+      return Battle.prototype.checkWin.call(this, faintData);
+    };
     this.logs = { p1: new BattleLog('p1', match.player), p2: new BattleLog('p2', match.opponent) };
     this.readPosition = 0;
     this.result = null;
@@ -150,11 +158,30 @@ function shownEffectiveness(moveId, own, opponent, state) {
   return effectiveness && isBlocked(moveId, own, opponent, state) ? 0 : effectiveness;
 }
 
+/**
+ * How each of the player's Pokémon does against each of the opponent's, from 2
+ * (well) to -2 (badly). Only what the selection screen shows is used: the
+ * player's own moves, and the species of the opponent's team.
+ */
+function describeMatchups(table) {
+  const { state } = table.logs.p1;
+  const calm = { weather: null, fields: [] };
+  return table.side('p1').pokemon.map((pokemon) => {
+    const me = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()) };
+    return state.opponent.team.map((foe) => {
+      const attack = Math.max(0, ...pokemon.moveSlots.map(({ id }) => effectivenessOf(id, me, { ...foe, ability: null, item: null }, calm) ?? 0));
+      const threat = Math.max(0, ...foe.types.map((type) => (IMMUNE[me.ability] === type ? 0 : typeMultiplier(type[0].toUpperCase() + type.slice(1), me.types.map((own) => own[0].toUpperCase() + own.slice(1))))));
+      const score = Math.log2(Math.max(attack, 0.25)) - Math.log2(Math.max(threat, 0.25));
+      return Math.max(-2, Math.min(2, score));
+    });
+  });
+}
+
 /** What the player can do now. The client draws its buttons from this. */
 function describeOptions(table) {
   const request = table.request('p1');
   if (!request || table.result) return null;
-  if (request.teamPreview) return { type: 'select', count: PICK_SIZE };
+  if (request.teamPreview) return { type: 'select', count: PICK_SIZE, matchups: describeMatchups(table) };
 
   const side = table.side('p1');
   const reviving = request.side.pokemon.some((pokemon) => pokemon.reviving);

@@ -66,6 +66,9 @@ function parseCsv(text) {
   return body.map((row) => Object.fromEntries(header.map((key, index) => [key, row[index]])));
 }
 
+// Listed with the most they can reach.
+const MOST_POWER = { crushgrip: 120, hardpress: 100 };
+
 function generate(csvDirectory) {
   const read = (name) => parseCsv(fs.readFileSync(path.join(csvDirectory, `${name}.csv`), 'utf8'));
   const japanese = (table, key) => {
@@ -149,7 +152,7 @@ function generate(csvDirectory) {
       ja: nameOf(moveNames, move.id),
       type: move.type.toLowerCase(),
       category: move.category.toLowerCase(),
-      power: move.basePower,
+      power: MOST_POWER[move.id] ?? move.basePower,
       accuracy: move.accuracy === true ? null : move.accuracy,
       pp: move.noPPBoosts ? move.pp : (move.pp / 5 + 1) * 4,
       priority: move.priority,

@@ -79,8 +79,10 @@ export default class BattleFx {
 
   tick(now) {
     const { context: ctx } = this;
-    // After a pause, such as a hidden tab, carry on instead of jumping ahead.
-    const step = Math.min(40, now - this.previous) / 1000;
+    // Slow frames still take their real time, so the effects keep up with the
+    // turn. After a pause, such as a hidden tab, carry on instead of jumping.
+    const gap = now - this.previous;
+    const step = (gap > 1000 ? 16 : gap) / 1000;
     this.previous = now;
     ctx.clearRect(0, 0, this.width, this.height);
 
@@ -97,8 +99,9 @@ export default class BattleFx {
       particle.age += step;
       if (particle.age >= particle.life) return false;
       if (particle.age < 0) return true;
-      particle.vx *= 1 - particle.drag * step;
-      particle.vy = particle.vy * (1 - particle.drag * step) + particle.gravity * step;
+      const kept = Math.max(0, 1 - particle.drag * step);
+      particle.vx *= kept;
+      particle.vy = particle.vy * kept + particle.gravity * step;
       particle.x += particle.vx * step;
       particle.y += particle.vy * step;
       particle.angle += particle.spin * step;

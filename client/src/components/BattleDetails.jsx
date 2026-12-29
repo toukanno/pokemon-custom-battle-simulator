@@ -66,7 +66,8 @@ export default function BattleDetails({ data, view }) {
             <li key={index} className={member.fainted ? 'fainted' : member.seen ? 'seen' : ''}>
               <PokemonSprite sprite={member.sprite} size={40} />
               <small>{member.ja}</small>
-              <small>{member.fainted ? 'ひんし' : member.seen ? `${member.hp}%` : '未確認'}</small>
+              <small>{member.types.map(typeJa).join('・')}</small>
+              <small>{member.fainted ? 'ひんし' : member.seen ? `${member.hp}%${member.status ? `・${statusJa(member.status)}` : ''}` : '未確認'}</small>
             </li>
           ))}
         </ul>

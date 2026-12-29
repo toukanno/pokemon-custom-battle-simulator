@@ -1,7 +1,22 @@
 const { Dex, TeamValidator } = require('@pkmn/sim');
 
 // The mod carries every number and mechanic that differs from the main series.
-const dex = Dex.mod('champions', require('@pkmn/mods/champions'));
+const champions = require('@pkmn/mods/champions');
+
+// Moves the game doesn't even let you choose while they would fail. The mod
+// has this for Fake Out and Last Resort; these behave the same way.
+const unusable = {
+  spitup: (pokemon) => !pokemon.volatiles.stockpile,
+  swallow: (pokemon) => !pokemon.volatiles.stockpile,
+  burnup: (pokemon) => !pokemon.hasType('Fire'),
+  doubleshock: (pokemon) => !pokemon.hasType('Electric'),
+};
+const Moves = { ...champions.Moves };
+for (const [id, isUnusable] of Object.entries(unusable)) {
+  Moves[id] = { inherit: true, ...Moves[id], onDisableMove(pokemon) { if (isUnusable(pokemon)) pokemon.disableMove(id); } };
+}
+
+const dex = Dex.mod('champions', { ...champions, Moves });
 
 const REGULATION = 'M-D';
 const FORMAT_NAME = `[Gen 9 Champions] BSS Reg ${REGULATION}`;
