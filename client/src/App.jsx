@@ -246,12 +246,12 @@ export default function App() {
     updateChallenge({ run: next, best: challenge.best });
   });
 
-  /** Shows a finished match from its first turn. */
-  const watch = (entry, auto = false) => run(async () => {
-    const [first, loaded] = await Promise.all([fetchReview(entry.battleId, 1), loadData(entry.pool)]);
+  /** Shows a finished match, from its first turn or a later one. */
+  const watch = (entry, { auto = false, from = 1, back = 'setup' } = {}) => run(async () => {
+    const [first, loaded] = await Promise.all([fetchReview(entry.battleId, from), loadData(entry.pool)]);
     setMatchData(loaded);
     // A test match has no place of its own yet.
-    setReview({ entry: { ...entry, stage: entry.stage ?? drawStage(stageChoice, null) }, first, auto });
+    setReview({ entry: { ...entry, stage: entry.stage ?? drawStage(stageChoice, null) }, first, auto, back });
     show('review');
   });
 
@@ -407,12 +407,12 @@ export default function App() {
       )}
 
       {screen === 'quiz' && (
-        <QuizScreen data={matchData} scenes={scenes} answers={quiz} onAnswer={answer} onPlay={(scene, chosen, stage) => playFrom(scene, { stage, team: chosen })} onLeave={() => show('setup')} />
+        <QuizScreen data={matchData} scenes={scenes} answers={quiz} onAnswer={answer} busy={busy} onWatch={(entry, from) => watch(entry, { from, back: 'quiz' })} onPlay={(scene, chosen, stage) => playFrom(scene, { stage, team: chosen })} onLeave={() => show('setup')} />
       )}
 
       {screen === 'review' && (
         <BattleScreen data={matchData} stage={review.entry.stage} initialMatch={review.first} replaces={Boolean(saved)}
-          review={{ auto: review.auto, total: review.first.total, load: (step) => fetchReview(review.entry.battleId, step), onPlay: (scene) => playFrom(scene) }} onLeave={() => show('setup')} />
+          review={{ auto: review.auto, total: review.first.total, load: (step) => fetchReview(review.entry.battleId, step), onPlay: (scene) => playFrom(scene) }} onLeave={() => show(review.back)} />
       )}
 
       {screen === 'result' && setting.challenge && (

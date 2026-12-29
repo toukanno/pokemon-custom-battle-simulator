@@ -8,13 +8,13 @@ const encode = (match) => btoa(JSON.stringify(match)).replaceAll('+', '-').repla
 const isSame = (a, b) => a.type === b.type && a.move === b.move && a.index === b.index && Boolean(a.mega) === Boolean(b.mega);
 
 /** One scene of a match: choose, then see how often each choice wins from there. */
-export default function QuizScreen({ data, scenes, answers, onAnswer, onPlay, onLeave }) {
+export default function QuizScreen({ data, scenes, answers, onAnswer, onWatch, onPlay, busy, onLeave }) {
   // Starts at the first one that hasn't been answered yet.
   const [number, setNumber] = useState(() => Math.max(0, scenes.findIndex((_, index) => answers[index] === undefined)));
   const [scene, setScene] = useState(null);
   const [chosen, setChosen] = useState(null);
   const [error, setError] = useState(null);
-  const { match, answers: ranked } = scenes[number];
+  const { match, answers: ranked, line } = scenes[number];
   const stage = STAGES[number % STAGES.length].id;
 
   const load = useCallback(() => {
@@ -70,6 +70,7 @@ export default function QuizScreen({ data, scenes, answers, onAnswer, onPlay, on
         ))}
       </ol>
       <button type="button" className="play-again-btn" onClick={next}>次の問題</button>
+      <button type="button" className="result-return" disabled={busy} onClick={() => onWatch({ battleId: encode({ ...match, turns: [...match.turns, ...line] }), pool: scene.pool, style: scene.style, team: match.player, stage, cpuTeam: null }, match.turns.length + 1)}>正解の手から勝つまでを見る</button>
       <button type="button" className="result-return" onClick={() => onPlay(scene, match.player, stage)}>この場面から戦ってみる</button>
       <button type="button" className="result-return" onClick={onLeave}>終わる</button>
     </main>
