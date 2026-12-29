@@ -59,6 +59,8 @@ export function cueFor(events, index, moveInfo) {
   const event = events[index];
   const { type, side } = event;
   if (type === 'turn') return { kind: null, time: 60 };
+  // Weather, or Haze, which resets both sides at once.
+  if (!side) return { kind: null, side: null, time: 460 };
   if (type === 'move') {
     const move = moveInfo(event.move);
     const { target, lands, guarded = false } = outcome(events, index, side);
@@ -67,7 +69,7 @@ export function cueFor(events, index, moveInfo) {
     return {
       kind, side, element: move.type, power: move.power, lands, guarded, big,
       target: kind === 'status' ? target ?? side : other(side),
-      time: kind === 'status' ? 760 : big ? 1150 : 880,
+      time: kind === 'status' ? 760 : big ? 1300 : 1020,
     };
   }
   if (type === 'damage') {

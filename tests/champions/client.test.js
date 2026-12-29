@@ -143,6 +143,8 @@ test('the effects know who a move is for and whether it lands', () => {
   const plain = { type: 'normal', category: 'status', power: 0 };
   expect(cues([{ type: 'move', side: 'player' }, { type: 'stat', side: 'player', stages: 2 }], plain)[0].target).toBe('player');
   expect(cues([{ type: 'move', side: 'player' }, { type: 'status', side: 'opponent', status: 'par' }], plain).map(({ kind, target }) => target ?? kind)).toEqual(['opponent', 'ailment']);
+  // Haze resets everyone at once.
+  expect(cues([{ type: 'stat', side: null }], plain)[0].kind).toBeNull();
   // The damage of a burn isn't the move's.
   expect(cues([{ type: 'move', side: 'player' }, { type: 'damage', side: 'opponent', amount: 6, indirect: true }], plain)[1].kind).toBe('hurt');
 });
