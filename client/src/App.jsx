@@ -20,7 +20,7 @@ import TeamTrial from './components/TeamTrial';
 import TeamText from './components/TeamText';
 import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
-import { fetchRandomTeam, fetchReview, loadData, loadScenes, playTurn, startDaily, startMatch, startShared } from './utils/api';
+import { fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, playTurn, startDaily, startMatch, startShared } from './utils/api';
 import { beatenIn, levelAfter } from './utils/challenge';
 import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
@@ -251,7 +251,7 @@ export default function App() {
     const [first, loaded] = await Promise.all([fetchReview(entry.battleId, from), loadData(entry.pool)]);
     setMatchData(loaded);
     // A test match has no place of its own yet.
-    setReview({ entry: { ...entry, stage: entry.stage ?? drawStage(stageChoice, null) }, first, auto, back });
+    setReview({ entry: { ...entry, stage: entry.stage ?? drawStage(stageChoice, null) }, first, auto, back, load: stepsOf(entry.battleId, first.total) });
     show('review');
   });
 
@@ -412,7 +412,7 @@ export default function App() {
 
       {screen === 'review' && (
         <BattleScreen data={matchData} stage={review.entry.stage} initialMatch={review.first} replaces={Boolean(saved)}
-          review={{ auto: review.auto, total: review.first.total, load: (step) => fetchReview(review.entry.battleId, step), onPlay: (scene) => playFrom(scene) }} onLeave={() => show(review.back)} />
+          review={{ auto: review.auto, total: review.first.total, load: review.load, onPlay: (scene) => playFrom(scene) }} onLeave={() => show(review.back)} />
       )}
 
       {screen === 'result' && setting.challenge && (

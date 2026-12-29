@@ -274,6 +274,7 @@
 .arena-field .opponent { background: var(--theirs); }
 
 /* Watching a match again. */
+.review-buttons > :nth-child(5) { grid-column: 1 / -1; text-align: center; }
 .review-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 4px; font-size: .9rem; font-weight: 700; }
 .review-step input { width: 100%; min-height: 36px; }
 .arena-report { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 1.2em 1em; font-size: .8rem; }

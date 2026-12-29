@@ -15,7 +15,7 @@ export default function ReviewControls({ step, total, turn, over, replaces, auto
           onPointerUp={() => target !== step && onStep(target)} onKeyUp={() => target !== step && onStep(target)} />
         <small>{target}/{total}</small>
       </label>
-      <div className="arena-command-grid">
+      <div className="arena-command-grid review-buttons">
         <button type="button" disabled={step <= 1} onClick={() => onStep(step - 1)}>← 前の場面</button>
         <button type="button" className="arena-primary" ref={next} disabled={step >= total} onClick={() => onStep(step + 1)}>次の場面 →</button>
         <button type="button" aria-pressed={auto} disabled={step >= total} onClick={onAuto}>{auto && step < total ? '自動を止める' : '自動で進める'}</button>
