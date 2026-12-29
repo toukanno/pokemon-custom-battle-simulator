@@ -138,3 +138,11 @@ test('a Pokémon that fainted in disguise is counted once the real one appears',
   expect(opponent(log)).toMatchObject({ fainted: false, hp: 100, moves: [] });
   expect(opponent(log, 1)).toMatchObject({ species: 'zoroark', fainted: true, ability: 'illusion', moves: ['memento'] });
 });
+
+test('Mega Evolution names the Pokémon before and after', () => {
+  const log = new BattleLog('p1').read([
+    '|poke|p2|Floette-Eternal, F|', '|switch|p2a: 0|Floette-Eternal, L50, F|100/100',
+    '|detailschange|p2a: 0|Floette-Mega, L50, F', '|-mega|p2a: 0|Floette|Floettite',
+  ]);
+  expect(log.events.at(-1).text).toBe('相手のフラエッテ（えいえん）はメガフラエッテにメガシンカした！');
+});

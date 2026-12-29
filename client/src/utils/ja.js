@@ -19,7 +19,7 @@ export function moveSummary(move) {
   return [
     categoryJa(move.category),
     move.power > 0 ? `威力${move.power}` : move.category === 'status' ? null : '威力は変動',
-    move.accuracy === null ? '必中' : `命中${move.accuracy}`,
+    move.accuracy !== null ? `命中${move.accuracy}` : move.category === 'status' ? null : '必中',
     `PP${move.pp}`,
     move.priority ? `優先度${move.priority > 0 ? '+' : ''}${move.priority}` : null,
   ].filter(Boolean).join('・');

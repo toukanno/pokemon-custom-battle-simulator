@@ -109,6 +109,7 @@ class BattleLog {
     this.ownTeam = team;
     this.events = [];
     this.lastUser = null;
+    this.changedFrom = null; // the name before the last change of form
     this.state = {
       turn: 0, weather: null, fields: [],
       player: { active: null, conditions: [], team: [] },
@@ -342,6 +343,7 @@ const HANDLERS = {
     this.push('form', target, `変装が解けて、${this.nameOf(target)}が正体を現した！`);
   },
   detailschange({ args: [, details], target: { pokemon } }) {
+    this.changedFrom = pokemon.ja;
     this.setSpecies(pokemon, details);
     const { species, ja, sprite, types } = pokemon;
     if (pokemon.home) Object.assign(pokemon.home, { species, ja, sprite, types: [...types] });
@@ -357,7 +359,7 @@ const HANDLERS = {
     const mega = data.megas[target.pokemon.species];
     if (mega) this.reveal(target, { kind: 'ability', id: mega.ability });
     this.state[target.key].megaUsed = true;
-    this.push('mega', target, `${this.nameOf(target)}にメガシンカ！`);
+    this.push('mega', target, `${target.key === 'opponent' ? '相手の' : ''}${this.changedFrom}は${target.pokemon.ja}にメガシンカした！`);
   },
   '-transform'({ target, args: [, into] }) {
     const copied = this.find(into)?.pokemon;

@@ -8,8 +8,8 @@ const { TEAM } = require('./helpers');
 
 // The client is written as ES modules, which Jest doesn't load without a
 // transform, so its pure functions run in a plain Node.js process instead.
-function runInClient(code, input = null) {
-  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils/champions.js')).href;
+function runInClient(code, input = null, file = 'champions.js') {
+  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils', file)).href;
   const script = `
     import { readFileSync } from 'node:fs';
     import * as client from ${JSON.stringify(url)};
@@ -73,4 +73,23 @@ test('names are found however they are typed', () => {
     process.stdout.write(JSON.stringify(['ふらえって（えいえん）', 'ﾎﾟﾘｺﾞﾝZ', ' １０まんボルト '].map(searchKey)));`;
   const keys = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code]));
   expect(keys).toEqual(['フラエッテ(エイエン)', 'ポリゴンz', '10マンボルト']);
+});
+
+test('only an unfinished match of the same regulation is offered again', () => {
+  const shown = runInClient(`
+    const store = new Map();
+    globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) };
+    const match = { battleId: 'abc', options: { type: 'move' }, view: {}, events: [{ text: 'a' }], result: null };
+    const results = [];
+    client.storeMatch('M-D', match, []);
+    results.push(client.readMatch('M-D'), client.readMatch('M-E'));
+    client.storeMatch('M-D', { ...match, options: null, result: { winner: 'player' } }, []);
+    results.push(client.readMatch('M-D'));
+    store.set('champions-match', '{broken');
+    results.push(client.readMatch('M-D'));
+    globalThis.localStorage = { getItem() { throw new Error('refused'); }, setItem() { throw new Error('refused'); } };
+    client.storeMatch('M-D', match, []);
+    return [...results, client.readMatch('M-D')];`, null, 'storage.js');
+  expect(shown[0]).toMatchObject({ regulation: 'M-D', team: [], match: { battleId: 'abc', events: [] } });
+  expect(shown.slice(1)).toEqual([null, null, null, null]);
 });

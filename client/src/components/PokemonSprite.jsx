@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { itemSpriteUrl, spriteUrl } from '../utils/champions';
+import { backSpriteUrl, itemSpriteUrl, spriteUrl } from '../utils/champions';
 
 // Images are loaded from PokeAPI and never copied into this repository.
 function Sprite({ url, fallback, size, className }) {
@@ -19,8 +19,8 @@ function Sprite({ url, fallback, size, className }) {
   );
 }
 
-export default function PokemonSprite({ sprite, size = 56 }) {
-  return <Sprite url={spriteUrl(sprite)} fallback="/battle-mark.svg" size={size} className="pokemon-art" />;
+export default function PokemonSprite({ sprite, size = 56, back = false }) {
+  return <Sprite url={back ? backSpriteUrl(sprite) : spriteUrl(sprite)} fallback={back ? spriteUrl(sprite) : '/battle-mark.svg'} size={size} className="pokemon-art" />;
 }
 
 export function ItemSprite({ item, size = 24 }) {

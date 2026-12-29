@@ -387,7 +387,9 @@
 
 .arena-move strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .arena-controls small, .arena-pp { color: #415747; font-size: max(10.5px, .68em); font-weight: 600; }
-.arena-pp { white-space: nowrap; align-self: end; }
+.arena-pp { white-space: nowrap; align-self: end; justify-self: end; }
+.arena-move-info { display: flex; flex-wrap: wrap; column-gap: .6em; }
+.arena-move-info span { white-space: nowrap; }
 .arena-controls .arena-back, .arena-controls .arena-skip, .arena-controls .arena-result { text-align: center; }
 .arena-controls .arena-back { min-height: 32px; font-size: .78rem; }
 .arena-roster { display: grid; gap: 4px; }
@@ -455,13 +457,13 @@
 
 .arena-controls .arena-move { grid-template-columns: 1fr auto; }
 .arena-controls .arena-move strong { grid-column: 1; }
-.arena-matchup { align-self: start; padding: 0 .4em; border-radius: 3px; background: #dcdcc6; color: #3a463c; font-size: max(10.5px, .7em); white-space: nowrap; }
+.arena-matchup { align-self: start; justify-self: end; padding: 0 .4em; border-radius: 3px; background: #dcdcc6; color: #3a463c; font-size: max(10.5px, .7em); white-space: nowrap; }
 .arena-matchup.great { background: #b03a1c; color: #fff; }
 .arena-matchup.good { background: #f0b04e; color: #33230a; }
 .arena-matchup.weak { background: #c3cfd9; color: #26343f; }
 .arena-matchup.none { background: #4c5650; color: #fff; }
 
-.arena-command-grid.explaining { grid-template-columns: minmax(0, 1fr); }
+.arena-controls .arena-mega b { min-width: 3em; padding: 0 .4em; border-radius: 3px; background: #8b5f9c; color: #fff; text-align: center; }
 .arena-controls .arena-move-note { grid-column: 1 / -1; color: #1f3026; font-size: .78rem; font-weight: 400; line-height: 1.4; }
 
 .arena-controls .arena-mega { display: flex; align-items: center; justify-content: center; gap: .5em; border-color: #8b5f9c; background: #ece0ef; }
@@ -480,6 +482,7 @@
 .arena-foes small { color: #24382d !important; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
+  .arena-command-grid.explaining { grid-template-columns: minmax(0, 1fr); }
   .arena-heading { align-items: center; }
   .arena-heading h2 { font-size: 1.05rem; }
   .arena-clocks { gap: 4px; }
