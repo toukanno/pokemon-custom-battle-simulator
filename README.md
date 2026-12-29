@@ -1,35 +1,38 @@
 # Pokemon Custom Battle Simulator
 
-ブラウザでチームを編成し、CPUとシングルバトルを遊べるカスタム対戦シミュレーターです。
+ブラウザでチームを編成し、CPUとシングルバトルを遊べる対戦シミュレーターです。
+
+『ポケモンチャンピオンズ』のレギュレーション M-D のルールに合わせています。画面、演出、文章はオリジナルです。
+設計の理由と、本家と合わせていない点は [docs/champions-battle-design.md](docs/champions-battle-design.md) にあります。
 
 ## 主な機能
 
-- 3体のチームを選ぶか、おまかせで始めるシングルバトル
-- オリジナルのドット絵アリーナ、チーム編成と同じアイコン、HP表示
-- CPUの強さを「やさしい」「ふつう」「つよい」から選択
-- 技のPP、交代、状態異常、設置技、急所、タイプ相性
-- 攻撃・被弾・回復・交代・ひんしの演出、対戦ログ、結果と再戦
-- 対戦中のタイプ・技候補・設置技の確認
+- 6匹までの編成。特性、持ち物、性格、能力ポイント、覚えられる技を選べる。チームはブラウザに保存
+- お互いの6匹を見てから3匹を選ぶ選出（90秒）
+- 1ターン45秒、持ち時間7分、対戦20分の時間制限
+- メガシンカ、特性、持ち物、天気、場の状態を含むシングルバトル
+- 相手の技、特性、持ち物は、対戦中に分かったものだけを表示
+- CPUの強さは「やさしい」「ふつう」「つよい」の3段階。CPUもこちらの隠れた情報は使わない
 
 ## ディレクトリ構成
 
 ```text
 .
-├─ client/                   # React / Vite のバトル画面
-├─ index.html                # ビルド前に使える従来の簡易画面
-├─ api/index.js              # Vercel 用 API 入口
-├─ server.js                 # HTTP サーバー / API / 静的ファイル配信
+├─ client/                        # React / Vite の画面
+├─ api/index.js                   # Vercel 用 API 入口
+├─ server.js                      # 手元で動かす HTTP サーバー
 ├─ src/
-│  ├─ battle.js              # 対戦進行ロジック
-│  ├─ pokemon.js             # ポケモン実体・能力計算・状態異常
-│  ├─ damage.js              # ダメージ計算
-│  ├─ moves.js               # 技定義
-│  ├─ teambuilder.js         # 図鑑・チーム生成・検証
-│  ├─ cpuPlayer.js           # CPUの難易度と行動選択
-│  ├─ infoGatherer.js        # 盤面分析 / 推奨技 / 交代候補
-│  └─ ...
-├─ tests/                    # Jest テスト
-└─ illustrations/            # SVG アセット
+│  ├─ battleApi.js                # API の振り分け
+│  ├─ champions/                  # 今の対戦
+│  │  ├─ match.js                 # 対戦の進行と battleId
+│  │  ├─ battleLog.js             # 見せてよい情報と日本語の文
+│  │  ├─ clock.js                 # 時間制限
+│  │  ├─ team.js                  # 編成の検査とおまかせ編成
+│  │  ├─ cpu.js                   # CPU の行動
+│  │  └─ data.json                # 自動生成のデータ
+│  └─ ...                         # 以前の自作エンジン
+├─ scripts/generate-champions-data.js
+└─ tests/
 ```
 
 ## セットアップ
@@ -46,54 +49,39 @@ Node.js 22.12 以上でセットアップし、起動後に `http://localhost:30
 
 ## API
 
-### `GET /api/health`
-ヘルスチェック。
+### `POST /api/champions/random-team`
+ルールに合うチームを1つ返します。
 
-### `GET /api/pokedex`
-利用可能なポケモン一覧と種族値合計（BST）を返します。
-
-### `GET /api/moves`
-技データ一覧を返します。
-
-### `POST /api/teams/validate`
-チーム構成の妥当性を検証します。
-
-リクエスト例:
+### `POST /api/champions/start`
+`team`（3〜6匹）と `difficulty`（`easy` / `normal` / `hard`、省略時は `normal`）で対戦を始めます。相手のチームは自動で決まります。
 
 ```json
 {
   "team": [
-    { "species": "charizard", "moves": ["flamethrower", "dragonClaw", "earthquake", "protect"] }
-  ]
+    {
+      "species": "garchomp", "ability": "roughskin", "item": "lifeorb", "nature": "jolly",
+      "points": { "atk": 32, "spe": 32, "hp": 2 },
+      "moves": ["earthquake", "dragonclaw", "swordsdance", "protect"]
+    }
+  ],
+  "difficulty": "hard"
 }
 ```
 
-### `POST /api/battle/start`
-`playerTeam` と `opponentTeam` を渡すと、初期盤面と `battleId` が返ります。`difficulty` に `easy` / `normal` / `hard` を渡すとCPUの強さを選べます（省略時は `hard`）。選んだ強さは `battleId` に入り、対戦の最後まで変わりません。
+### `POST /api/champions/turn`
+最新の `battleId` と `action` を送ります。`ms` は考えた時間、`elapsed` は前の返事からの経過時間（ミリ秒）です。
 
-### `POST /api/battle/turn`
-最新の `battleId` と `playerAction` を渡します。行動は `{ "type": "move", "moveId": "flamethrower" }`、`{ "type": "switch", "pokemonIndex": 1 }`、`{ "type": "forfeit" }` のいずれかです。戻り値に次の `battleId`、盤面、演出イベントが含まれます。
+| `action` | 意味 |
+| --- | --- |
+| `{ "type": "select", "order": [2, 0, 5] }` | 選出。先頭が先発 |
+| `{ "type": "move", "move": "earthquake", "mega": true }` | 技。`mega` は省略可 |
+| `{ "type": "switch", "index": 0 }` | 交代 |
+| `{ "type": "timeout" }` | 時間切れ |
+| `{ "type": "forfeit" }` | ギブアップ |
 
-### `POST /api/battle/preview`
-対戦開始前の分析情報（危険度、最適技、交代候補）を返します。
+どちらも、次の `battleId`、盤面 `view`、できる行動 `options`、残り時間 `clock`、演出用の `events`、結果 `result` を返します。
 
-### `POST /api/battle/simulate-turn`
-指定した 2 チームと行動から 1 ターン分をシミュレーションします。
-
-## CPUの難易度
-
-| 難易度 | 行動の選び方 | 勝率の目安 |
-| --- | --- | --- |
-| やさしい `easy` | 使える技からランダムに選び、自分からは交代しない | 約1割 |
-| ふつう `normal` | 半分は `hard` と同じ判断、半分は `easy` と同じ | 約3割 |
-| つよい `hard` | ダメージ・相性・命中率などの点数が最も高い技を選び、有効な技がなければ交代する | 約5割 |
-
-勝率は、画面の「おすすめの技」を毎ターン使う相手と、チームを入れ替えながら自動対戦させた値です。
-
-- どの難易度のCPUも、プレイヤーがそのターンに選んだ行動は見ません。
-- `normal` と `hard` は、交代先を選ぶときだけ相手の場のポケモンの技タイプを参照します。まだ使っていない技も含みます。
-- 乱数は対戦ごとのシードから取るので、同じ `battleId` と行動を再送しても結果は変わりません。
-- 難易度のない古い `battleId` は、難易度追加前のCPUと同じ `hard` として続きます。
+以前の対戦の API（`/api/battle/*`、`/api/pokedex`、`/api/moves`、`/api/teams/validate`）はまだ残っていますが、画面からは使っていません。
 
 ## 開発コマンド
 
@@ -103,7 +91,15 @@ npm --prefix client run lint
 npm run build
 ```
 
-## 今後の改善候補
+## データの更新
 
-- ポケモン・技・特性・アイテムのデータを外部 JSON 化する
-- リプレイ保存機能を追加する
+レギュレーションが変わったら `@pkmn/sim` と `@pkmn/mods` を上げ、PokeAPI の CSV を置いたディレクトリを渡して作り直します。
+
+```bash
+node scripts/generate-champions-data.js <CSVのディレクトリ>
+```
+
+## 使っているもの
+
+対戦の計算は Pokémon Showdown（MIT）、名前と画像は PokeAPI によります。ライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を見てください。
+ポケモンの名前と画像の権利は、任天堂、クリーチャーズ、ゲームフリークなどの権利者にあります。個人の非営利のファン作品です。
