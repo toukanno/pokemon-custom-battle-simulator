@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { dex, REGULATION, createValidator } = require('../src/champions/dex');
 const { recommendSet } = require('../src/champions/recommend');
+const { RANKING } = require('../src/champions/usage');
 const { ABILITIES, ITEMS, describeMove } = require('./descriptions');
 
 const JAPANESE = new Set(['1', '11']); // Kana, and kanji mixed with kana
@@ -169,9 +170,14 @@ function generate(csvDirectory) {
   }
 
   for (const [id, entry] of Object.entries(data.species)) entry.set = recommendSet(id, data);
+  // The stone that most of its users give a species.
+  for (const { species, item, share } of RANKING) {
+    const stone = Object.keys(data.items).find((id) => data.items[id].mega?.[species] && ['mega', id].includes(item));
+    if (stone && share >= 50) data.species[species].stone = stone;
+  }
   // A Mega Evolution can turn a physical attacker into a special one, so each stone has its own set.
   for (const [id, { mega }] of Object.entries(data.items)) {
-    for (const [from, to] of Object.entries(mega ?? {})) (data.species[from].megaSets ??= {})[id] = recommendSet(from, data, to);
+    for (const [from, to] of Object.entries(mega ?? {})) (data.species[from].megaSets ??= {})[id] = recommendSet(from, data, to, id);
   }
   return data;
 }

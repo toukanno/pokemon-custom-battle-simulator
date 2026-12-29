@@ -216,11 +216,14 @@ function respond(match, table, events = []) {
   };
 }
 
+// The stronger the CPU, the closer its team is to what ranked matches look like.
+const TEAM_LIKENESS = { easy: 0.3, normal: 1, hard: 1.5 };
+
 function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY } = {}, random = Math.random) {
   if (!cpu.isDifficulty(difficulty)) throw new MatchError(400, '難易度が正しくありません。');
   const player = checkTeam(team);
   if (player.errors) throw new MatchError(400, player.errors[0], player.errors);
-  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random) } : checkTeam(opponentTeam);
+  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty]) } : checkTeam(opponentTeam);
   if (opponent.errors) throw new MatchError(400, opponent.errors[0], opponent.errors);
 
   const match = {
