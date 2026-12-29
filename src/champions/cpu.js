@@ -297,7 +297,8 @@ function statusValue(id, me, enemy, context, exchange) {
     // It weakens a wall most, whose turns are spent on other things than attacks.
     return useful ? wasted() + 0.2 + (enemy.moves.some((entry) => dex.moves.get(entry).category === 'Status') ? 0.3 : 0) : wasted();
   }
-  if (id === 'destinybond') return first && !context.guarded && me.hp <= threats(enemy, me, state).steady ? 0.15 : wasted() - 0.1;
+  // It fails when used twice in a row.
+  if (id === 'destinybond') return first && context.ownMove !== id && me.hp <= threats(enemy, me, state).steady ? 0.15 : wasted() - 0.1;
   if (id === 'substitute') {
     // Worth its quarter while something else wears the enemy down.
     if (me.hp <= me.stats.hp / 4 || hasEffect(me, 'substitute') || residual(enemy, state) <= 0) return wasted() - 0.1;
@@ -473,7 +474,7 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   if (careless || !enemy || !usable.length) return `move ${pick(usable.length ? usable : active.moves, random).id}${mega}`;
 
   const me = own(current, state.player.team[state.player.active], Boolean(active.canMegaEvo));
-  const context = { state: active.canMegaEvo ? fieldWith(state, me.ability) : state, acted: current.activeMoveActions > 0, guarded: Boolean(current.volatiles.stall), enemyMove: table.side(sideId).foe.active[0]?.lastMove?.id };
+  const context = { state: active.canMegaEvo ? fieldWith(state, me.ability) : state, acted: current.activeMoveActions > 0, guarded: Boolean(current.volatiles.stall), enemyMove: table.side(sideId).foe.active[0]?.lastMove?.id, ownMove: current.lastMove?.id };
   const ranked = rankMoves(usable.map(({ id }) => id), me, enemy, context, bench);
   // Between moves that are as good as each other, don't be predictable.
   const move = pick(ranked.filter(({ value }) => value > ranked[0].value - 0.04), random);

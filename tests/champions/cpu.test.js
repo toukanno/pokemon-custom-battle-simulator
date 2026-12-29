@@ -93,3 +93,21 @@ test('Purifying Salt halves Ghost damage once', () => {
   const damage = (ability) => estimate('shadowball', pokemon('sturdy'), pokemon(ability), state);
   expect(damage('purifyingsalt') / damage('sturdy')).toBeCloseTo(0.5);
 });
+
+test('takes a stronger opponent down with it, but not twice in a row', () => {
+  const gengar = member('gengar', 'cursedbody', null, ['destinybond', 'willowisp']);
+  const game = table([member('snorlax', 'thickfat', null, ['crunch', 'protect'])], [gengar]);
+  game.side('p2').active[0].hp = 5;
+  expect(answer(game)).toBe('move destinybond');
+  game.choose('p1', 'move protect');
+  game.choose('p2', 'move destinybond');
+  game.readLog();
+  expect(answer(game)).toBe('move willowisp');
+});
+
+test('holds the opponent to a harmless move once it has used one', () => {
+  const wall = member('dondozo', 'unaware', 'leftovers', ['curse', 'wavecrash']);
+  const mine = member('ninetalesalola', 'snowwarning', null, ['encore', 'leer']);
+  expect(answer(table([wall], [mine]))).not.toBe('move encore');
+  expect(answer(table([wall], [mine], [['move curse', 'move leer']]))).toBe('move encore');
+});
