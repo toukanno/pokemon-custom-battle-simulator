@@ -39,3 +39,13 @@ test('an item shown by Poltergeist is remembered', () => {
   expect(texts).toEqual(['相手のミミッキュのいのちのたまがひとりでに動きだした！']);
   expect(log.state.opponent.team[0].item).toBe('lifeorb');
 });
+
+test('an ability is shown before what it does', () => {
+  const { texts } = read(
+    '|-status|p1a: 0|par|[from] ability: Static|[of] p2a: 0', '|-immune|p2a: 0|[from] ability: Levitate', '|-fail|p2a: 0|unboost|Attack|[from] ability: Clear Body|[of] p2a: 0',
+  );
+  expect(texts).toEqual([
+    '相手のミミッキュのせいでんき！', 'サーフゴーはまひ状態になった！', '相手のミミッキュのふゆう！', '相手のミミッキュには効かない……',
+    '相手のミミッキュのクリアボディ！', '相手のミミッキュの能力は下がらない！',
+  ]);
+});

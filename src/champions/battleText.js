@@ -69,6 +69,7 @@ const ACTIVATE = {
   substitute: '{0}の身代わりが攻撃を受けた！',
   attract: '{0}は相手に見とれている！',
   trapped: '{0}はもう逃げられない！',
+  battlebond: '', // the boosts that come with it are announced
   struggle: '{0}には出せる技がない！',
   destinybond: '{0}は相手を道連れにした！',
   endure: '{0}は攻撃をこらえた！',

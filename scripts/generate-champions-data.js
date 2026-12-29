@@ -124,7 +124,8 @@ function generate(csvDirectory) {
       num: species.num,
       ...describe(species),
       ja: species.forme ? `${baseName}（${FORM_LABELS[species.forme]}）` : baseName,
-      abilities: [...new Set(Object.values(species.abilities))].map(addAbility),
+      // Showdown lists きずなへんげ under ゲッコウガ too, but the form that has it is a separate entry.
+      abilities: [...new Set(Object.values(species.abilities))].filter((name) => species.id === 'greninjabond' || name !== 'Battle Bond').map(addAbility),
       moves: allMoves
         .filter((move) => !validator.checkCanLearn(move, species, sources, { species: species.name, moves: [], level: 50 }))
         .map((move) => move.id),
