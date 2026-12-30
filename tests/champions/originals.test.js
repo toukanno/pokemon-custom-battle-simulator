@@ -51,8 +51,8 @@ test('a team takes two, with names, types and base stats within the limits', () 
   for (const name of ['ガブリアス', 'イカヅノ', 'カイリュー']) expect(check({ name })).toBe('その名前のポケモンがいます。');
   for (const name of ['', '12345678901', 'あ\nい', 'あ\u200bい', ' あ', 'あ\u202eい', 7, {}]) expect(check({ name })).toBe('名前は10文字までで、見えない文字は使えません。');
   for (const types of [[], ['fire', 'fire'], ['fire', 'water', 'ice'], ['stellar'], ['sound'], 'fire', {}, 7, [{}]]) expect(check({ types })).toBe('タイプは1つか2つにしてください。');
-  for (const baseStats of [[19, 100, 100, 100, 100, 100], [181, 80, 80, 80, 80, 80], [80.5, 80, 80, 80, 80, 80], [80, 80, 80], ['80', 80, 80, 80, 80, 80], 'x', 100, {}]) expect(check({ baseStats })).toBe('種族値は1つ20〜180にしてください。');
-  expect(check({ baseStats: [101, 100, 100, 100, 100, 100] })).toBe('種族値は合計600までです。');
+  for (const baseStats of [[19, 100, 100, 100, 100, 100], [256, 60, 60, 60, 60, 60], [80.5, 80, 80, 80, 80, 80], [80, 80, 80], ['80', 80, 80, 80, 80, 80], 'x', 100, {}]) expect(check({ baseStats })).toBe('種族値は1つ20〜255にしてください。');
+  for (const baseStats of [[255, 255, 255, 255, 255, 255], [20, 20, 20, 20, 20, 255]]) expect(check({ baseStats })).toBeUndefined();
   expect(check({ baseStats: [100, 100, 100, 100, 100, 100], types: ['steel'], name: '<b>ﾎﾉｵ</b>'.normalize('NFKC').slice(0, 10) })).toBeUndefined();
   expect(check({ ability: 'wonderguard' })).toBe('この特性は持てません。');
   expect(check({ moves: ['darkvoid'] })).toBe('覚えられない技が含まれています。');
@@ -84,7 +84,7 @@ test('a battle goes by what was chosen, and shows the other side no more than th
   const review = reviewMatch({ battleId: after.battleId, step: 1 });
   expect(review.view.player.team[0].ja).toBe('ほのお/丸');
   const stolen = decode(after.battleId);
-  stolen.opponent[0].baseStats = [180, 180, 180, 180, 180, 180];
+  stolen.opponent[0].baseStats = [256, 180, 180, 180, 180, 180];
   expect(decode(encode(stolen))).toBeNull();
 });
 

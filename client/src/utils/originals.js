@@ -32,7 +32,7 @@ export function nameProblem(data, id, name, others) {
   return others.includes(name) ? '同じ名前のオリジナルがチームにいます。' : null;
 }
 
-export const freeStats = (data, baseStats) => data.originals.stats.total - baseStats.reduce((sum, value) => sum + value, 0);
+export const sumOf = (baseStats) => baseStats.reduce((sum, value) => sum + value, 0);
 
 /** What an original has from the start. */
 export function usualOwn(data, id) {
@@ -44,10 +44,10 @@ export function usualOwn(data, id) {
 export function cleanOwn(data, { species: id, name, types, baseStats }, others = []) {
   if (!isOriginal(data, id)) return {};
   const usual = usualOwn(data, id);
-  const { min, max } = data.originals.stats;
+  const { min, max, total } = data.originals.stats;
   const wanted = typeof name === 'string' ? cleanName(data, name) : '';
   const kinds = Array.isArray(types) ? [...new Set(types)].filter((type) => TYPES.includes(type)).slice(0, 2) : [];
-  const fits = Array.isArray(baseStats) && baseStats.length === 6 && baseStats.every((value) => Number.isInteger(value) && value >= min && value <= max) && freeStats(data, baseStats) >= 0;
+  const fits = Array.isArray(baseStats) && baseStats.length === 6 && baseStats.every((value) => Number.isInteger(value) && value >= min && value <= max) && sumOf(baseStats) <= total;
   return { name: nameProblem(data, id, wanted, others) ? usual.name : wanted, types: kinds.length > 0 ? kinds : usual.types, baseStats: fits ? [...baseStats] : usual.baseStats };
 }
 
@@ -58,4 +58,4 @@ export const isFull = (data, team, place = -1) => Boolean(data.originals) && tea
 export const traitsOf = ({ kind, abilities, moves, set }) => (kind === 'original' ? [set.ability, ...set.moves] : [...abilities, ...moves]);
 
 /** Base stats in one line, as in a list of them. */
-export const statsText = (baseStats) => `${baseStats.join('-')}（合計${baseStats.reduce((sum, value) => sum + value, 0)}）`;
+export const statsText = (baseStats) => `${baseStats.join('-')}（合計${sumOf(baseStats)}）`;
