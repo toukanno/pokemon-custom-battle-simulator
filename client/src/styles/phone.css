@@ -84,7 +84,7 @@
 }
 
 /* ---- Held sideways ---- */
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1000px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 1000px) {
   .app:has(.arena-shell) { position: relative; }
   .app:has(.arena-shell) .app-header { position: absolute; z-index: 20; top: var(--safe-top); right: var(--safe-right); padding: 4px 8px; }
   .app:has(.arena-shell) .app-header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
