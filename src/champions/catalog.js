@@ -12,4 +12,8 @@ const POOLS = { champions: data, all };
 const DEFAULT_POOL = 'champions';
 const isPool = (value) => typeof value === 'string' && Object.hasOwn(POOLS, value);
 
-module.exports = { data, all, POOLS, DEFAULT_POOL, isPool };
+/** The special kinds of Pokémon that a match can do without, in the order they are shown. */
+const KINDS = { mythical: '幻', legendary: '伝説', sublegendary: '準伝説', ultrabeast: 'ウルトラビースト', paradox: 'パラドックス' };
+const areKinds = (value) => Array.isArray(value) && value.every((kind) => typeof kind === 'string' && Object.hasOwn(KINDS, kind)) && new Set(value).size === value.length;
+
+module.exports = { data, all, POOLS, DEFAULT_POOL, isPool, KINDS, areKinds };

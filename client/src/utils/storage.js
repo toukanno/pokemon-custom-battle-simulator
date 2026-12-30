@@ -1,3 +1,4 @@
+import { knownKinds } from './kinds.js';
 import { DEFAULT_POOL, POOLS } from './pools.js';
 import { RANDOM_STAGE, STAGES } from './stages.js';
 import { styleOf } from './styles.js';
@@ -65,6 +66,12 @@ export function readPool() {
 }
 export const storePool = (pool) => write(POOL, pool);
 
+const WITHOUT = 'champions-without';
+
+/** The kinds of Pokémon that matches with every Pokémon do without. */
+export const readWithout = () => knownKinds(read(WITHOUT));
+export const storeWithout = (without) => write(WITHOUT, without);
+
 export const readStyle = () => styleOf(read(STYLE)).id;
 export const storeStyle = (style) => write(STYLE, style);
 
@@ -104,13 +111,13 @@ export const storeLength = (length) => write(LENGTH, length);
 
 const SERIES = 'champions-series';
 
-/** A series between two of its games: { team, difficulty, pool, style, series }. */
+/** A series between two of its games: { team, difficulty, pool, style, without, series }. */
 export function readSeries() {
   const saved = read(SERIES);
   const { wins, known, team } = saved?.series ?? {};
   const usable = Array.isArray(saved?.team) && Array.isArray(team) && Number.isInteger(wins?.player) && Number.isInteger(wins?.opponent) && known &&
     POOLS.some(({ id }) => id === saved.pool) && styleOf(saved.style).id === saved.style;
-  return usable ? saved : null;
+  return usable ? { ...saved, without: knownKinds(saved.without) } : null;
 }
 export const storeSeries = (series) => write(SERIES, series);
 
@@ -144,7 +151,7 @@ const CHALLENGE = 'champions-challenge';
 export function readChallenge() {
   const { run, best } = read(CHALLENGE) ?? {};
   const usable = run && Number.isInteger(run.wins) && Array.isArray(run.team) && POOLS.some(({ id }) => id === run.pool) && styleOf(run.style).id === run.style;
-  return { run: usable ? run : null, best: Number.isInteger(best) ? best : 0 };
+  return { run: usable ? { ...run, without: knownKinds(run.without) } : null, best: Number.isInteger(best) ? best : 0 };
 }
 export const storeChallenge = (challenge) => write(CHALLENGE, challenge);
 

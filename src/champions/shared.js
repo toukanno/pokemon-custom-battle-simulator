@@ -9,9 +9,9 @@ const SIDES = ['p1', 'p2'];
 
 const seatsOf = (match, table, shown = [0, 0]) => SIDES.map((sideId, seat) => respond(match, table, table.logs[sideId].events.slice(shown[seat]), sideId));
 
-function startShared({ team, opponentTeam, pool, style } = {}) {
+function startShared({ team, opponentTeam, pool, style, without } = {}) {
   if (opponentTeam === undefined) throw new MatchError(400, '2人目のチームを選んでください。');
-  const match = decode(startMatch({ team, opponentTeam, pool, style }).battleId);
+  const match = decode(startMatch({ team, opponentTeam, pool, style, without }).battleId);
   return { seats: seatsOf(match, new Table(match)) };
 }
 

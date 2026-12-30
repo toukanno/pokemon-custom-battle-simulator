@@ -1,5 +1,5 @@
 const { dex, createValidator } = require('./dex');
-const { all, POOLS, DEFAULT_POOL } = require('./catalog');
+const { all, POOLS, DEFAULT_POOL, KINDS } = require('./catalog');
 const { RANKING } = require('./usage');
 const { STONES } = require('./usageDoubles');
 const doubles = require('./data-doubles.json');
@@ -22,11 +22,12 @@ const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Arra
 const has = (table, id) => typeof id === 'string' && Object.hasOwn(table, id);
 
 /** Returns a clean copy of one team member, or a message saying what's wrong. */
-function checkMember(input, pool) {
+function checkMember(input, pool, without) {
   const data = POOLS[pool];
   if (!isRecord(input) || !has(data.species, input.species)) return { error: '使えないポケモンが含まれています。' };
   const species = data.species[input.species];
   const fail = (message) => ({ error: `${species.ja}：${message}` });
+  if (without.includes(species.kind)) return fail(`この対戦は${KINDS[species.kind]}なしです。`);
 
   if (!species.abilities.includes(input.ability)) return fail('この特性は持てません。');
   if (input.item !== null && input.item !== undefined && !has(data.items, input.item)) return fail('この持ち物は使えません。');
@@ -61,13 +62,13 @@ function checkMember(input, pool) {
   };
 }
 
-/** Checks a whole team against the regulation, or against what the pool with every Pokémon allows. */
-function checkTeam(input, pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
+/** Checks a whole team against the regulation, or against what the pool with every Pokémon allows, less the kinds that a match does `without`. */
+function checkTeam(input, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = []) {
   const { min } = STYLES[style];
   if (!Array.isArray(input) || input.length < min || input.length > TEAM_SIZE.max) {
     return { errors: [`${style === 'doubles' ? 'ダブルバトルでは、' : ''}ポケモンは${min}〜${TEAM_SIZE.max}匹選んでください。`] };
   }
-  const checked = input.map((member) => checkMember(member, pool));
+  const checked = input.map((member) => checkMember(member, pool, without));
   const errors = checked.flatMap(({ error }) => error ?? []);
   if (errors.length) return { errors };
 
@@ -142,7 +143,7 @@ function usualStone(speciesId, style) {
  * used more come up more often: `likeness` 0 draws all alike, and the higher
  * it is, the more a team resembles those of ranked matches.
  */
-function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
+function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = []) {
   const data = POOLS[pool];
   const places = PLACES[style][pool];
   const setsOf = (id) => (style === 'doubles' ? { set: doubles.sets[id], megaSets: doubles.megaSets[id] } : data.species[id]);
@@ -152,7 +153,7 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
   // Drawing without replacement, weighted by rank.
   const order = Object.entries(data.species)
     // Of every Pokémon there is, most have never been a choice in battle.
-    .filter(([id]) => pool === DEFAULT_POOL || places.has(id))
+    .filter(([id, { kind }]) => (pool === DEFAULT_POOL || places.has(id)) && !without.includes(kind))
     .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((places.get(entry[0]) ?? places.size) + 8) ** likeness }))
     .sort((a, b) => a.key - b.key).map(({ entry }) => entry);
 

@@ -1,7 +1,7 @@
 const { randomInt } = require('node:crypto');
 const { Battle, extractChannelMessages } = require('@pkmn/sim');
 const { RULES } = require('./dex');
-const { DEFAULT_POOL, isPool } = require('./catalog');
+const { DEFAULT_POOL, areKinds, isPool } = require('./catalog');
 const { BattleLog } = require('./battleLog');
 const { STYLES, DEFAULT_STYLE, isStyle, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
 const { describeSlots, writeChoice, plainChoices } = require('./doubles');
@@ -51,11 +51,11 @@ function decode(token) {
     Array.isArray(turn.choices) && turn.choices.every((entry) => Array.isArray(entry) && ['p1', 'p2'].includes(entry[0]) && isChoice(entry[1]));
   const valid = match?.version === VERSION &&
     Array.isArray(match.seed) && match.seed.length === 4 && match.seed.every((part) => Number.isInteger(part) && part >= 0 && part < 65536) &&
-    (match.pool === undefined || isPool(match.pool)) && cpu.isDifficulty(match.difficulty) && [undefined, true].includes(match.forfeited) &&
+    (match.pool === undefined || isPool(match.pool)) && (match.without === undefined || areKinds(match.without)) && cpu.isDifficulty(match.difficulty) && [undefined, true].includes(match.forfeited) &&
     Array.isArray(match.turns) && match.turns.every(isTurn) &&
     match.turns.reduce((sum, turn) => sum + turn.choices.length, 0) <= MAX_CHOICES;
   if (!valid) return null;
-  const [player, opponent] = [checkTeam(match.player, match.pool, style), checkTeam(match.opponent, match.pool, style)];
+  const [player, opponent] = [match.player, match.opponent].map((team) => checkTeam(team, match.pool, style, match.without));
   if (player.errors || opponent.errors) return null;
   return { ...match, player: player.team, opponent: opponent.team };
 }
@@ -249,6 +249,7 @@ function respond(match, table, events = [], sideId = 'p1') {
     revision: match.turns.length,
     difficulty: match.difficulty,
     pool: match.pool ?? DEFAULT_POOL,
+    without: match.without ?? [],
     style: table.style,
     view: {
       turn: state.turn,
@@ -275,18 +276,19 @@ function respond(match, table, events = [], sideId = 'p1') {
 // The stronger the CPU, the closer its team is to what ranked matches look like.
 const TEAM_LIKENESS = { easy: 0.3, normal: 1, hard: 1.5 };
 
-function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE } = {}, random = Math.random, seed = Array.from({ length: 4 }, () => randomInt(65536))) {
+function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = [] } = {}, random = Math.random, seed = Array.from({ length: 4 }, () => randomInt(65536))) {
   if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
   if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
+  if (!areKinds(without)) throw new MatchError(400, '使わないポケモンの分類が正しくありません。');
   if (!cpu.isDifficulty(difficulty)) throw new MatchError(400, '難易度が正しくありません。');
-  const player = checkTeam(team, pool, style);
+  const player = checkTeam(team, pool, style, without);
   if (player.errors) throw new MatchError(400, player.errors[0], player.errors);
-  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty], pool, style) } : checkTeam(opponentTeam, pool, style);
+  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty], pool, style, without) } : checkTeam(opponentTeam, pool, style, without);
   if (opponent.errors) throw new MatchError(400, opponent.errors[0], opponent.errors);
 
   const match = {
     version: VERSION, seed, difficulty,
-    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }), ...(style !== DEFAULT_STYLE && { style }),
+    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }), ...(style !== DEFAULT_STYLE && { style }), ...(without.length > 0 && { without }),
   };
   return respond(match, new Table(match));
 }
@@ -415,7 +417,7 @@ function reviewMatch({ battleId, step } = {}) {
   const total = match.turns.length;
   if (!Number.isInteger(step) || step < 1 || step > total) throw new MatchError(400, '見返す場面が正しくありません。');
   const upTo = (count) => ({ version: match.version, seed: match.seed, difficulty: match.difficulty, player: match.player, opponent: match.opponent, turns: match.turns.slice(0, count),
-    ...(match.pool && { pool: match.pool }), ...(match.style && { style: match.style }) });
+    ...(match.pool && { pool: match.pool }), ...(match.style && { style: match.style }), ...(match.without && { without: match.without }) });
   const before = new Table(upTo(step - 1)).logs.p1.events.length;
   const past = upTo(step);
   const table = new Table(past);

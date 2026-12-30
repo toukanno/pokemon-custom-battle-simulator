@@ -4,7 +4,9 @@ const { pathToFileURL } = require('node:url');
 const { routeApi } = require('../../src/battleApi');
 const { startMatch, playTurn, decode, Table } = require('../../src/champions/match');
 const { checkTeam, createRandomTeam, TERA_TYPES } = require('../../src/champions/team');
-const { data, all } = require('../../src/champions/catalog');
+const { KINDS, data, all } = require('../../src/champions/catalog');
+const { dex } = require('../../src/champions/dex');
+const { playTrials } = require('../../src/champions/trial');
 const { estimate } = require('../../src/champions/estimate');
 const extra = require('../../src/champions/data-all.json');
 const { member, act, seededRandom } = require('./helpers');
@@ -58,6 +60,52 @@ test('random teams are legal, and lean towards what is used', () => {
   for (const team of teams) expect([team.length, checkTeam(team, 'all').errors]).toEqual([6, undefined]);
   expect(teams.flat().some(({ species }) => !data.species[species])).toBe(true);
   expect(teams.flat().every(({ species }) => all.rank.includes(species))).toBe(true);
+});
+
+test('the special kinds are marked, forms included', () => {
+  const kinds = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, Object.keys(all.species).filter((id) => all.species[id].kind === kind)]));
+  expect(Object.fromEntries(Object.entries(kinds).map(([kind, ids]) => [kind, new Set(ids.map((id) => all.species[id].num)).size]))).toEqual({ mythical: 23, legendary: 27, sublegendary: 44, ultrabeast: 11, paradox: 20 });
+  expect(kinds.mythical).toEqual(expect.arrayContaining(['mew', 'deoxysattack', 'shayminsky', 'hoopaunbound', 'pecharunt']));
+  expect(kinds.legendary).toEqual(expect.arrayContaining(['mewtwo', 'kyuremblack', 'zaciancrowned', 'calyrexshadow', 'miraidon']));
+  expect(kinds.sublegendary).toEqual(expect.arrayContaining(['zapdos', 'zapdosgalar', 'landorustherian', 'ogerponwellspring', 'heatran']));
+  expect(kinds.paradox).toEqual(expect.arrayContaining(['fluttermane', 'ragingbolt', 'ironcrown']));
+  for (const id of ['dragonite', 'garchomp', 'floetteeternal', 'zoroark']) expect(all.species[id].kind).toBeUndefined();
+  expect(Object.entries(all.species).filter(([id, { gen }]) => gen !== dex.species.get(id).gen)).toEqual([]);
+  expect(['raichu', 'raichualola', 'typhlosionhisui'].map((id) => all.species[id].gen)).toEqual([1, 7, 8]);
+});
+
+test('a match can do without the special kinds, for both sides', () => {
+  const without = ['mythical', 'legendary', 'sublegendary', 'ultrabeast', 'paradox'];
+  const kindsIn = (team) => team.filter(({ species }) => all.species[species].kind);
+  for (const style of ['singles', 'doubles']) {
+    const random = seededRandom(8);
+    expect(Array.from({ length: 30 }, () => createRandomTeam(random, 1, 'all', style)).some((team) => kindsIn(team).length > 0)).toBe(true);
+    for (let i = 0; i < 30; i += 1) {
+      const team = createRandomTeam(random, 1.5, 'all', style, without);
+      expect([team.length, kindsIn(team)]).toEqual([6, []]);
+    }
+  }
+  const legends = [...WALLS.slice(0, 2), { species: 'lugia', ...all.species.lugia.set, item: null }];
+  expect(checkTeam(legends, 'all', 'singles', ['mythical']).errors).toBeUndefined();
+  expect(checkTeam(legends, 'all', 'singles', ['legendary']).errors).toEqual(['ルギア：この対戦は伝説なしです。']);
+  const ask = (more) => routeApi('POST', '/api/champions/start', { team: TEAM, pool: 'all', without: ['legendary'], ...more });
+  expect(ask({ team: legends }).statusCode).toBe(400);
+  expect(ask({ opponentTeam: legends }).statusCode).toBe(400);
+  for (const wrong of ['legendary', ['starter'], ['mythical', 'mythical'], [['mythical']], null]) expect(ask({ without: wrong }).statusCode).toBe(400);
+  expect(routeApi('POST', '/api/champions/shared/start', { team: TEAM, opponentTeam: legends, pool: 'all', without: ['legendary'] }).statusCode).toBe(400);
+
+  // The rule stays with the match, and is checked with it.
+  const started = ask({ without }).payload;
+  expect(started.without).toEqual(without);
+  expect(kindsIn(decode(started.battleId).opponent)).toEqual([]);
+  const match = act(started, { type: 'select', order: [0, 1, 2] }, () => 0);
+  expect(match.without).toEqual(without);
+  expect(routeApi('POST', '/api/champions/review', { battleId: match.battleId, step: 1 }).payload.without).toEqual(without);
+  const token = (change) => Buffer.from(JSON.stringify({ ...decode(match.battleId), ...change })).toString('base64url');
+  expect(decode(token({}))).not.toBeNull();
+  expect([token({ opponent: legends }), token({ without: ['starter'] })].map(decode)).toEqual([null, null]);
+  expect(startMatch({ team: TEAM, pool: 'all' }).without).toEqual([]);
+  expect(playTrials({ team: TEAM, pool: 'all', without, games: 2 }, seededRandom(3)).games.flatMap(({ opponents }) => opponents).filter((id) => all.species[id].kind)).toEqual([]);
 });
 
 test('the regulation knows nothing of the other pool', () => {
@@ -143,6 +191,7 @@ test('the client merges the data and keeps its teams like the server expects', (
     const { cleanTeam, createMember, calculateStats } = await import(${url('champions.js')});
     const storage = await import(${url('storage.js')});
     const { TERA_TYPES } = await import(${url('ja.js')});
+    const { KINDS, barredFrom, isInView } = await import(${url('kinds.js')});
     const { readTeamText, teamToText } = await import(${url('teamText.js')});
     const load = (name) => JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions'))} + '/' + name));
     const all = mergeData(load('data.json'), load('data-all.json'));
@@ -151,11 +200,20 @@ test('the client merges the data and keeps its teams like the server expects', (
     storage.storeTeam(0, [{ species: 'garchomp' }]);
     const first = storage.readTeams('all').teams[0];
     storage.storeTeam(0, team, 'all');
+    storage.storeWithout(['legendary', 'mythical', 'starter']);
+    const shown = (views) => [undefined, 'mythical', 'legendary'].filter((kind) => isInView(kind, views)).map(String);
     process.stdout.write(JSON.stringify({
+      kinds: Object.fromEntries(KINDS.map(({ id, label }) => [id, label])), without: storage.readWithout(),
+      barred: barredFrom(all, [{ species: 'mew' }, { species: 'zapdos' }, { species: 'porygon2' }], ['mythical', 'legendary']),
+      views: [shown({}), shown({ mythical: 'without' }), shown({ mythical: 'only' }), shown({ mythical: 'only', legendary: 'without' })],
       all, team, first, unread, types: TERA_TYPES, own: storage.readTeams().teams[0], other: storage.readTeams('all').teams[0].length,
       cleaned: cleanTeam(all, [{ ...team[0], tera: 'sound' }, { ...team[3], tera: 'fire', item: 'leftovers' }]), hp: calculateStats(all.species.shedinja.stats, { hp: 32 }, 'hardy').hp,
     }));`;
   const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { maxBuffer: 2 ** 26 }));
+  expect(result.kinds).toEqual(KINDS);
+  expect(result.without).toEqual(['mythical', 'legendary']);
+  expect(result.barred).toEqual([{ species: 'mew' }]);
+  expect(result.views).toEqual([['undefined', 'mythical', 'legendary'], ['undefined', 'legendary'], ['mythical'], ['mythical']]);
   expect(result.all).toEqual(JSON.parse(JSON.stringify(all)));
   expect(checkTeam(result.team, 'all').errors).toBeUndefined();
   expect(result.unread).toEqual([]);
