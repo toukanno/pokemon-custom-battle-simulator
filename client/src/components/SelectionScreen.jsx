@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import BaseStatsButton, { StatTable } from './BaseStats';
 import Countdown from './Countdown';
 import KnownFoes from './KnownFoes';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
+import { statRows } from '../utils/baseStats';
 import { megaForms } from '../utils/champions';
 import { statsText } from '../utils/originals';
 import { fetchBackViews } from '../utils/pictures';
@@ -73,7 +75,12 @@ export default function SelectionScreen({ data, stage, match, label = null, seri
 
       <div className="selection-sides">
         <section aria-label="相手のチーム">
-          <h3>相手のチーム</h3>
+          <h3>相手のチーム
+            <BaseStatsButton className="stats-button" title="種族値">
+              <StatTable title="相手" rows={statRows(data, opponent, false)} />
+              <StatTable title={label ?? '自分'} rows={statRows(data, player, true)} />
+            </BaseStatsButton>
+          </h3>
           <ul className="selection-foes">
             {opponent.team.map((member, index) => (
               <li key={index}>

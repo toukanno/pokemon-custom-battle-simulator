@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import AbilityPicker from './AbilityPicker';
+import BaseStatsButton, { StatBars } from './BaseStats';
 import MovePicker from './MovePicker';
 import OriginalEditor from './OriginalEditor';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
@@ -95,7 +96,12 @@ export default function MemberEditor({ data, member, takenItems, otherNames, onC
       </header>
 
       <div className="editor-jumps" role="group" aria-label="変える所">
-        {original && <button type="button" onClick={() => jump('own')}>名前・種族値</button>}
+        {original ? <button type="button" onClick={() => jump('own')}>名前・種族値</button> : (
+          <BaseStatsButton title={`${species.ja}の種族値`}>
+            <StatBars title={species.ja} stats={species.stats} />
+            {megas.map(({ stone, form }) => <StatBars key={stone} title={form.ja} stats={form.stats} before={species.stats} />)}
+          </BaseStatsButton>
+        )}
         <button type="button" onClick={() => jump('moves')}>技</button>
         <button type="button" onClick={() => jump('points')}>努力値</button>
         <button type="button" onClick={() => jump('nature')}>性格</button>

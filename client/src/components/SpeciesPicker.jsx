@@ -1,13 +1,31 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import KindSwitches from './KindSwitches';
 import PokemonSprite from './PokemonSprite';
 import TypeBadge from './TypeBadge';
+import { STATS } from '../utils/champions';
 import { TYPES, searchKey, typeJa } from '../utils/ja';
 import { GENERATIONS, KINDS, NEXT_VIEW, isInView } from '../utils/kinds';
 import { isFull, isOriginal, traitsOf } from '../utils/originals';
 import { ORDERS, USAGE, inOrder, numbersOf } from '../utils/orders';
 
 const ALL_KINDS = Object.fromEntries(KINDS.map(({ id }) => [id, 'with']));
+
+// Whether the list shows all six base stats. It stays that way for the next Pokémon.
+const ALL_STATS = 'champions-list-stats';
+function readAllStats() {
+  try {
+    return localStorage.getItem(ALL_STATS) === 'on';
+  } catch {
+    return false;
+  }
+}
+function keepAllStats(on) {
+  try {
+    localStorage.setItem(ALL_STATS, on ? 'on' : 'off');
+  } catch {
+    // Private browsing can refuse storage; it holds while the list is open.
+  }
+}
 
 /** The Pokémon to choose from. `without` has the kinds that can't be used in the match, which aren't listed. */
 export default function SpeciesPicker({ data, team, without, onPick }) {
@@ -21,6 +39,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
   const [megaOnly, setMegaOnly] = useState(false);
   const [generation, setGeneration] = useState('');
   const [views, setViews] = useState(ALL_KINDS);
+  const [allStats, setAllStats] = useState(readAllStats);
 
   const megaSpecies = useMemo(() => new Set(Object.values(data.items).flatMap(({ mega }) => Object.keys(mega ?? {}))), [data]);
   const places = useMemo(() => new Map((data.rank ?? []).map((id, index) => [id, index])), [data]);
@@ -90,6 +109,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
       )}
       <div className="picker-found">
         <p className="picker-count" role="status">{shown.length < entries.length ? `${originals > 0 ? `オリジナル${originals}体と、` : ''}対戦でよく使われる${shown.length - originals}匹。ほかの${entries.length - shown.length}匹は検索や絞り込み、ほかの並び順で` : `${entries.length}匹`}</p>
+        <button type="button" aria-pressed={allStats} onClick={() => { setAllStats(!allStats); keepAllStats(!allStats); }}>種族値を{allStats ? '隠す' : '見る'}</button>
         {narrowed && <button type="button" onClick={clear}>絞り込みを解除</button>}
       </div>
       <div className="species-grid">
@@ -105,6 +125,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
                 <strong>{species.ja}</strong>
                 <span className="type-badges">{species.types.map((entry) => <TypeBadge key={entry} type={entry} />)}</span>
                 <small>{note.split('・').map((part, index, parts) => <span key={part}>{part}{index < parts.length - 1 && '・'}</span>)}</small>
+                {allStats && <span className="card-stats">{STATS.map(({ id: stat, label }, index) => <Fragment key={stat}><span>{label}</span><b>{species.stats[index]}</b></Fragment>)}</span>}
               </span>
             </button>
           );
