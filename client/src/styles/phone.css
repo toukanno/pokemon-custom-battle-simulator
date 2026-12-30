@@ -83,6 +83,13 @@
   .team-strip .slot strong { font-size: .78rem; }
 }
 
+/* The narrowest phones: what a choice is about goes above it, and the choices may wrap. */
+@media (max-width: 370px) {
+  .setup-settings fieldset, .setup-settings .cpu-team { display: block; }
+  .setup-settings fieldset legend { float: none; margin-bottom: 4px; }
+  .setup-settings .choice-row { grid-auto-columns: minmax(0, 1fr); }
+}
+
 /* ---- Held sideways ---- */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 1000px) {
   .app:has(.arena-shell) { position: relative; }
