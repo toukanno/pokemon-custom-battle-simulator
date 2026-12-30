@@ -15,7 +15,7 @@ export const countOf = ({ wins }) => `${wins.player}勝${wins.opponent}敗`;
 export const opponentTeam = ({ battleId }) => JSON.parse(atob(battleId.replaceAll('-', '+').replaceAll('_', '/'))).opponent;
 
 /** The series after one more game: { wins, team, known: { [place in the team]: { item, ability, moves, tera } } }. */
-export function afterGame({ wins, known }, match) {
+export function afterGame({ wins, known, ...rest }, match) {
   const { result, view } = match;
   const next = { ...known };
   const team = opponentTeam(match);
@@ -31,5 +31,5 @@ export function afterGame({ wins, known }, match) {
       tera: before.tera ?? (member.tera ? set.teraType ?? null : null),
     };
   });
-  return { wins: result.winner === 'draw' ? wins : { ...wins, [result.winner]: wins[result.winner] + 1 }, team, known: next };
+  return { ...rest, wins: result.winner === 'draw' ? wins : { ...wins, [result.winner]: wins[result.winner] + 1 }, team, known: next };
 }

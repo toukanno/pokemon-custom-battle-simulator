@@ -251,6 +251,35 @@ test('in a challenge those who came out can join the team, without breaking its 
   expect(checkTeam(got.joined).errors).toBeFalsy();
 });
 
+test('a series counts the wins and remembers only what really belongs to the opponent', () => {
+  const last = playOut(begin(), seededRandom(7)).at(-1);
+  const end = (winner, change = (member) => member) => ({ ...last, result: { ...last.result, winner }, view: { ...last.view, opponent: { ...last.view.opponent, team: last.view.opponent.team.map(change) } } });
+  const seen = last.view.opponent.team.flatMap(({ seen: out }, index) => (out ? [index] : []));
+  const hidden = (member) => ({ ...member, item: null, lostItem: null, ability: null, moves: [], tera: null });
+  const got = runInClient(`
+    const one = client.afterGame(client.newSeries(), input.won);
+    const two = client.afterGame(one, input.drawn);
+    const three = client.afterGame(two, input.lost);
+    const four = client.afterGame(three, input.lost);
+    return { one, two, three, four, counts: [one, two, three, four].map(client.countOf), winners: [one, two, three, four].map(client.seriesWinner), swapped: client.afterGame(client.newSeries(), input.swapped) };`,
+  { won: end('player'), drawn: end('draw', hidden), lost: end('opponent', hidden), swapped: end('player', (member) => ({ ...hidden(member), item: 'pokeball', ability: 'wonderguard', moves: ['splash'] })) }, 'series.js');
+  expect(got.counts).toEqual(['1勝0敗', '1勝0敗', '1勝1敗', '1勝2敗']);
+  expect(got.winners).toEqual([null, null, null, 'opponent']);
+  expect(got.one.team.map(({ species }) => species)).toEqual(TEAM.map(({ species }) => species));
+  expect(Object.keys(got.one.known).map(Number)).toEqual(seen);
+  for (const index of seen) {
+    const { item, ability, moves } = got.one.known[index];
+    expect([null, TEAM[index].item]).toContain(item);
+    expect([null, TEAM[index].ability]).toContain(ability);
+    expect(TEAM[index].moves).toEqual(expect.arrayContaining(moves));
+    // An item, ability or move that came from somewhere else during the match isn't part of the set.
+    expect(got.swapped.known[index]).toEqual({ item: null, ability: null, moves: [], tera: null });
+  }
+  expect(seen.some((index) => got.one.known[index].moves.length > 0)).toBe(true);
+  // What one game showed isn't lost when the next one shows less.
+  expect(got.four.known).toEqual(got.one.known);
+});
+
 test('test games are added up for the team, its members and the opponents', () => {
   const game = (winner, picks, opponents) => ({ winner, picks, opponents });
   const games = [game('player', [0, 1, 2], ['gengar']), game('opponent', [0, 1, 3], ['gengar', 'snorlax']), game('opponent', [0, 2, 3], ['gengar']), game('draw', [0, 1, 2], [])];

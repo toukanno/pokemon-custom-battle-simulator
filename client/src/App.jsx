@@ -25,8 +25,8 @@ import { beatenIn, levelAfter } from './utils/challenge';
 import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
 import { DEFAULT_POOL, POOLS } from './utils/pools';
-import { LENGTHS, afterGame, newSeries } from './utils/series';
-import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readPast, readPool, readQuiz, readRival, readStage, readStyle, readTeams, storeChallenge, storeDaily, storeLength, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
+import { LENGTHS, afterGame, countOf, newSeries, seriesWinner } from './utils/series';
+import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, storeChallenge, storeDaily, storeLength, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
@@ -48,6 +48,8 @@ export default function App() {
   const [rival, setRival] = useState(readRival);
   // One game, or a series that goes on until someone has two wins.
   const [length, setLength] = useState(readLength);
+  // A series that waits for its next game.
+  const [series, setSeries] = useState(readSeries);
   const [seats, setSeats] = useState(null);
   const [teams, setTeams] = useState(() => Array.from({ length: TEAM_SLOTS }, () => []));
   const [slot, setSlot] = useState(0);
@@ -211,6 +213,12 @@ export default function App() {
 
   // A run of wins only ends with a defeat, so its next match can be left and started again.
   function leave() {
+    const left = saved ?? { match: { ...match, ...setting }, team: matchTeam };
+    // Nothing was played of this game yet, so its series can still go on.
+    if ((saved ? left.match.options?.type === 'select' : screen === 'selection') && left.match.series?.team) {
+      const { difficulty: level, pool: from = DEFAULT_POOL, style: as = DEFAULT_STYLE, series: going } = left.match;
+      keepSeries({ team: left.team, difficulty: level, pool: from, style: as, series: going });
+    }
     forgetMatch(saved ? saved.id : matchId.current);
     setSaved(null);
     show('setup');
@@ -229,9 +237,19 @@ export default function App() {
       updateChallenge({ run: result.winner === 'opponent' ? null : { ...challenge.run, wins }, best: Math.max(challenge.best, wins), last: wins });
     }
     if (setting.daily) setDays(storeDaily(setting.daily, { winner: result.winner, turn: view.turn, left: styleOf(as).picks - view.player.team.filter(({ fainted }) => fainted).length }));
-    if (setting.series) setSetting({ ...setting, series: afterGame(setting.series, finished) });
+    if (setting.series) {
+      const next = { ...afterGame(setting.series, finished), cpuTeam: setting.cpuTeam };
+      setSetting({ ...setting, series: next });
+      keepSeries(seriesWinner(next) ? null : { team: matchTeam, difficulty: level, pool: from, style: as, series: next });
+    }
     show('result');
   }
+
+  function keepSeries(next) {
+    setSeries(next);
+    storeSeries(next);
+  }
+  const nextGame = () => begin(series.team, { level: series.difficulty, from: series.pool, as: series.style, against: series.series.team, who: 'cpu', going: series.series });
 
   function updateChallenge(next) {
     setChallenge(next);
@@ -290,7 +308,7 @@ export default function App() {
     throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
   }
 
-  async function open(chosen, { level = difficulty, from = pool, as = style, against = teams[cpuSlot]?.length >= min ? teams[cpuSlot] : null, inChallenge = false, who = inChallenge ? 'cpu' : rival, series = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
+  async function open(chosen, { level = difficulty, from = pool, as = style, against = teams[cpuSlot]?.length >= min ? teams[cpuSlot] : null, inChallenge = false, who = inChallenge ? 'cpu' : rival, going = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
     if (who === 'cpu') warnOnce();
     if (who === 'person') {
       const second = against ?? await fetchRandomTeam(from, as);
@@ -303,7 +321,9 @@ export default function App() {
       return;
     }
     const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, opponentTeam: against ?? undefined });
-    await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: against, ...(inChallenge && { challenge: true }), ...(series && { series }) });
+    await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: going?.team ? going.cpuTeam : against, ...(inChallenge && { challenge: true }), ...(going && { series: going }) });
+    // From here the match itself carries the series. A new one takes the place of one that waited.
+    if (going) keepSeries(null);
   }
 
   /** Opens the selection of a match that was just made. */
@@ -373,6 +393,13 @@ export default function App() {
               <TwoStepButton disabled={busy} onConfirm={leave} label="やめる" confirm="本当にやめる" />
             </section>
           )}
+          {series && !saved && (
+            <section className="setup-resume" aria-label="途中の二本先取">
+              <p>二本先取の途中です。{countOf(series.series)}。</p>
+              <button type="button" className="quick-match" disabled={busy} onClick={nextGame}>次の試合へ</button>
+              <TwoStepButton disabled={busy} onConfirm={() => keepSeries(null)} label="やめる" confirm="本当にやめる" />
+            </section>
+          )}
           <div className="setup-columns">
             <section className="setup-settings" aria-label="対戦の設定">
               <ChoiceRow legend="対戦形式" name="style" choices={STYLES} value={style} onChange={changeStyle} disabled={busy} />
@@ -427,7 +454,7 @@ export default function App() {
       )}
 
       {screen === 'result' && !setting.challenge && (
-        <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} series={setting.series} busy={busy} onWatch={() => watch(past[0])} onNextGame={() => rematch({ series: setting.series, against: setting.series.team })} onRematch={() => (setting.daily ? playDaily() : rematch(setting.series ? { series: newSeries() } : { series: null }))} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} series={setting.series} busy={busy} onWatch={() => watch(past[0])} onNextGame={nextGame} onRematch={() => (setting.daily ? playDaily() : rematch({ going: setting.series ? newSeries() : null }))} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );

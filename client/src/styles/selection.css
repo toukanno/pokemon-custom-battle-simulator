@@ -13,7 +13,7 @@
 .selection-foes, .selection-own { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .selection-foes li { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 12px; border-radius: var(--radius); background: var(--surface-2); text-align: center; }
 .selection-foes strong { font-size: var(--size-s); }
-.series-count { color: var(--accent-text, var(--text-2)); font-size: var(--size-s); font-weight: 600; }
+.series-count { color: var(--accent-ink); font-size: var(--size-s); font-weight: 600; }
 h2 .series-count { margin-left: 10px; }
 .known-foes { margin-top: 12px; }
 .known-foes h4 { margin-bottom: 6px; font-size: var(--size-s); }
