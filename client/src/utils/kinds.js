@@ -6,6 +6,7 @@ export const KINDS = [
   { id: 'ultrabeast', label: 'ウルトラビースト' },
   { id: 'paradox', label: 'パラドックス' },
   { id: 'original', label: 'オリジナル' },
+  { id: 'originallegend', label: 'オリジナル伝説級' },
 ];
 export const GENERATIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 

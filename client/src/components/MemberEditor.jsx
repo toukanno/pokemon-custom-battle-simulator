@@ -10,6 +10,7 @@ import {
 } from '../utils/champions';
 import { TERA_TYPES, moveSummary, typeJa } from '../utils/ja';
 import { infoOf, isOriginal } from '../utils/originals';
+import { kindJa } from '../utils/kinds';
 
 function groupItems(data, speciesId) {
   const own = [];
@@ -84,7 +85,7 @@ export default function MemberEditor({ data, member, takenItems, otherNames, onC
       <header>
         <PokemonSprite sprite={mega?.sprite ?? species.sprite} size={96} />
         <div>
-          <h3>{species.ja}{original && <small className="own-mark">オリジナル</small>}</h3>
+          <h3>{species.ja}{original && <small className="own-mark">{kindJa(species.kind)}</small>}</h3>
           <span className="type-badges">{species.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
           {mega && (
             <p className="mega-note">{mega.ja}：特性 {data.abilities[mega.ability]}

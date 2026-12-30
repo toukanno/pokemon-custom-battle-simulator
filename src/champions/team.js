@@ -140,7 +140,8 @@ const PLACES = {
   doubles: { champions: placesOf(doubles.rank.filter((id) => POOLS.champions.species[id])), all: placesOf(doubles.rank) },
 };
 // Nobody's teams can say how often the originals are used, so they are drawn like something fairly common.
-const ORIGINAL_PLACE = 20;
+// The legendary ones come up much less.
+const ORIGINAL_PLACES = { original: 20, originallegend: 60 };
 // Without these the set makes no sense, so there is no replacement for them.
 const ESSENTIAL_ITEMS = new Set(['toxicorb', 'flameorb', 'lightclay']);
 
@@ -170,7 +171,7 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
   const order = Object.entries(data.species)
     // Of every Pokémon there is, most have never been a choice in battle.
     .filter(([id, { kind }]) => (pool === DEFAULT_POOL || places.has(id) || isOriginal(id)) && !without.includes(kind))
-    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((isOriginal(entry[0]) ? ORIGINAL_PLACE : places.get(entry[0]) ?? places.size) + 8) ** likeness }))
+    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((ORIGINAL_PLACES[entry[1].kind] ?? places.get(entry[0]) ?? places.size) + 8) ** likeness }))
     .sort((a, b) => a.key - b.key).map(({ entry }) => entry);
 
   for (const [speciesId, species] of order) {
@@ -180,6 +181,7 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
     const needsMega = !team.some(({ item }) => data.items[item]?.mega);
     if (numbers.has(species.num) || set.moves.length < 4) continue;
     if (isOriginal(speciesId) && team.filter((member) => isOriginal(member.species)).length === PER_TEAM) continue;
+    if (team.filter((member) => data.species[member.species].kind === species.kind).length === originals.kindPerRandomTeam[species.kind]) continue;
     // The last place is kept for a Pokémon that can Mega Evolve.
     const last = team.length === TEAM_SIZE.max - 1;
     if (last && needsMega && !stones.length) continue;
