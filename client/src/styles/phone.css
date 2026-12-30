@@ -52,6 +52,12 @@
   .point-row.base-row { grid-template-columns: 3.2em 2.1em 44px minmax(40px, 1fr) 44px; }
   .point-row button, .point-row input { min-height: 44px; }
 
+  .danger-link { min-height: 44px; }
+  .filter-bar select { padding-inline: 8px 4px; }
+  .type-table li { gap: 4px; padding-inline: 8px; }
+  .speed-line { max-height: 50svh; }
+  .sound-levels { width: min(354px, calc(100vw - 36px)); }
+  .past-result { min-width: 2.6em; }
   .past-text small { font-size: .69rem; }
 
   /* What belongs together stays on a line of its own. */
