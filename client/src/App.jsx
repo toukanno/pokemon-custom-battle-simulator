@@ -37,7 +37,8 @@ const RIVALS = [
   { id: 'person', label: '二人で', description: '1台を交代で持って戦う。時間制限なし' },
 ];
 const NO_KINDS = [];
-const DAMAGE_CALCULATOR = 'https://pokemon-damage-calculator-three.vercel.app';
+const DAMAGE_CALCULATOR = 'https://damage.toukanno.com/';
+const PORTAL = 'https://toukanno.com/';
 
 export default function App() {
   const [screen, setScreen] = useState('loading');
@@ -380,6 +381,10 @@ export default function App() {
         <SoundControl />
         {/* A new tab, so a match that is under way stays open. */}
         <a className="header-link" href={DAMAGE_CALCULATOR} target="_blank" rel="noreferrer">ダメージ計算<span aria-hidden="true"> ↗</span><span className="visually-hidden">（新しいタブで開く）</span></a>
+        {/* Keep the battle/selection header compact, especially sideways on a phone. */}
+        {['loading', 'setup', 'failed', 'result'].includes(screen) && (
+          <a className="header-link" href={PORTAL} target="_blank" rel="noopener noreferrer">メインサイト<span aria-hidden="true"> ↗</span><span className="visually-hidden">（新しいタブで開く）</span></a>
+        )}
       </header>
 
       {error && ['setup', 'failed', 'result'].includes(screen) && (
