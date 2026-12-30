@@ -279,18 +279,24 @@ test('a series counts the wins and remembers only what really belongs to the opp
   // What one game showed isn't lost when the next one shows less.
   expect(got.four.known).toEqual(got.one.known);
 
-  // Shown in the middle of a game, and gone again by its end.
+  // An item and an ability can be shown in the middle of a game and be gone by its end. Moves under
+  // another name, and a Pokémon that only seemed to come out, are put right once a disguise breaks.
   const [place] = seen;
+  const other = TEAM.findIndex((_, index) => !seen.includes(index));
   const team = TEAM.map((set, index) => (index === place ? { ...set, tera: 'fire' } : set));
   const battleId = Buffer.from(JSON.stringify({ opponent: team })).toString('base64url');
-  const moment = end('player', (member, index) => (index === place ? { ...hidden(member), item: TEAM[place].item, ability: TEAM[place].ability, tera: 'fire' } : hidden(member))).view;
+  const at = (change) => end('player', (member, index) => ({ ...hidden(member), ...change(index) })).view;
+  const over = at((index) => index === place && { tera: 'fire' });
   const later = runInClient(`
     const during = client.watchGame(client.newSeries(), input.turn);
-    return { during, after: client.afterGame(during, input.over) };`,
-  { turn: { ...end('player', hidden), battleId, events: [{ state: moment }, { state: end('player', hidden).view }] }, over: { ...end('player', hidden), battleId, events: [] } }, 'series.js');
+    return { during, after: client.afterGame(during, input.over) };`, {
+    turn: { battleId, view: over, events: [{ state: at((index) => ({ [place]: { item: TEAM[place].item, ability: TEAM[place].ability, moves: TEAM[place].moves }, [other]: { seen: true, moves: TEAM[other].moves } }[index])) }, { state: null }] },
+    over: { battleId, view: over, events: [], result: { winner: 'player' } },
+  }, 'series.js');
   expect(later.during.known).toEqual({});
-  expect(later.after.known[place]).toMatchObject({ item: TEAM[place].item, ability: TEAM[place].ability, tera: 'fire' });
-  expect(later.after.current).toBeUndefined();
+  expect(later.after.known[place]).toEqual({ item: TEAM[place].item, ability: TEAM[place].ability, moves: [], tera: 'fire' });
+  expect(later.after.known[other]).toBeUndefined();
+  expect(later.after.shown).toBeUndefined();
 });
 
 test('test games are added up for the team, its members and the opponents', () => {
