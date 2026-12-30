@@ -13,7 +13,9 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   // With every Pokémon to choose from, those that are used in battle come first.
-  const [sort, setSort] = useState(data.rank ? USAGE : 'number');
+  const [chosenSort, setSort] = useState(data.rank ? USAGE : 'number');
+  // The style can change under an open list, and not every one knows the usage.
+  const sort = chosenSort === USAGE && !data.rank ? 'number' : chosenSort;
   const [everyone, setEveryone] = useState(false);
   const [megaOnly, setMegaOnly] = useState(false);
   const [generation, setGeneration] = useState('');
