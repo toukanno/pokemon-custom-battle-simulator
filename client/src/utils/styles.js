@@ -9,7 +9,7 @@ export const styleOf = (id) => STYLES.find((style) => style.id === id) ?? STYLES
 /** The same Pokémon with the sets that are usual in doubles, in their order of use there. */
 export function withDoubles(data, { rank, sets, megaSets, stones }) {
   const species = Object.fromEntries(Object.entries(data.species).map(([id, entry]) => [id, {
-    ...entry, set: sets[id], ...(megaSets[id] && { megaSets: megaSets[id] }), stone: Object.hasOwn(stones, id) ? stones[id] : entry.stone,
+    ...entry, set: sets[id] ?? entry.doubles, ...(megaSets[id] && { megaSets: megaSets[id] }), stone: Object.hasOwn(stones, id) ? stones[id] : entry.stone,
   }]));
   return { ...data, species, rank: rank.filter((id) => species[id]) };
 }

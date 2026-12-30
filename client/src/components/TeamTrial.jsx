@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PokemonSprite from './PokemonSprite';
 import { fetchTrials } from '../utils/api';
+import { infoOf } from '../utils/originals';
 import { summarize } from '../utils/trials';
 
 const ROUND = 100;
@@ -69,7 +70,7 @@ export default function TeamTrial({ data, team, pool, style, without, min, onWat
             {result.members.map(({ index, picked, wins }) => (
               <li key={index}>
                 <PokemonSprite sprite={data.species[team[index].species].sprite} size={36} />
-                <span>{data.species[team[index].species].ja}</span>
+                <span>{infoOf(data, team[index]).ja}</span>
                 <span className="trial-bar"><i style={{ width: percent(picked / result.games) }} /></span>
                 <small>{picked}回・{picked ? percent(wins / picked) : '−'}</small>
               </li>

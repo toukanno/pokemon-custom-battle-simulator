@@ -4,6 +4,7 @@ import PokemonSprite from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { TYPES, searchKey, typeJa } from '../utils/ja';
 import { GENERATIONS, KINDS, NEXT_VIEW, isInView } from '../utils/kinds';
+import { isFull, isOriginal, traitsOf } from '../utils/originals';
 import { ORDERS, USAGE, inOrder, numbersOf } from '../utils/orders';
 
 const ALL_KINDS = Object.fromEntries(KINDS.map(({ id }) => [id, 'with']));
@@ -25,6 +26,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
   const places = useMemo(() => new Map((data.rank ?? []).map((id, index) => [id, index])), [data]);
   const numbers = new Set(team.map(({ species }) => data.species[species].num));
   const full = team.length >= 6;
+  const noOriginals = isFull(data, team);
   const kinds = useMemo(() => {
     const there = new Set(Object.values(data.species).map(({ kind }) => kind));
     return KINDS.filter(({ id }) => there.has(id) && !without.includes(id));
@@ -36,7 +38,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
     const traits = query.length < 2 ? new Set() : new Set([...Object.entries(data.abilities), ...Object.entries(data.moves).map(([id, { ja }]) => [id, ja])]
       .filter(([, ja]) => searchKey(ja).startsWith(query)).map(([id]) => id));
     const megaAbilities = (id) => Object.values(data.items).flatMap(({ mega }) => (mega?.[id] ? [data.megas[mega[id]].ability] : []));
-    const has = (id, species) => traits.size > 0 && [...species.abilities, ...species.moves, ...megaAbilities(id)].some((entry) => traits.has(entry));
+    const has = (id, species) => traits.size > 0 && [...traitsOf(species), ...megaAbilities(id)].some((entry) => traits.has(entry));
     const list = Object.entries(data.species).filter(([id, species]) =>
       (!query || searchKey(species.ja).includes(query) || species.name.toLowerCase().includes(query) || has(id, species)) &&
       (!type || species.types.includes(type)) && (!megaOnly || megaSpecies.has(id)) && (!generation || species.gen === Number(generation)) &&
@@ -48,7 +50,8 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
   const viewed = Object.values(views);
   const searching = search.trim() !== '' || type !== '' || megaOnly || generation !== '' || viewed.includes('only');
   const narrowed = searching || viewed.includes('without');
-  const shown = sort !== USAGE || searching || everyone ? entries : entries.filter(([id]) => places.has(id));
+  const shown = sort !== USAGE || searching || everyone ? entries : entries.filter(([id]) => places.has(id) || isOriginal(data, id));
+  const originals = shown.filter(([id]) => isOriginal(data, id)).length;
 
   function clear() {
     setSearch('');
@@ -86,19 +89,21 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
         </div>
       )}
       <div className="picker-found">
-        <p className="picker-count" role="status">{shown.length < entries.length ? `対戦でよく使われる${shown.length}匹。ほかの${entries.length - shown.length}匹は検索や絞り込み、ほかの並び順で` : `${entries.length}匹`}</p>
+        <p className="picker-count" role="status">{shown.length < entries.length ? `${originals > 0 ? `オリジナル${originals}体と、` : ''}対戦でよく使われる${shown.length - originals}匹。ほかの${entries.length - shown.length}匹は検索や絞り込み、ほかの並び順で` : `${entries.length}匹`}</p>
         {narrowed && <button type="button" onClick={clear}>絞り込みを解除</button>}
       </div>
       <div className="species-grid">
         {shown.map(([id, species]) => {
           const taken = numbers.has(species.num);
+          const original = isOriginal(data, id);
+          const crowded = original && noOriginals;
           return (
-            <button type="button" key={id} className="species-card" disabled={full || taken} onClick={() => onPick(id)}>
+            <button type="button" key={id} className="species-card" disabled={full || taken || crowded} onClick={() => onPick(id)}>
               <PokemonSprite sprite={species.sprite} size={64} />
               <span className="species-text">
                 <strong>{species.ja}</strong>
                 <span className="type-badges">{species.types.map((entry) => <TypeBadge key={entry} type={entry} />)}</span>
-                <small>{taken ? 'チームにいます' : `${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`}</small>
+                <small>{taken ? 'チームにいます' : crowded ? `オリジナルは${data.originals.perTeam}体まで` : `${original ? 'オリジナル・' : ''}${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`}</small>
               </span>
             </button>
           );

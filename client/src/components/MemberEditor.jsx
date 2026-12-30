@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import AbilityPicker from './AbilityPicker';
 import MovePicker from './MovePicker';
+import OriginalEditor from './OriginalEditor';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import {
   MAX_POINTS, MAX_POINTS_PER_STAT, NATURES, STATS, calculateStats, canHold, megaForms, natureLabel, totalPoints,
 } from '../utils/champions';
 import { TERA_TYPES, moveSummary, typeJa } from '../utils/ja';
+import { infoOf, isOriginal } from '../utils/originals';
 
 function groupItems(data, speciesId) {
   const own = [];
@@ -22,9 +25,11 @@ function groupItems(data, speciesId) {
   return { own, others };
 }
 
-export default function MemberEditor({ data, member, takenItems, onChange, onRemove, onNext }) {
+export default function MemberEditor({ data, member, takenItems, otherNames, onChange, onRemove, onNext }) {
   // Which of the four moves is being replaced, if any.
   const [moveSlot, setMoveSlot] = useState(null);
+  const [choosingAbility, setChoosingAbility] = useState(false);
+  const abilityButton = useRef(null);
   const moveList = useRef(null);
   const id = useId();
   // Once the dialog is gone, the keyboard goes back to the move it was opened from.
@@ -39,7 +44,8 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
     returnTo.current = moveSlot;
     setMoveSlot(null);
   };
-  const species = data.species[member.species];
+  const original = isOriginal(data, member.species);
+  const species = infoOf(data, member);
   const stats = calculateStats(species.stats, member.points, member.nature);
   const nature = NATURES.find(({ id }) => id === member.nature);
   const left = MAX_POINTS - totalPoints(member.points);
@@ -77,7 +83,7 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
       <header>
         <PokemonSprite sprite={mega?.sprite ?? species.sprite} size={96} />
         <div>
-          <h3>{species.ja}</h3>
+          <h3>{species.ja}{original && <small className="own-mark">オリジナル</small>}</h3>
           <span className="type-badges">{species.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
           {mega && (
             <p className="mega-note">{mega.ja}：特性 {data.abilities[mega.ability]}
@@ -89,19 +95,26 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
       </header>
 
       <div className="editor-jumps" role="group" aria-label="変える所">
+        {original && <button type="button" onClick={() => jump('own')}>名前・種族値</button>}
         <button type="button" onClick={() => jump('moves')}>技</button>
         <button type="button" onClick={() => jump('points')}>努力値</button>
         <button type="button" onClick={() => jump('nature')}>性格</button>
         {onNext && <button type="button" className="next-member" onClick={onNext}>＋ 次のポケモン</button>}
       </div>
 
+      {original && <OriginalEditor key={member.species} data={data} member={member} otherNames={otherNames} headingId={`${id}-own`} onChange={patch} />}
+
       <div className="editor-fields">
         <div>
-          <label>特性{megas.length > 0 && '（メガシンカ前）'}
+          {original ? (
+            <div className="ability-choice">特性
+              <button type="button" ref={abilityButton} aria-describedby="ability-note" onClick={() => setChoosingAbility(true)}>{data.abilities[member.ability]}<span className="change-mark">変える</span></button>
+            </div>
+          ) : <label>特性{megas.length > 0 && '（メガシンカ前）'}
             <select value={member.ability} aria-describedby="ability-note" onChange={(event) => patch({ ability: event.target.value })}>
               {species.abilities.map((id) => <option key={id} value={id}>{data.abilities[id]}</option>)}
             </select>
-          </label>
+          </label>}
           <small id="ability-note" className="effect-note">{data.abilityNotes[member.ability]}</small>
           {megas.map(({ stone, form }) => (
             <p key={stone} className={`mega-ability ${member.item === stone ? 'ready' : ''}`}>
@@ -185,6 +198,11 @@ export default function MemberEditor({ data, member, takenItems, onChange, onRem
         })}
       </div>
 
+      {choosingAbility && (
+        <AbilityPicker data={data} species={species} current={member.ability}
+          onClose={() => { setChoosingAbility(false); abilityButton.current.focus({ preventScroll: true }); }}
+          onPick={(ability) => { patch({ ability }); setChoosingAbility(false); abilityButton.current.focus({ preventScroll: true }); }} />
+      )}
       {moveSlot !== null && (
         <MovePicker data={data} species={species} moves={member.moves} slot={moveSlot} onClose={closePicker} onPick={setMove} />
       )}

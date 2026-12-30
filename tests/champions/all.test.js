@@ -59,23 +59,23 @@ test('random teams are legal, and lean towards what is used', () => {
   const teams = Array.from({ length: 40 }, () => createRandomTeam(random, 1, 'all'));
   for (const team of teams) expect([team.length, checkTeam(team, 'all').errors]).toEqual([6, undefined]);
   expect(teams.flat().some(({ species }) => !data.species[species])).toBe(true);
-  expect(teams.flat().every(({ species }) => all.rank.includes(species))).toBe(true);
+  expect(teams.flat().every(({ species }) => all.rank.includes(species) || all.species[species].kind === 'original')).toBe(true);
 });
 
 test('the special kinds are marked, forms included', () => {
   const kinds = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, Object.keys(all.species).filter((id) => all.species[id].kind === kind)]));
-  expect(Object.fromEntries(Object.entries(kinds).map(([kind, ids]) => [kind, new Set(ids.map((id) => all.species[id].num)).size]))).toEqual({ mythical: 23, legendary: 27, sublegendary: 44, ultrabeast: 11, paradox: 20 });
+  expect(Object.fromEntries(Object.entries(kinds).map(([kind, ids]) => [kind, new Set(ids.map((id) => all.species[id].num)).size]))).toEqual({ mythical: 23, legendary: 27, sublegendary: 44, ultrabeast: 11, paradox: 20, original: 6 });
   expect(kinds.mythical).toEqual(expect.arrayContaining(['mew', 'deoxysattack', 'shayminsky', 'hoopaunbound', 'pecharunt']));
   expect(kinds.legendary).toEqual(expect.arrayContaining(['mewtwo', 'kyuremblack', 'zaciancrowned', 'calyrexshadow', 'miraidon']));
   expect(kinds.sublegendary).toEqual(expect.arrayContaining(['zapdos', 'zapdosgalar', 'landorustherian', 'ogerponwellspring', 'heatran']));
   expect(kinds.paradox).toEqual(expect.arrayContaining(['fluttermane', 'ragingbolt', 'ironcrown']));
   for (const id of ['dragonite', 'garchomp', 'floetteeternal', 'zoroark']) expect(all.species[id].kind).toBeUndefined();
-  expect(Object.entries(all.species).filter(([id, { gen }]) => gen !== dex.species.get(id).gen)).toEqual([]);
+  expect(Object.entries(all.species).filter(([id, { gen, kind }]) => kind !== 'original' && gen !== dex.species.get(id).gen)).toEqual([]);
   expect(['raichu', 'raichualola', 'typhlosionhisui'].map((id) => all.species[id].gen)).toEqual([1, 7, 8]);
 });
 
 test('a match can do without the special kinds, for both sides', () => {
-  const without = ['mythical', 'legendary', 'sublegendary', 'ultrabeast', 'paradox'];
+  const without = Object.keys(KINDS);
   const kindsIn = (team) => team.filter(({ species }) => all.species[species].kind);
   for (const style of ['singles', 'doubles']) {
     const random = seededRandom(8);
@@ -194,7 +194,7 @@ test('the client merges the data and keeps its teams like the server expects', (
     const { KINDS, barredFrom, isInView } = await import(${url('kinds.js')});
     const { readTeamText, teamToText } = await import(${url('teamText.js')});
     const load = (name) => JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions'))} + '/' + name));
-    const all = mergeData(load('data.json'), load('data-all.json'));
+    const all = mergeData(load('data.json'), load('data-all.json'), load('originals.json'));
     const team = ['shedinja', 'porygon2', 'charizard', 'ogerponwellspring'].reduce((sum, id) => [...sum, createMember(all, id, sum)], []);
     const unread = Object.keys(all.species).filter((id) => { const [one] = [[createMember(all, id, [])]]; const read = readTeamText(all, teamToText(all, one)); return JSON.stringify(read.teams?.[0].team) !== JSON.stringify(cleanTeam(all, one)) || read.changes.length > 0; });
     storage.storeTeam(0, [{ species: 'garchomp' }]);
@@ -235,7 +235,7 @@ test('the list can go by the total and by every stat, with a fixed order for equ
   const best = (score) => Object.entries(all.species).sort(([, a], [, b]) => score(b) - score(a) || sum(b) - sum(a) || a.num - b.num).slice(0, 3).map(([id]) => id);
   const sum = ({ stats }) => stats.reduce((so, value) => so + value, 0);
   expect(tops.total[0]).toBe('arceus');
-  expect(tops.usage[0]).toBe('ditto');
+  expect(tops.usage[0]).toBe('kagariko');
   expect(tops.total).toEqual(best(sum));
   ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].forEach((id, index) => expect(tops[id]).toEqual(best(({ stats }) => stats[index])));
   expect(length).toBe(Object.keys(all.species).length);
