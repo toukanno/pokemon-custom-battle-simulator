@@ -121,6 +121,7 @@
   .arena-controls .arena-move strong { font-size: .9rem; }
   .arena-command-grid:not(.explaining) .arena-move strong { grid-column: 1 / -1; }
   .arena-command-grid:not(.explaining) .arena-move > .arena-matchup, .arena-command-grid:not(.explaining) .arena-matchups { grid-area: 2 / 1; justify-self: start; }
+  .arena-command-grid:not(.explaining) .arena-pp { grid-area: 2 / 2; }
   .arena-command-grid:not(.explaining) .arena-move-info { grid-column: 1 / -1; column-gap: .4em; }
   .arena-controls small, .arena-pp, .arena-matchup, .arena-hud-title span, .arena-hud-foot, .arena-boosts li, .arena-hp { font-size: 11px; }
   .arena-hp { margin-top: .2em; }
