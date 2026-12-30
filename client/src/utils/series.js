@@ -12,7 +12,11 @@ export const seriesWinner = ({ wins }) => ['player', 'opponent'].find((side) => 
 export const countOf = ({ wins }) => `${wins.player}勝${wins.opponent}敗`;
 
 /** The team the opponent of a finished match plays with, in its order. */
-export const opponentTeam = ({ battleId }) => JSON.parse(atob(battleId.replaceAll('-', '+').replaceAll('_', '/'))).opponent;
+export function opponentTeam({ battleId }) {
+  // Names of originals aren't ASCII, which is all that atob gives back as text.
+  const bytes = Uint8Array.from(atob(battleId.replaceAll('-', '+').replaceAll('_', '/')), (char) => char.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes)).opponent;
+}
 
 /**
  * Adds the items and abilities that a response of the running game shows. They

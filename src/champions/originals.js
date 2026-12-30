@@ -8,11 +8,13 @@ const { all } = require('./catalog');
  */
 const isOriginal = (id) => typeof id === 'string' && Object.hasOwn(species, id);
 
-/** What the player chose for a member of a team, or what it has from the start. Null for every other Pokémon. */
+const copyOf = (value) => (Array.isArray(value) ? [...value] : value);
+
+/** What the player chose for a member of a team, or what it has from the start. Null for every other Pokémon. It may still have to be checked. */
 function ownOf({ species: id, name, types, baseStats }) {
   if (!isOriginal(id)) return null;
   const { ja, types: usual, stats } = species[id];
-  return { name: name ?? ja, types: [...(types ?? usual)], baseStats: [...(baseStats ?? stats)] };
+  return { name: name ?? ja, types: copyOf(types ?? usual), baseStats: copyOf(baseStats ?? stats) };
 }
 
 /** A name without anything that can't be seen or takes more than its place. The client does the same (utils/originals.js). */

@@ -50,8 +50,8 @@ test('a team takes two, with names, types and base stats within the limits', () 
   const check = (own) => checkTeam(pair(own, {}), 'all').errors?.[0].replace('カガリコ：', '');
   for (const name of ['ガブリアス', 'イカヅノ', 'カイリュー']) expect(check({ name })).toBe('その名前のポケモンがいます。');
   for (const name of ['', '12345678901', 'あ\nい', 'あ\u200bい', ' あ', 'あ\u202eい', 7, {}]) expect(check({ name })).toBe('名前は10文字までで、見えない文字は使えません。');
-  for (const types of [[], ['fire', 'fire'], ['fire', 'water', 'ice'], ['stellar'], ['sound'], 'fire']) expect(check({ types })).toBe('タイプは1つか2つにしてください。');
-  for (const baseStats of [[19, 100, 100, 100, 100, 100], [181, 80, 80, 80, 80, 80], [80.5, 80, 80, 80, 80, 80], [80, 80, 80], ['80', 80, 80, 80, 80, 80], 'x']) expect(check({ baseStats })).toBe('種族値は1つ20〜180にしてください。');
+  for (const types of [[], ['fire', 'fire'], ['fire', 'water', 'ice'], ['stellar'], ['sound'], 'fire', {}, 7, [{}]]) expect(check({ types })).toBe('タイプは1つか2つにしてください。');
+  for (const baseStats of [[19, 100, 100, 100, 100, 100], [181, 80, 80, 80, 80, 80], [80.5, 80, 80, 80, 80, 80], [80, 80, 80], ['80', 80, 80, 80, 80, 80], 'x', 100, {}]) expect(check({ baseStats })).toBe('種族値は1つ20〜180にしてください。');
   expect(check({ baseStats: [101, 100, 100, 100, 100, 100] })).toBe('種族値は合計600までです。');
   expect(check({ baseStats: [100, 100, 100, 100, 100, 100], types: ['steel'], name: '<b>ﾎﾉｵ</b>'.normalize('NFKC').slice(0, 10) })).toBeUndefined();
   expect(check({ ability: 'wonderguard' })).toBe('この特性は持てません。');
@@ -151,6 +151,7 @@ test('every ability and move they can choose runs in a battle', () => {
 test('the client keeps, writes out and reads back what was chosen', () => {
   const url = (file) => JSON.stringify(pathToFileURL(path.join(__dirname, '../../client/src/utils', file)).href);
   const names = ['  ほのお　丸  ', 'a\nb\tc', 'ﾋﾟｶﾁｭ', 'か\u3099く', 'あ\u200b\u202eい\u3164', '名前: a / b', '【チーム1】', 'x@y:z', '👨‍👩‍👧の子', 'ab\u0301\u0301\u0301c', 'とても長い名前を付けてみる', '\u1100\u200d\u1161', '', '\u0000'];
+  const { battleId } = startMatch({ team: [MADE, ...PARTNERS], opponentTeam: [MADE, usual('ikazuno'), PARTNERS[0]], pool: 'all' });
   const script = `
     import { readFileSync } from 'node:fs';
     const { mergeData } = await import(${url('pools.js')});
@@ -158,6 +159,7 @@ test('the client keeps, writes out and reads back what was chosen', () => {
     const { cleanName, infoOf, nameProblem } = await import(${url('originals.js')});
     const { withDoubles } = await import(${url('styles.js')});
     const { canJoin, recruit } = await import(${url('challenge.js')});
+    const { opponentTeam } = await import(${url('series.js')});
     const { readTeamText, teamToText } = await import(${url('teamText.js')});
     const load = (name) => JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions'))} + '/' + name));
     const all = mergeData(load('data.json'), load('data-all.json'), load('originals.json'));
@@ -167,13 +169,16 @@ test('the client keeps, writes out and reads back what was chosen', () => {
     const three = [make('kagariko', { name: 'おなじ' }), make('ikazuno', { name: 'おなじ', baseStats: [200, 1, 1, 1, 1, 1] }), make('gankoura'), make('garchomp')];
     const text = teamToText(all, three);
     process.stdout.write(JSON.stringify({
-      names, made, read: made.map((team) => readTeamText(all, teamToText(all, team))),
+      borrowed: opponentTeam(${JSON.stringify({ battleId })}), names, made, read: made.map((team) => readTeamText(all, teamToText(all, team))),
       kept: cleanTeam(all, three), warned: readTeamText(all, text).changes, first: teamToText(all, made[0]).split('\\n').slice(0, 5), old: cleanTeam(all, [{ species: 'kagariko', moves: ['surf'] }]),
       join: [canJoin(all, three.slice(0, 2), three[2], 0), canJoin(all, [...three.slice(0, 2), three[3]], three[2], 2), canJoin(all, three.slice(3), three[2], 0)],
       doubles: createMember(withDoubles(all, load('data-doubles.json')), 'koketsuno', []).moves, sprites: spriteUrls('ember', true), info: infoOf(all, three[0]).ja,
       problems: [nameProblem(all, 'kagariko', 'ピカチュウ', []), nameProblem(all, 'kagariko', 'カガリコ', []), nameProblem(all, 'kagariko', 'あ', ['あ']), nameProblem(all, 'kagariko', '', [])],
     }));`;
   const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { maxBuffer: 2 ** 26 }));
+  // What the client takes from a finished match goes back to the server in the next one.
+  expect(result.borrowed.map(({ name }) => name)).toEqual(['ほのお/丸', 'イカヅノ', undefined]);
+  expect(checkTeam(result.borrowed, 'all').errors).toBeUndefined();
   expect(result.names).toEqual(names.map(cleanName));
   expect(result.names).toEqual(result.names.map(cleanName));
   expect(result.names.slice(0, 5)).toEqual(['ほのお 丸', 'a b c', 'ピカチュ', 'がく', 'あい']);
