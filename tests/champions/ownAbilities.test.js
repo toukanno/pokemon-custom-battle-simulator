@@ -36,7 +36,7 @@ const foeWith = (id, ability, moves, more) => ({ ...member(id, ability, null, mo
 test('only originals can have the three', () => {
   for (const id of [BOTH, POWER, GUARD]) {
     expect(checkTeam([own({ ability: id }), ...REST], 'all').errors).toBeUndefined();
-    const others = Object.entries(all.species).filter(([, { kind, abilities }]) => kind !== 'original' && abilities.includes(id)).map(([species]) => species);
+    const others = Object.entries(all.species).filter(([, { original, abilities }]) => !original && abilities.includes(id)).map(([species]) => species);
     expect([id, others]).toEqual([id, id === GUARD ? ['shedinja'] : []]);
     expect(all.abilityNotes[id]).toMatch(/。$/);
     expect(data.abilities[id]).toBeUndefined();

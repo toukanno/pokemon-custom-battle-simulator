@@ -19,7 +19,7 @@ export function mergeData(data, extra, originals) {
   const open = {
     abilities: Object.keys(abilities).filter((id) => !originals.withoutAbilities.includes(id)), moves: Object.keys(moves).filter((id) => !originals.withoutMoves.includes(id)),
   };
-  const own = Object.fromEntries(Object.entries(originals.species).map(([id, entry]) => [id, { ...entry, kind: 'original', ...open }]));
+  const own = Object.fromEntries(Object.entries(originals.species).map(([id, entry]) => [id, { kind: 'original', ...entry, original: true, ...open }]));
   const { perTeam, nameLength, stats } = originals;
   return {
     ...data, originals: { perTeam, nameLength, stats, aka: made('aka') }, species: { ...species, ...extra.species, ...own }, megas: join('megas'), forms: extra.forms, moves,

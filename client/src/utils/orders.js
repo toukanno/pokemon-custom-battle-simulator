@@ -18,7 +18,7 @@ export function inOrder(entries, order, places) {
   const stat = statOf(order);
   const first = {
     // Nobody can say how often the originals are used, so they come first.
-    [USAGE]: ([a, { kind: first }], [b, { kind: second }]) => Number(second === 'original') - Number(first === 'original') || (places.get(a) ?? places.size) - (places.get(b) ?? places.size),
+    [USAGE]: ([a, { original: first = false }], [b, { original: second = false }]) => Number(second) - Number(first) || (places.get(a) ?? places.size) - (places.get(b) ?? places.size),
     number: () => 0,
     name: ([, a], [, b]) => a.ja.localeCompare(b.ja, 'ja'),
     total: ([, a], [, b]) => total(b) - total(a),

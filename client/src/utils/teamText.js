@@ -47,7 +47,8 @@ const names = (table) => Object.entries(table).map(([id, entry]) => [id, entry.j
  */
 export function readTeamText(data, text) {
   const find = {
-    species: finder(names(data.species)), item: finder(names(data.items)), ability: finder(names(data.abilities)), move: finder(names(data.moves)),
+    // Some originals had another name before.
+    species: finder([...Object.entries(data.species).flatMap(([id, { was = [] }]) => was.map((ja) => [id, ja])), ...names(data.species)]), item: finder(names(data.items)), ability: finder(names(data.abilities)), move: finder(names(data.moves)),
     nature: finder(NATURES.map(({ id, ja }) => [id, ja])), tera: finder(TERA_TYPES.map((type) => [type, typeJa(type)])), type: finder(TYPES.map((type) => [type, typeJa(type)])),
   };
   const errors = [];
@@ -105,9 +106,9 @@ export function readTeamText(data, text) {
     ...(members.length > TEAM_SIZE.max ? [`${TEAM_SIZE.max}匹を超えた分`] : []),
     ...members.slice(0, TEAM_SIZE.max).flatMap((wanted) => {
       const got = kept.find(({ species }) => species === wanted.species);
-      const { ja } = data.species[wanted.species];
+      const { ja, was } = data.species[wanted.species];
       if (!got) return [`${ja}（${isOriginal(data, wanted.species) && !members.slice(0, members.indexOf(wanted)).some(({ species }) => species === wanted.species) ? `オリジナルは${data.originals.perTeam}体まで` : '同じポケモンは1匹まで'}）`];
-      const differs = (key) => got[key] && wanted[key] && `${got[key]}` !== `${key === 'name' ? cleanName(data, wanted[key]) : wanted[key]}`;
+      const differs = (key) => got[key] && wanted[key] && !(key === 'name' && was?.includes(wanted.name)) && `${got[key]}` !== `${key === 'name' ? cleanName(data, wanted[key]) : wanted[key]}`;
       return [
         ...(wanted.item && got.item !== wanted.item ? [`${ja}の${data.items[wanted.item].ja}`] : []),
         ...(wanted.ability && got.ability !== wanted.ability ? [`${ja}の${data.abilities[wanted.ability]}`] : []),

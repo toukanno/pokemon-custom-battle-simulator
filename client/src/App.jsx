@@ -426,7 +426,7 @@ export default function App() {
                 <fieldset disabled={busy}>
                   <legend>特別なポケモン</legend>
                   <KindSwitches stateOf={(kind) => (without.includes(kind) ? 'without' : 'with')} onPress={toggleKind} />
-                  <p className="choice-note">「なし」にすると、自分もCPUも使えない</p>
+                  <p className="choice-note">「なし」にすると、自分もCPUも使えない。オリジナル伝説級は「伝説」や「オリジナル」とは別に選べる</p>
                 </fieldset>
               )}
               <ChoiceRow legend="対戦相手" name="rival" choices={RIVALS} value={rival} onChange={(next) => { setRival(next); storeRival(next); }} disabled={busy} />

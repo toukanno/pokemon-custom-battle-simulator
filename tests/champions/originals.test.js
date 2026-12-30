@@ -14,7 +14,8 @@ const { imagine } = require('../../src/champions/guess');
 const cpu = require('../../src/champions/cpu');
 const { member, seededRandom } = require('./helpers');
 
-const IDS = ['kagariko', 'koketsuno', 'gankoura', 'uzurotoru', 'lumiveil', 'ikazuno'];
+const LEGENDS = ['dondoshishi', 'mitamagane', 'tsumabiryu'];
+const IDS = ['kagariko', 'koketsuno', 'gankoura', 'uzurotoru', 'lumiveil', 'ikazuno', ...LEGENDS];
 const usual = (id, more = {}) => {
   const { items, ...set } = all.species[id].set;
   return { species: id, item: items[0], ...structuredClone(set), ...more };
@@ -23,7 +24,7 @@ const PARTNERS = [member('garchomp', 'roughskin', null, ['dragonclaw', 'protect'
 const MADE = usual('kagariko', { name: 'ほのお/丸', types: ['water'], baseStats: [100, 180, 60, 60, 100, 100], ability: 'moxie', moves: ['bodyslam', 'judgment'], item: null });
 const only = (error) => ({ errors: [error] });
 
-test('the six are playable from the start, in the bigger pool only', () => {
+test('all nine are playable from the start, in the bigger pool only', () => {
   expect(Object.keys(all.species).filter(isOriginal)).toEqual(IDS);
   expect(IDS.filter((id) => data.species[id])).toEqual([]);
   expect(checkTeam([usual('kagariko'), ...PARTNERS]).errors).toEqual(['使えないポケモンが含まれています。']);
@@ -32,7 +33,8 @@ test('the six are playable from the start, in the bigger pool only', () => {
     expect(checkTeam([usual(id), ...PARTNERS], 'all').errors).toBeUndefined();
     expect(checkTeam([{ species: id, ...doubles, item: doubles.items[0] }, ...PARTNERS], 'all').errors).toBeUndefined();
     const sum = stats.reduce((so, value) => so + value, 0);
-    expect([id, sum >= 500 && sum <= 580, Object.values(all.species).filter((entry) => entry.ja === ja).length]).toEqual([id, true, 1]);
+    const [least, most] = LEGENDS.includes(id) ? [740, 780] : [500, 580];
+    expect([id, sum >= least && sum <= most, Object.values(all.species).filter((entry) => entry.ja === ja).length]).toEqual([id, true, 1]);
     for (const side of ['front', 'back']) expect(existsSync(path.join(__dirname, `../../client/public/battle/${sprite}-${side}.webp`))).toBe(true);
     expect(abilities.length).toBeGreaterThan(280);
     expect(moves.length).toBeGreaterThan(780);
@@ -45,9 +47,9 @@ test('a team takes two, with names, types and base stats within the limits', () 
   const three = [usual('kagariko'), usual('ikazuno', { item: null }), usual('gankoura')];
   expect(checkTeam(three, 'all')).toEqual(only('オリジナルは1チーム2体までです。'));
   const pair = (one, two) => [usual('kagariko', one), usual('ikazuno', { item: null, ...two }), PARTNERS[0]];
-  expect(checkTeam(pair({}, {}), 'all').team[0]).toMatchObject({ name: 'カガリコ', types: ['fire', 'dark'], baseStats: all.species.kagariko.stats });
+  expect(checkTeam(pair({}, {}), 'all').team[0]).toMatchObject({ name: 'ヤカシャ', types: ['fire', 'dark'], baseStats: all.species.kagariko.stats });
   expect(checkTeam(pair({ name: 'そっくり' }, { name: 'そっくり' }), 'all')).toEqual(only('同じ名前のオリジナルは入れられません。'));
-  const check = (own) => checkTeam(pair(own, {}), 'all').errors?.[0].replace('カガリコ：', '');
+  const check = (own) => checkTeam(pair(own, {}), 'all').errors?.[0].replace('ヤカシャ：', '');
   for (const name of ['ガブリアス', 'イカヅノ', 'カイリュー']) expect(check({ name })).toBe('その名前のポケモンがいます。');
   for (const name of ['', '12345678901', 'あ\nい', 'あ\u200bい', ' あ', 'あ\u202eい', 7, {}]) expect(check({ name })).toBe('名前は10文字までで、見えない文字は使えません。');
   for (const types of [[], ['fire', 'fire'], ['fire', 'water', 'ice'], ['stellar'], ['sound'], 'fire', {}, 7, [{}]]) expect(check({ types })).toBe('タイプは1つか2つにしてください。');
@@ -111,10 +113,50 @@ test('random teams have two at most, and none where they are left out', () => {
       return team.filter(({ species }) => isOriginal(species)).length;
     });
     expect([Math.max(...counts) <= 2, counts.some((count) => count > 0), counts.some((count) => count === 0)]).toEqual([true, true, true]);
-    expect(Array.from({ length: 40 }, () => createRandomTeam(random, 1, 'all', style, ['original'])).flat().some(({ species }) => isOriginal(species))).toBe(false);
+    expect(Array.from({ length: 40 }, () => createRandomTeam(random, 1, 'all', style, ['original', 'originallegend'])).flat().some(({ species }) => isOriginal(species))).toBe(false);
   }
   expect(createRandomTeam(random).some(({ species }) => isOriginal(species))).toBe(false);
-  expect(checkTeam([usual('kagariko'), ...PARTNERS], 'all', 'singles', ['original'])).toEqual(only('カガリコ：この対戦はオリジナルなしです。'));
+  expect(checkTeam([usual('kagariko'), ...PARTNERS], 'all', 'singles', ['original'])).toEqual(only('ヤカシャ：この対戦はオリジナルなしです。'));
+});
+
+test('the legendary three can be left out alone, and come one at a time in random teams', () => {
+  const [legends, others] = [LEGENDS, IDS.filter((id) => !LEGENDS.includes(id))].map((ids) => ids.map((id) => usual(id, { item: null })));
+  const allowed = (entry, without) => !checkTeam([entry, ...PARTNERS], 'all', 'singles', without).errors;
+  const allow = (list, without) => list.map((entry) => allowed(entry, without));
+  expect([allow(legends, ['originallegend']), allow(others, ['originallegend'])].map((list) => new Set(list))).toEqual([new Set([false]), new Set([true])]);
+  expect([allow(legends, ['original']), allow(others, ['original'])].map((list) => new Set(list))).toEqual([new Set([true]), new Set([false])]);
+  expect(allow(legends, ['legendary', 'mythical', 'sublegendary'])).toEqual([true, true, true]);
+  expect(checkTeam([legends[0], ...PARTNERS], 'all', 'singles', ['originallegend'])).toEqual(only('ドンドシシ：この対戦はオリジナル伝説級なしです。'));
+  // The limit of two is for all nine together.
+  expect(checkTeam([legends[0], legends[1], PARTNERS[0]], 'all').errors).toBeUndefined();
+  expect(checkTeam([legends[0], others[0], legends[1]], 'all')).toEqual(only('オリジナルは1チーム2体までです。'));
+  const random = seededRandom(5);
+  for (const style of ['singles', 'doubles']) {
+    const counts = Array.from({ length: 400 }, () => createRandomTeam(random, 1, 'all', style).filter(({ species }) => LEGENDS.includes(species)).length);
+    expect(Math.max(...counts)).toBe(1);
+    const share = counts.filter(Boolean).length / counts.length;
+    expect([share > 0.03, share < 0.2]).toEqual([true, true]);
+  }
+});
+
+test('a saved team keeps its monsters when they were given other names', () => {
+  const url = (file) => JSON.stringify(pathToFileURL(path.join(__dirname, '../../client/src/utils', file)).href);
+  const script = `
+    import { readFileSync } from 'node:fs';
+    const { mergeData } = await import(${url('pools.js')});
+    const { cleanTeam } = await import(${url('champions.js')});
+    const { readTeamText } = await import(${url('teamText.js')});
+    const load = (name) => JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions'))} + '/' + name));
+    const all = mergeData(load('data.json'), load('data-all.json'), load('originals.json'));
+    const saved = (species, name) => ({ species, name, types: ['ice'], baseStats: [90, 91, 92, 93, 94, 95], ability: 'mysticpower', moves: ['surf', 'spore'], item: 'leftovers', nature: 'bold', points: { hp: 32 } });
+    process.stdout.write(JSON.stringify({
+      teams: [['kagariko', 'カガリコ'], ['koketsuno', 'コケツノ'], ['uzurotoru', 'ウズロトル'], ['uzurotoru', 'うちの子']].map((entry) => cleanTeam(all, [saved(...entry)])[0]),
+      text: readTeamText(all, 'コケツノ @ たべのこし\\n名前: コケツノ\\nタイプ: くさ / どく\\n特性: ふしぎなちから\\n技: なみのり'),
+    }));`;
+  const { teams, text } = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { maxBuffer: 2 ** 26 }));
+  expect(teams.map(({ name }) => name)).toEqual(['ヤカシャ', 'ブシヅノ', 'ウズガミ', 'うちの子']);
+  for (const entry of teams) expect(entry).toMatchObject({ types: ['ice'], baseStats: [90, 91, 92, 93, 94, 95], ability: 'mysticpower', moves: ['surf', 'spore'], item: 'leftovers', nature: 'bold' });
+  expect(text).toMatchObject({ changes: [], teams: [{ team: [{ species: 'koketsuno', name: 'ブシヅノ', ability: 'mysticpower' }] }] });
 });
 
 test('they play in doubles, for two people and in tests of a team', () => {
@@ -173,7 +215,7 @@ test('the client keeps, writes out and reads back what was chosen', () => {
       kept: cleanTeam(all, three), warned: readTeamText(all, text).changes, first: teamToText(all, made[0]).split('\\n').slice(0, 5), old: cleanTeam(all, [{ species: 'kagariko', moves: ['surf'] }]),
       join: [canJoin(all, three.slice(0, 2), three[2], 0), canJoin(all, [...three.slice(0, 2), three[3]], three[2], 2), canJoin(all, three.slice(3), three[2], 0)],
       doubles: createMember(withDoubles(all, load('data-doubles.json')), 'koketsuno', []).moves, sprites: spriteUrls('ember', true), info: infoOf(all, three[0]).ja,
-      problems: [nameProblem(all, 'kagariko', 'ピカチュウ', []), nameProblem(all, 'kagariko', 'カガリコ', []), nameProblem(all, 'kagariko', 'あ', ['あ']), nameProblem(all, 'kagariko', '', [])],
+      problems: [nameProblem(all, 'kagariko', 'ピカチュウ', []), nameProblem(all, 'kagariko', 'ヤカシャ', []), nameProblem(all, 'kagariko', 'あ', ['あ']), nameProblem(all, 'kagariko', '', [])],
     }));`;
   const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { maxBuffer: 2 ** 26 }));
   // What the client takes from a finished match goes back to the server in the next one.
@@ -186,10 +228,10 @@ test('the client keeps, writes out and reads back what was chosen', () => {
     expect(result.read[index]).toMatchObject({ changes: [], teams: [{ team: [team[0], { species: 'typenull' }, { species: 'veluza' }] }] });
     expect(checkTeam(team, 'all').errors).toBeUndefined();
   });
-  expect(result.first).toEqual(['カガリコ', '名前: ほのお 丸', 'タイプ: ゴースト', '種族値: 20-180-20-180-20-180', '特性: ちからもち']);
+  expect(result.first).toEqual(['ヤカシャ', '名前: ほのお 丸', 'タイプ: ゴースト', '種族値: 20-180-20-180-20-180', '特性: ちからもち']);
   expect(result.kept).toMatchObject([{ name: 'おなじ' }, { name: 'イカヅノ', baseStats: all.species.ikazuno.stats }, { species: 'garchomp' }]);
   expect(result.warned).toEqual(['イカヅノの名前', 'イカヅノの種族値', 'ガンコウラ（オリジナルは2体まで）']);
-  expect(result.old).toMatchObject([{ name: 'カガリコ', types: ['fire', 'dark'], baseStats: all.species.kagariko.stats, moves: ['surf'] }]);
+  expect(result.old).toMatchObject([{ name: 'ヤカシャ', types: ['fire', 'dark'], baseStats: all.species.kagariko.stats, moves: ['surf'] }]);
   expect(result.join).toEqual([true, false, true]);
   expect(result).toMatchObject({ doubles: all.species.koketsuno.doubles.moves, sprites: ['/battle/ember-back.webp', '/battle-mark.svg'], info: 'おなじ' });
   expect(result.problems).toEqual(['その名前のポケモンがいます。', null, '同じ名前のオリジナルがチームにいます。', '名前を入れてください。']);

@@ -4,7 +4,7 @@ import PokemonSprite from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { STATS } from '../utils/champions';
 import { TYPES, searchKey, typeJa } from '../utils/ja';
-import { GENERATIONS, KINDS, NEXT_VIEW, isInView } from '../utils/kinds';
+import { GENERATIONS, KINDS, NEXT_VIEW, isInView, kindJa } from '../utils/kinds';
 import { isFull, isOriginal, traitsOf } from '../utils/originals';
 import { ORDERS, USAGE, inOrder, numbersOf } from '../utils/orders';
 
@@ -117,7 +117,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
           const taken = numbers.has(species.num);
           const original = isOriginal(data, id);
           const crowded = original && noOriginals;
-          const note = taken ? 'チームにいます' : crowded ? `オリジナルは${data.originals.perTeam}体まで` : `${original ? 'オリジナル・' : ''}${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`;
+          const note = taken ? 'チームにいます' : crowded ? `オリジナルは${data.originals.perTeam}体まで` : `${original ? `${kindJa(species.kind)}・` : ''}${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`;
           return (
             <button type="button" key={id} className="species-card" disabled={full || taken || crowded} onClick={() => onPick(id)}>
               <PokemonSprite sprite={species.sprite} size={64} />

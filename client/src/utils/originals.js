@@ -4,7 +4,7 @@ import { TYPES } from './ja.js';
 // stats too, kept in a team as `name`, `types` and `baseStats`. The limits come
 // with the data; src/champions/originals.js checks the same on the server.
 
-export const isOriginal = (data, id) => data.species[id]?.kind === 'original';
+export const isOriginal = (data, id) => data.species[id]?.original === true;
 
 /** The entry of a team's member in the data, with what was chosen for an original in its place. */
 export function infoOf(data, member) {
@@ -48,14 +48,16 @@ export function cleanOwn(data, { species: id, name, types, baseStats }, others =
   const wanted = typeof name === 'string' ? cleanName(data, name) : '';
   const kinds = Array.isArray(types) ? [...new Set(types)].filter((type) => TYPES.includes(type)).slice(0, 2) : [];
   const fits = Array.isArray(baseStats) && baseStats.length === 6 && baseStats.every((value) => Number.isInteger(value) && value >= min && value <= max) && sumOf(baseStats) <= total;
-  return { name: nameProblem(data, id, wanted, others) ? usual.name : wanted, types: kinds.length > 0 ? kinds : usual.types, baseStats: fits ? [...baseStats] : usual.baseStats };
+  // The first name of one that was given another since counts as the one it has now.
+  const old = data.species[id].was?.includes(wanted);
+  return { name: old || nameProblem(data, id, wanted, others) ? usual.name : wanted, types: kinds.length > 0 ? kinds : usual.types, baseStats: fits ? [...baseStats] : usual.baseStats };
 }
 
 /** Whether a team has as many of them as it may. `place` is left out of the count. */
 export const isFull = (data, team, place = -1) => Boolean(data.originals) && team.filter(({ species }, index) => index !== place && isOriginal(data, species)).length >= data.originals.perTeam;
 
 /** Whether a search for an ability or a move finds a species. An original can have nearly all of them, so only its usual ones count. */
-export const traitsOf = ({ kind, abilities, moves, set }) => (kind === 'original' ? [set.ability, ...set.moves] : [...abilities, ...moves]);
+export const traitsOf = ({ original, abilities, moves, set }) => (original ? [set.ability, ...set.moves] : [...abilities, ...moves]);
 
 /** Base stats in one line, as in a list of them. */
 export const statsText = (baseStats) => `${baseStats.join('-')}（合計${sumOf(baseStats)}）`;
