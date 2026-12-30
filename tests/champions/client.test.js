@@ -253,7 +253,7 @@ test('in a challenge those who came out can join the team, without breaking its 
 
 test('a series counts the wins and remembers only what really belongs to the opponent', () => {
   const last = playOut(begin(), seededRandom(7)).at(-1);
-  const end = (winner, change = (member) => member) => ({ ...last, result: { ...last.result, winner }, view: { ...last.view, opponent: { ...last.view.opponent, team: last.view.opponent.team.map(change) } } });
+  const end = (winner, change = (member) => member) => ({ ...last, events: [], result: { ...last.result, winner }, view: { ...last.view, opponent: { ...last.view.opponent, team: last.view.opponent.team.map(change) } } });
   const seen = last.view.opponent.team.flatMap(({ seen: out }, index) => (out ? [index] : []));
   const hidden = (member) => ({ ...member, item: null, lostItem: null, ability: null, moves: [], tera: null });
   const got = runInClient(`
@@ -278,6 +278,19 @@ test('a series counts the wins and remembers only what really belongs to the opp
   expect(seen.some((index) => got.one.known[index].moves.length > 0)).toBe(true);
   // What one game showed isn't lost when the next one shows less.
   expect(got.four.known).toEqual(got.one.known);
+
+  // Shown in the middle of a game, and gone again by its end.
+  const [place] = seen;
+  const team = TEAM.map((set, index) => (index === place ? { ...set, tera: 'fire' } : set));
+  const battleId = Buffer.from(JSON.stringify({ opponent: team })).toString('base64url');
+  const moment = end('player', (member, index) => (index === place ? { ...hidden(member), item: TEAM[place].item, ability: TEAM[place].ability, tera: 'fire' } : hidden(member))).view;
+  const later = runInClient(`
+    const during = client.watchGame(client.newSeries(), input.turn);
+    return { during, after: client.afterGame(during, input.over) };`,
+  { turn: { ...end('player', hidden), battleId, events: [{ state: moment }, { state: end('player', hidden).view }] }, over: { ...end('player', hidden), battleId, events: [] } }, 'series.js');
+  expect(later.during.known).toEqual({});
+  expect(later.after.known[place]).toMatchObject({ item: TEAM[place].item, ability: TEAM[place].ability, tera: 'fire' });
+  expect(later.after.current).toBeUndefined();
 });
 
 test('test games are added up for the team, its members and the opponents', () => {

@@ -14,22 +14,29 @@ export const countOf = ({ wins }) => `${wins.player}勝${wins.opponent}敗`;
 /** The team the opponent of a finished match plays with, in its order. */
 export const opponentTeam = ({ battleId }) => JSON.parse(atob(battleId.replaceAll('-', '+').replaceAll('_', '/'))).opponent;
 
-/** The series after one more game: { wins, team, known: { [place in the team]: { item, ability, moves, tera } } }. */
-export function afterGame({ wins, known, ...rest }, match) {
-  const { result, view } = match;
-  const next = { ...known };
-  const team = opponentTeam(match);
-  team.forEach((set, index) => {
-    const member = view.opponent.team[index];
-    if (!member?.seen) return;
-    const before = known[index] ?? { moves: [] };
-    // An ability or item can change hands during a match. Only what belongs to the set counts.
-    next[index] = {
-      item: before.item ?? ([member.item, member.lostItem].includes(set.item) && set.item ? set.item : null),
-      ability: before.ability ?? (member.ability === set.ability ? set.ability : null),
-      moves: set.moves.filter((id) => before.moves.includes(id) || member.moves.some((move) => (move.id ?? move) === id)),
-      tera: before.tera ?? (member.tera ? set.teraType ?? null : null),
-    };
+/** What a Pokémon showed at one moment. Items, abilities and moves can change hands, so only what belongs to its set counts. */
+const learn = (known, set, member) => ({
+  item: known.item ?? ([member.item, member.lostItem].includes(set.item) && set.item ? set.item : null),
+  ability: known.ability ?? (member.ability === set.ability ? set.ability : null),
+  moves: set.moves.filter((id) => known.moves.includes(id) || member.moves.some((move) => (move.id ?? move) === id)),
+  tera: known.tera ?? (member.tera && member.tera === set.tera ? set.tera : null),
+});
+
+/** Adds what a response of the running game shows. An item can be gone again by the end, so every moment counts. */
+export function watchGame(series, match) {
+  const current = { ...(series.current ?? series.known) };
+  opponentTeam(match).forEach((set, index) => {
+    for (const { opponent } of [...match.events.map(({ state }) => state).filter(Boolean), match.view]) {
+      const member = opponent.team[index];
+      if (member?.seen) current[index] = learn(current[index] ?? { item: null, ability: null, moves: [], tera: null }, set, member);
+    }
   });
-  return { ...rest, wins: result.winner === 'draw' ? wins : { ...wins, [result.winner]: wins[result.winner] + 1 }, team, known: next };
+  return { ...series, current };
+}
+
+/** The series after one more game: { wins, team, known: { [place in the team]: { item, ability, moves, tera } } }. */
+export function afterGame(series, match) {
+  const { wins, current, ...rest } = watchGame(series, match);
+  const { winner } = match.result;
+  return { ...rest, wins: winner === 'draw' ? wins : { ...wins, [winner]: wins[winner] + 1 }, team: opponentTeam(match), known: current };
 }
