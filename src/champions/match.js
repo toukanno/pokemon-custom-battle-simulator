@@ -6,7 +6,7 @@ const { BattleLog } = require('./battleLog');
 const { STYLES, DEFAULT_STYLE, isStyle, checkTeam, toSimulatorTeam, createRandomTeam } = require('./team');
 const { describeSlots, writeChoice, plainChoices } = require('./doubles');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
-const { IMMUNE, typeOf, typeMultiplier, effectivenessOf, isBlocked } = require('./matchup');
+const { IMMUNE, ONLY_WEAKNESSES, typeOf, typeMultiplier, effectivenessOf, isBlocked } = require('./matchup');
 const { damageHint } = require('./hint');
 const cpu = require('./cpu');
 const cpuDoubles = require('./cpuDoubles');
@@ -190,7 +190,8 @@ function describeMatchups(table, sideId) {
     const me = { species: pokemon.species.id, ability: pokemon.ability, item: pokemon.item || null, types: pokemon.getTypes().map((type) => type.toLowerCase()) };
     return state.opponent.team.map((foe) => {
       const attack = Math.max(0, ...pokemon.moveSlots.map(({ id }) => effectivenessOf(id, me, { ...foe, ability: null, item: null }, calm) ?? 0));
-      const threat = Math.max(0, ...foe.types.map((type) => (IMMUNE[me.ability] === type ? 0 : typeMultiplier(type[0].toUpperCase() + type.slice(1), me.types.map((own) => own[0].toUpperCase() + own.slice(1))))));
+      const threats = foe.types.map((type) => (IMMUNE[me.ability] === type ? 0 : typeMultiplier(type[0].toUpperCase() + type.slice(1), me.types.map((own) => own[0].toUpperCase() + own.slice(1)))));
+      const threat = Math.max(0, ...threats.filter((value) => value > 1 || !ONLY_WEAKNESSES.has(me.ability)));
       const score = Math.log2(Math.max(attack, 0.25)) - Math.log2(Math.max(threat, 0.25));
       return Math.max(-2, Math.min(2, score));
     });

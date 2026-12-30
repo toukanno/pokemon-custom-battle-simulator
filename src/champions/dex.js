@@ -21,7 +21,31 @@ for (const [id, isUnusable] of Object.entries(unusable)) {
 const Pokedex = Object.fromEntries(Object.entries(originals.species).map(([id, { num, name, types, stats: [hp, atk, def, spa, spd, spe], body }]) => [id, {
   num, name, types: types.map((type) => type[0].toUpperCase() + type.slice(1)), baseStats: { hp, atk, def, spa, spd, spe }, abilities: { 0: 'No Ability' }, heightm: body.height, weightkg: body.weight, color: 'White', eggGroups: ['Undiscovered'],
 }]));
-const champions = { ...mod, Moves, Pokedex };
+
+// The abilities only they can have. Nothing gives one to another Pokémon, and
+// what gets past ふしぎなまもり gets past them.
+const wonderGuard = Dex.data.Abilities.wonderguard;
+const quadruple = {
+  onModifyAtkPriority: 5,
+  onModifyAtk() { return this.chainModify(4); },
+  onModifySpAPriority: 5,
+  onModifySpA() { return this.chainModify(4); },
+};
+const flags = { failroleplay: 1, noreceiver: 1, noentrain: 1, notrace: 1, failskillswap: 1 };
+const nameOf = (id) => originals.abilities[id].name;
+const Abilities = {
+  ...mod.Abilities,
+  mysticpower: {
+    ...quadruple, name: nameOf('mysticpower'), flags: { ...flags, breakable: 1 }, rating: 5, num: 10001,
+    // The log has to name this ability, not the one it borrows from.
+    onTryHit(target, source, move) {
+      const add = (...parts) => this.add(...parts.map((part) => (part === '[from] ability: Wonder Guard' ? `[from] ability: ${nameOf('mysticpower')}` : part)));
+      return wonderGuard.onTryHit.call(Object.create(this, { add: { value: add } }), target, source, move);
+    },
+  },
+  fiercemight: { ...quadruple, name: nameOf('fiercemight'), flags, rating: 5, num: 10002 },
+};
+const champions = { ...mod, Moves, Pokedex, Abilities };
 const dex = Dex.mod('champions', champions);
 
 const REGULATION = 'M-D';
@@ -62,6 +86,15 @@ const allDex = Dex.mod(ALL, {
   Formats: champions.Formats.filter(({ name }) => name === SINGLES || name === DOUBLES).map((entry) => ({ ...entry, mod: ALL, onModifySpecies })),
   Scripts: {
     ...champions.Scripts,
+    pokemon: {
+      ...champions.Scripts.pokemon,
+      /** Transform copies an ability too, but not one that only an original can have. */
+      setAbility(ability, source, sourceEffect, isFromFormeChange, isTransform) {
+        const id = typeof ability === 'string' ? ability : ability.id;
+        if (isTransform && Object.hasOwn(originals.abilities, id) && !this.set.own) return false;
+        return Object.getPrototypeOf(this).setAbility.call(this, ability, source, sourceEffect, isFromFormeChange, isTransform);
+      },
+    },
     actions: {
       ...champions.Scripts.actions,
       canTerastallize(pokemon) {

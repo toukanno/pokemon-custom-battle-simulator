@@ -14,8 +14,8 @@ export default function AbilityPicker({ data, species, current, onPick, onClose 
 
   const entries = useMemo(() => {
     const query = searchKey(search);
-    return species.abilities.map((id) => ({ id, ja: data.abilities[id], note: data.abilityNotes[id] ?? '' }))
-      .filter(({ id, ja, note }) => !query || searchKey(ja).includes(query) || searchKey(note).includes(query) || id.includes(query))
+    return species.abilities.map((id) => ({ id, ja: data.abilities[id], note: data.abilityNotes[id] ?? '', aka: data.originals.aka[id] ?? '' }))
+      .filter(({ id, ja, note, aka }) => !query || searchKey(ja).includes(query) || searchKey(note).includes(query) || searchKey(aka).includes(query) || id.includes(query))
       .sort((a, b) => a.ja.localeCompare(b.ja, 'ja'));
   }, [data, species, search]);
 

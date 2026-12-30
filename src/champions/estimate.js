@@ -129,6 +129,7 @@ function estimate(moveId, attacker, defender, state) {
   attack *= paradox(source, attackStat);
   defense *= paradox(defender, defenseStat);
   if (['hugepower', 'purepower'].includes(attacker.ability) && physical) attack *= 2;
+  if (['mysticpower', 'fiercemight'].includes(attacker.ability)) attack *= 4;
   if (attacker.ability === 'guts' && attacker.status && physical) attack *= 1.5;
   if (attacker.ability === 'hustle' && physical) attack *= 1.5;
   if (attacker.ability === 'solarpower' && weather === 'sunnyday' && !physical) attack *= 1.5;

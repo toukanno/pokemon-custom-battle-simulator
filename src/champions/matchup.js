@@ -71,6 +71,9 @@ const IMMUNE = {
   dryskin: 'water', voltabsorb: 'electric', lightningrod: 'electric', motordrive: 'electric', sapsipper: 'grass',
 };
 
+/** Abilities that let only super effective moves through. */
+const ONLY_WEAKNESSES = new Set(['wonderguard', 'mysticpower']);
+
 // Abilities, and moves, that the defender's ability can't get in the way of.
 const IGNORES_ABILITY = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
 const ignoresAbility = (attacker, move) => IGNORES_ABILITY.has(attacker.ability) || Boolean(move.ignoreAbility);
@@ -83,8 +86,8 @@ function isBlocked(moveId, attacker, defender, state) {
   const grounded = isPulledDown(defender, state);
   if (type === 'ground' && grounded && ['levitate', 'eelevate'].includes(ability)) return false;
   if (type === 'ground' && !grounded && defender.item === 'airballoon') return true;
-  if (ability === 'wonderguard' && moveId !== 'struggle' && (effectivenessOf(moveId, attacker, defender, state) ?? 2) <= 1) return true;
+  if (ONLY_WEAKNESSES.has(ability) && moveId !== 'struggle' && (effectivenessOf(moveId, attacker, defender, state) ?? 2) <= 1) return true;
   return IMMUNE[ability] === type || (ability === 'soundproof' && Boolean(move.flags.sound)) || (ability === 'bulletproof' && Boolean(move.flags.bullet));
 }
 
-module.exports = { IMMUNE, ignoresAbility, isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };
+module.exports = { IMMUNE, ONLY_WEAKNESSES, ignoresAbility, isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };

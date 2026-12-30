@@ -11,7 +11,7 @@ const SHIELDS = {
 
 function taken(attack, { types }, ability) {
   const value = multiplier(attack, types);
-  if (ability === 'wonderguard') return value > 1 ? value : 0;
+  if (['wonderguard', 'mysticpower'].includes(ability)) return value > 1 ? value : 0;
   return value * (SHIELDS[ability]?.[attack] ?? 1);
 }
 

@@ -1,5 +1,6 @@
 const { dex } = require('./dex');
 const { all: data } = require('./catalog');
+const { ONLY_WEAKNESSES, isBlocked } = require('./matchup');
 const { estimate, speedOf, hasField, isGrounded } = require('./estimate');
 const { CARELESS_RATES, TYPICAL_MOVES, own, foe, fieldWith, accuracyOf, tempo, goesFirst, canStatus, hazardDamage, withBoosts, terastallized } = require('./cpu');
 const { describeSlots, writeMove, replacementsOf } = require('./doubles');
@@ -414,15 +415,28 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   const mega = { place: megaPlace, words: ' mega' };
   const pairs = options[0].flatMap((first) => options[1].filter((second) => !(first?.type === 'switch' && second?.type === 'switch' && first.slot === second.slot)).map((second) => [first, second]));
 
+  /** A move aimed at someone it was just seen to do nothing to. Not even who picks at random goes on with those. */
+  const wasted = (action, place) => {
+    const target = action?.target?.side === 'opponent' && foes[action.target.position];
+    return Boolean(target) && ONLY_WEAKNESSES.has(target.ability) && isBlocked(action.id, mine[place], target, state);
+  };
   if (careless || !foes.some(isUp)) {
-    const attacks = pairs.filter((pair) => pair.every((action) => action?.type !== 'switch'));
+    const moves = pairs.filter((pair) => pair.every((action) => action?.type !== 'switch'));
+    const works = moves.filter((pair) => !pair.some(wasted));
+    const attacks = works.length ? works : moves;
     return write(pick(attacks.length ? attacks : pairs, random), megaPlace >= 0 && (!careless || random() < 0.5) ? mega : {});
   }
 
   const megaUnit = mine[megaPlace];
   const field = megaUnit ? fieldWith(state, megaUnit.ability) : state;
   const start = { state: field === state ? state : { ...field, key: 'mega' }, mine, foes, bench };
-  const ranked = pairs.map((pair) => ({ pair, value: valueOf(outlook, start, pair) })).sort((a, b) => b.value - a.value);
+  // Who can't hurt anyone that is left makes room for someone who can.
+  const hurts = (unit) => foes.some((target) => isUp(target) && unit.moves.some((id) => estimate(id, unit, target, state) > 0));
+  const relief = (pair) => {
+    if (!foes.some((target) => isUp(target) && ONLY_WEAKNESSES.has(target.ability))) return 0;
+    return pair.filter((action, place) => action?.type === 'switch' && !hurts(mine[place]) && hurts(bench.find(({ slot }) => slot === action.slot).known)).length * 0.6;
+  };
+  const ranked = pairs.map((pair) => ({ pair, value: valueOf(outlook, start, pair) + relief(pair) - pair.filter(wasted).length * 0.3 })).sort((a, b) => b.value - a.value);
   // Between pairs that are as good as each other, don't be predictable.
   const chosen = pick(ranked.filter(({ value }) => value > ranked[0].value - 0.04), random);
 
