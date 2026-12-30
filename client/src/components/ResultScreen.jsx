@@ -1,6 +1,7 @@
 import CopyButton from './CopyButton';
 import { describeDay } from '../utils/daily';
 import { difficultyJa } from '../utils/difficulty';
+import { countOf, seriesWinner } from '../utils/series';
 import { styleOf } from '../utils/styles';
 
 const RESULTS = {
@@ -17,14 +18,17 @@ const REASONS = {
 
 const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length;
 
-export default function ResultScreen({ match, shared = false, daily = null, days = {}, onRematch, onWatch, onReturnToSetup, busy }) {
+export default function ResultScreen({ match, shared = false, daily = null, days = {}, series = null, onNextGame, onRematch, onWatch, onReturnToSetup, busy }) {
   const { result, view, difficulty } = match;
   const { picks } = styleOf(match.style);
   const outcome = shared && result.winner !== 'draw' ? { title: `${result.winner === 'player' ? '1人目' : '2人目'}の勝ち！`, style: 'win' } : RESULTS[result.winner];
 
+  const goesOn = series && !seriesWinner(series);
+
   return (
     <main className="result-screen">
       <h2 className={outcome.style}>{outcome.title}</h2>
+      {series && <p className="series-count">{seriesWinner(series) ? `二本先取は${countOf(series)}で${seriesWinner(series) === 'player' ? '勝ち！' : '負け。'}` : `二本先取 ${countOf(series)}。先に2勝した方の勝ち。`}</p>}
       {REASONS[result.reason] && <p>{shared ? '相手がギブアップしました。' : REASONS[result.reason]}</p>}
       <div className="result-stats">
         <p>{shared ? '遊び方' : 'CPUの強さ'} <strong>{shared ? '二人で' : difficultyJa(difficulty)}</strong></p>
@@ -38,8 +42,8 @@ export default function ResultScreen({ match, shared = false, daily = null, days
           <CopyButton read={() => describeDay(daily, days[daily], days)}>結果をコピー</CopyButton>
         </div>
       )}
-      <button type="button" className="play-again-btn" disabled={busy} onClick={onRematch}>
-        {busy ? '対戦を準備中…' : '同じチームでもう一度'}
+      <button type="button" className="play-again-btn" disabled={busy} onClick={goesOn ? onNextGame : onRematch}>
+        {busy ? '対戦を準備中…' : goesOn ? '次の試合へ' : '同じチームでもう一度'}
       </button>
       <button type="button" className="result-return" disabled={busy} onClick={onWatch}>この対戦を見返す</button>
       <button type="button" className="result-return" disabled={busy} onClick={onReturnToSetup}>

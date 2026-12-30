@@ -98,6 +98,22 @@ export function storePast(entry) {
   return list;
 }
 
+const LENGTH = 'champions-length';
+export const readLength = () => (read(LENGTH) === 'series' ? 'series' : 'single');
+export const storeLength = (length) => write(LENGTH, length);
+
+const SERIES = 'champions-series';
+
+/** A series between two of its games: { team, difficulty, pool, style, series }. */
+export function readSeries() {
+  const saved = read(SERIES);
+  const { wins, known, team } = saved?.series ?? {};
+  const usable = Array.isArray(saved?.team) && Array.isArray(team) && Number.isInteger(wins?.player) && Number.isInteger(wins?.opponent) && known &&
+    POOLS.some(({ id }) => id === saved.pool) && styleOf(saved.style).id === saved.style;
+  return usable ? saved : null;
+}
+export const storeSeries = (series) => write(SERIES, series);
+
 const QUIZ = 'champions-quiz';
 
 /** What was answered in the quiz: { [scene]: whether it was the best choice }. */

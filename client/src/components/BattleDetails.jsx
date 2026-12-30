@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import KnownFoes from './KnownFoes';
 import PokemonSprite from './PokemonSprite';
 import { BOOST_LABELS, STATS, activeMembers, megaForms } from '../utils/champions';
 import { statusJa, typeJa } from '../utils/ja';
@@ -55,7 +56,7 @@ function ActiveDetails({ data, member, title, known, megaUsed }) {
 }
 
 /** Everything the player knows so far. Unseen details of the opponent aren't in the data at all. */
-export default function BattleDetails({ data, view }) {
+export default function BattleDetails({ data, view, series = null }) {
   return (
     <div className="arena-details">
       {activeMembers(view.opponent).map((member, i) => <ActiveDetails key={`opponent${i}`} data={data} member={member} title="相手" known={false} megaUsed={view.opponent.megaUsed} />)}
@@ -72,6 +73,7 @@ export default function BattleDetails({ data, view }) {
             </li>
           ))}
         </ul>
+        {series && <KnownFoes data={data} team={view.opponent.team} known={series.known} />}
       </section>
     </div>
   );

@@ -13,6 +13,15 @@
 .selection-foes, .selection-own { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .selection-foes li { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 12px; border-radius: var(--radius); background: var(--surface-2); text-align: center; }
 .selection-foes strong { font-size: var(--size-s); }
+.series-count { color: var(--accent-ink); font-size: var(--size-s); font-weight: 600; }
+h2 .series-count { margin-left: 10px; }
+.known-foes { margin-top: 12px; }
+.known-foes h4 { margin-bottom: 6px; font-size: var(--size-s); }
+.known-foes ul { display: grid; gap: 6px; padding: 0; list-style: none; }
+.known-foes li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius-s); background: var(--surface-2); text-align: left; }
+.known-foes li > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.known-foes strong { font-size: var(--size-s); }
+.known-foes small { color: var(--text-2); font-size: var(--size-xs); line-height: 1.4; }
 .selection-foes .type-badges { justify-content: center; }
 
 .selection-own button { display: grid; grid-template-columns: 28px 64px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: 100%; padding: 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; transition: background .15s; }

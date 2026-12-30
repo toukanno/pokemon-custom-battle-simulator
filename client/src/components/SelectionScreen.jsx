@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Countdown from './Countdown';
+import KnownFoes from './KnownFoes';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { megaForms } from '../utils/champions';
 import { fetchBackViews } from '../utils/pictures';
 import { typeJa } from '../utils/ja';
+import { countOf } from '../utils/series';
 import { stageImage, stageOf } from '../utils/stages';
 import { styleOf } from '../utils/styles';
 import useDecisionClock from '../utils/useDecisionClock';
@@ -24,7 +26,7 @@ function readHints() {
   }
 }
 
-export default function SelectionScreen({ data, stage, match, label = null, busy, error, onDecide, onLeave }) {
+export default function SelectionScreen({ data, stage, match, label = null, series = null, busy, error, onDecide, onLeave }) {
   const [order, setOrder] = useState([]);
   const [hints, setHints] = useState(readHints);
   const onExpire = useRef(null);
@@ -60,7 +62,7 @@ export default function SelectionScreen({ data, stage, match, label = null, busy
     <main className="selection">
       <header className="selection-heading">
         <div>
-          <h2>{label && `${label}の`}選出</h2>
+          <h2>{label && `${label}の`}選出{series && <small className="series-count">二本先取 {countOf(series)}</small>}</h2>
           <p>出す順に{picks}匹選んでください。{places > 1 ? '最初の2匹が先に並びます。' : '1匹目が最初に出ます。'}{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
         </div>
         {/* Shown here, the picture is ready when the battle opens. */}
@@ -80,6 +82,7 @@ export default function SelectionScreen({ data, stage, match, label = null, busy
               </li>
             ))}
           </ul>
+          {series && <KnownFoes data={data} team={opponent.team} known={series.known} />}
         </section>
 
         <section aria-label="自分のチーム">
