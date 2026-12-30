@@ -71,13 +71,21 @@
   --radius-l: 18px;
   --gap: 16px;
 
+  /* What a phone's rounded corners, camera and home bar take from each side. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   --font: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif;
   --art: pixelated;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.55; -webkit-text-size-adjust: 100%; }
-#root { min-height: 100vh; }
+body { min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.55; -webkit-text-size-adjust: 100%; }
+#root { min-height: 100vh; min-height: 100dvh; }
+/* A second tap is a press too, not a zoom. */
+button, a, label, summary, select, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button { border: 0; font-family: inherit; cursor: pointer; }
 input, select, textarea { font-family: inherit; }
 h1, h2, h3, h4 { line-height: 1.3; }
@@ -100,7 +108,7 @@ main:focus, .editor-panel:focus { outline: none; }
   white-space: nowrap;
   transition: background .15s;
 }
-.quick-match:hover:not(:disabled), .start-match:hover:not(:disabled), .play-again-btn:hover:not(:disabled), .selection-actions .decide:hover:not(:disabled) { background: var(--accent-hover); }
+@media (hover: hover) { .quick-match:hover:not(:disabled), .start-match:hover:not(:disabled), .play-again-btn:hover:not(:disabled), .selection-actions .decide:hover:not(:disabled) { background: var(--accent-hover); } }
 
 .secondary, .result-return, .strip-heading button, .editor-heading button, .point-row button, .editor-jumps button, .team-text-buttons button {
   min-height: 44px;
@@ -112,12 +120,12 @@ main:focus, .editor-panel:focus { outline: none; }
   font-weight: 600;
   transition: background .15s;
 }
-.secondary:hover:not(:disabled), .result-return:hover:not(:disabled), .strip-heading button:hover:not(:disabled), .editor-heading button:hover:not(:disabled), .point-row button:hover:not(:disabled), .editor-jumps button:hover:not(:disabled), .team-text-buttons button:hover:not(:disabled) { background: var(--surface-4); }
+@media (hover: hover) { .secondary:hover:not(:disabled), .result-return:hover:not(:disabled), .strip-heading button:hover:not(:disabled), .editor-heading button:hover:not(:disabled), .point-row button:hover:not(:disabled), .editor-jumps button:hover:not(:disabled), .team-text-buttons button:hover:not(:disabled) { background: var(--surface-4); } }
 button:disabled { cursor: default; }
 .quick-match:disabled, .play-again-btn:disabled, .result-return:disabled, .secondary:disabled { opacity: .6; }
 
 /* ---- Header ---- */
-.app { display: flex; flex-direction: column; min-height: 100vh; }
+.app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .app-header {
   display: flex;
   align-items: center;
@@ -128,10 +136,10 @@ button:disabled { cursor: default; }
 .app-header h1 { display: flex; align-items: center; gap: .6em; font-size: clamp(.95rem, 2.7vw, 1.1rem); font-weight: 700; }
 .app-header h1 i { flex: none; width: .7em; height: .7em; border-radius: .2em; background: var(--accent-line); transform: rotate(45deg); }
 .header-link { flex: none; min-height: 40px; padding: 8px 14px; border-radius: 20px; background: var(--surface-2); color: var(--text); font-size: var(--size-s); font-weight: 600; line-height: 24px; text-decoration: none; transition: background .15s; }
-.header-link:hover { background: var(--surface-3); }
+@media (hover: hover) { .header-link:hover { background: var(--surface-3); } }
 .sound-control { position: relative; display: flex; flex: none; gap: 6px; margin-left: auto; }
 .sound-control [aria-pressed='false'] { color: var(--text-3); }
-.sound-levels { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; display: grid; gap: 12px; width: min(300px, calc(100vw - 32px)); padding: 16px; border-radius: var(--radius); background: var(--surface-2); box-shadow: var(--shadow); }
+.sound-levels { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; display: grid; gap: 12px; width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 16px; border-radius: var(--radius); background: var(--surface-2); box-shadow: var(--shadow); }
 .sound-levels label { display: grid; grid-template-columns: 4em 1fr 2.4em; align-items: center; gap: 8px; font-size: var(--size-s); font-weight: 600; }
 .sound-levels input { width: 100%; min-height: 32px; }
 .sound-levels select { grid-column: 2 / -1; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--field); color: var(--text); font-size: 1rem; }
@@ -154,7 +162,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); 
 
 .error-message { padding: 12px 16px; border-radius: var(--radius); background: var(--danger-soft); color: var(--danger); font-size: var(--size-s); }
 /* Pinned, because the button that failed can be anywhere on a long page. */
-.app-error { position: fixed; z-index: 20; right: 0; bottom: 84px; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: min(100% - 24px, 620px); margin: 0 auto; box-shadow: var(--shadow); }
+.app-error { position: fixed; z-index: 20; right: 0; bottom: calc(84px + var(--safe-bottom)); left: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: min(100% - 24px, 620px); margin: 0 auto; box-shadow: var(--shadow); }
 .app-error button { min-width: 40px; min-height: 40px; background: none; color: inherit; font-size: 1.2rem; }
 
 .loading { display: flex; align-items: center; justify-content: center; min-height: 60vh; color: var(--text-2); }
@@ -194,3 +202,5 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); 
   .sound-control { margin-left: 0; }
   .sound-levels { right: auto; left: 0; }
 }
+/* The page behind an open list stays where it is under a finger. */
+@media (pointer: coarse) { html:has(dialog[open]) { overflow: hidden; } }
