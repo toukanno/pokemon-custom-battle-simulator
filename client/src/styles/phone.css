@@ -10,7 +10,7 @@
   /* The stage takes the height that the words and commands leave, so that a move can be chosen without scrolling. */
   .arena-shell { margin: 0 auto 12px; }
   .arena-heading { min-height: 34px; margin-bottom: 6px; }
-  .arena-heading .pool-mark { display: none; }
+  .arena-heading h2 .pool-mark { display: none; }
   .arena-landscape { --stage: clamp(190px, calc(100svh - 440px - var(--safe-top) - var(--safe-bottom)), 104vw); height: var(--stage); min-height: 0; aspect-ratio: auto; }
   .arena-landscape.pair { --stage: clamp(256px, calc(100svh - 440px - var(--safe-top) - var(--safe-bottom)), 104vw); aspect-ratio: auto; }
   .arena-landscape:not(.pair) .opponent { --model-size: clamp(100px, calc(var(--stage) * .48), 42cqw); }
@@ -106,18 +106,24 @@
   .arena-shell { width: calc(100% - 16px); margin: 0 auto 12px; }
   .arena-heading { justify-content: flex-start; min-height: 48px; margin: 0; padding-right: 330px; }
   .arena-heading h2 { font-size: 1rem; }
-  .arena-heading .pool-mark { display: none; }
+  .arena-heading h2 .pool-mark { display: none; }
   .arena-frame { display: grid; grid-template: auto 1fr / minmax(0, 1.15fr) minmax(0, 1fr); border-radius: var(--radius); }
   .arena-landscape, .arena-landscape.pair { --stage: max(220px, calc(100svh - 56px - var(--safe-top) - var(--safe-bottom))); grid-area: 1 / 1 / 3 / 2; height: var(--stage); min-height: 0; aspect-ratio: auto; }
   .arena-landscape:not(.pair) .opponent { --model-size: clamp(100px, calc(var(--stage) * .46), 34cqw); }
   .arena-landscape:not(.pair) .player { --model-size: clamp(118px, calc(var(--stage) * .56), 42cqw); }
   .arena-field { grid-column: 2; padding: 6px 8px 0; }
   .arena-console { grid-column: 2; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 6px 8px; }
-  .arena-dialogue { min-height: 44px; padding: 4px 12px; }
+  .arena-dialogue { display: grid; align-content: center; min-height: 44px; padding: 4px 12px; }
   .arena-dialogue-label { display: none; }
   .arena-dialogue p { margin-top: 0; font-size: .92rem; line-height: 1.45; }
   .arena-controls { align-content: start; gap: 6px; }
   .arena-controls .arena-move { padding-block: .3em; }
+  .arena-controls .arena-move strong { font-size: .9rem; }
+  .arena-command-grid:not(.explaining) .arena-move strong { grid-column: 1 / -1; }
+  .arena-command-grid:not(.explaining) .arena-move > .arena-matchup, .arena-command-grid:not(.explaining) .arena-matchups { grid-area: 2 / 1; justify-self: start; }
+  .arena-command-grid:not(.explaining) .arena-move-info { grid-column: 1 / -1; column-gap: .4em; }
+  .arena-controls small, .arena-pp, .arena-matchup, .arena-hud-title span, .arena-hud-foot, .arena-boosts li, .arena-hp { font-size: 11px; }
+  .arena-hp { margin-top: .2em; }
   .arena-command-grid.explaining, .arena-details { grid-template-columns: minmax(0, 1fr); }
   .arena-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .arena-roster .arena-bench-text > small:last-child { display: none; }
