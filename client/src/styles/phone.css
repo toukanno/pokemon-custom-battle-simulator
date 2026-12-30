@@ -1,0 +1,107 @@
+/* Phones only, on top of the other files: nothing here reaches a computer. */
+
+/* ---- Held upright ---- */
+@media (max-width: 600px) {
+  /* While fighters are chosen or fighting, the name of the site makes room. */
+  .app:has(.arena-shell, .selection) .app-header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app:has(.arena-shell, .selection) .app-header { padding-block: 6px; }
+  .header-link { min-height: 44px; padding-block: 10px; border-radius: 22px; }
+
+  /* The stage takes the height that the words and commands leave, so that a move can be chosen without scrolling. */
+  .arena-shell { margin: 0 auto 12px; }
+  .arena-heading { min-height: 34px; margin-bottom: 6px; }
+  .arena-heading .pool-mark { display: none; }
+  .arena-landscape { --stage: clamp(190px, calc(100svh - 440px - var(--safe-top) - var(--safe-bottom)), 104vw); height: var(--stage); min-height: 0; aspect-ratio: auto; }
+  .arena-landscape.pair { --stage: clamp(256px, calc(100svh - 440px - var(--safe-top) - var(--safe-bottom)), 104vw); aspect-ratio: auto; }
+  .arena-landscape:not(.pair) .opponent { --model-size: clamp(100px, calc(var(--stage) * .48), 42cqw); }
+  .arena-landscape:not(.pair) .player { --model-size: clamp(118px, calc(var(--stage) * .58), 52cqw); }
+
+  /* Two against two: the opponents' names side by side on top, so that no name lies on a Pokémon. */
+  .arena-landscape.pair .opponent { --model-size: clamp(88px, calc(var(--stage) * .36), 27cqw); }
+  .arena-landscape.pair .player { --model-size: clamp(98px, calc(var(--stage) * .42), 31cqw); }
+  .arena-landscape.pair .opponent.place-0 { --model-x: 59%; --model-y: 53%; }
+  .arena-landscape.pair .opponent.place-1 { --model-x: 85%; --model-y: 55%; }
+  .arena-landscape.pair .arena-huds.opponent { top: 5px; right: 2%; flex-direction: row; }
+  .arena-landscape.pair .arena-huds.opponent .arena-hud { flex: 1; width: auto; }
+  .arena-landscape.pair .arena-hud { padding: 4px 8px; }
+  .arena-landscape.pair .arena-turn { top: 62px; right: auto; left: 2%; }
+
+  .arena-dialogue { display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 0 .8em; min-height: 60px; padding: 6px 12px; }
+  .arena-dialogue p { margin-top: 0; font-size: .95rem; line-height: 1.5; }
+  .arena-dialogue p.arena-plan, .arena-dialogue p.arena-error, .arena-dialogue p.arena-warning { flex-basis: 100%; }
+  .arena-move-info { column-gap: .4em; }
+  .arena-controls .arena-move { padding-right: .5em; }
+  .arena-controls .arena-target { flex-wrap: wrap; gap: 2px 8px; }
+  .arena-target .arena-bench-text { flex: 1; }
+  .arena-target .arena-matchup { margin-left: 52px; }
+  .arena-controls .arena-back { min-height: 40px; }
+  .arena-history { margin-top: 10px; }
+
+  /* Words that were too small to read, and buttons that were too small to hit. */
+  .type-badge, .species-text .type-badge, .selection .type-badge { padding: 0 6px; font-size: .69rem; }
+  .selection-stage span, .team-tabs .tab-word { font-size: .69rem; }
+  .arena-clocks .countdown small { font-size: .69rem; }
+  .arena-controls small, .arena-pp, .arena-matchup { font-size: 11px; }
+  .arena-hud { font-size: .75rem; }
+  .arena-hud-title span, .arena-hud-foot, .arena-boosts li, .arena-hp { font-size: 11px; }
+  .arena-hud-foot, .arena-hp { margin-top: .2em; }
+  .choice-row label, .kind-switches button, .stats-button, .picker-found button:not(.stats-button), .hint-switch { min-height: 44px; }
+  .point-row { grid-template-columns: 3.2em 2.1em 44px minmax(40px, 1fr) 44px auto 1.6em; }
+  .point-row.base-row { grid-template-columns: 3.2em 2.1em 44px minmax(40px, 1fr) 44px; }
+  .point-row button, .point-row input { min-height: 44px; }
+
+  .past-text small { font-size: .69rem; }
+
+  /* What belongs together stays on a line of its own. */
+  .setup-resume p { flex-basis: 100%; }
+  .setup-resume button { flex: 1; }
+  .setup-settings fieldset, .setup-settings .cpu-team { grid-template-columns: 88px minmax(0, 1fr); }
+  .setup-settings fieldset:has(.kind-switches) { display: block; }
+  .setup-settings fieldset:has(.kind-switches) legend { float: none; margin-bottom: 4px; }
+  .setup-settings .choice-row { grid-auto-columns: minmax(max-content, 1fr); }
+  .own-mark { display: inline-block; margin-left: 0; }
+  .editor-own .editor-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .editor-own .editor-fields > :first-child { grid-column: 1 / -1; }
+
+  /* More of the own team in view while choosing who fights. */
+  .selection-foes li { align-content: start; }
+  .own-stats { font-size: .69rem; }
+  .selection-own button { grid-template-columns: 28px 56px minmax(0, 1fr); }
+  .selection-own button > .pokemon-art { width: 56px; height: 56px; }
+  .pick-text { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; }
+  .pick-text > small:last-of-type, .pick-matchups { flex-basis: 100%; }
+  .pick-matchups { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pick-matchups > span { justify-content: center; padding: 0 2px 0 0; }
+  .pick-matchups .pokemon-art { width: 24px; height: 24px; }
+
+  /* Six in one row left no room for their names. */
+  .team-strip ol { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .team-strip .slot { min-height: 92px; }
+  .team-strip .slot .item-art { top: 34px; right: calc(50% - 32px); }
+  .team-strip .slot strong { font-size: .78rem; }
+}
+
+/* ---- Held sideways ---- */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1000px) {
+  .app:has(.arena-shell) { position: relative; }
+  .app:has(.arena-shell) .app-header { position: absolute; z-index: 20; top: var(--safe-top); right: var(--safe-right); padding: 4px 8px; }
+  .app:has(.arena-shell) .app-header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* The stage on the left and the commands on the right, both in view. */
+  .arena-shell { width: calc(100% - 16px); margin: 0 auto 12px; }
+  .arena-heading { justify-content: flex-start; min-height: 48px; margin: 0; padding-right: 330px; }
+  .arena-heading h2 { font-size: 1rem; }
+  .arena-heading .pool-mark { display: none; }
+  .arena-frame { display: grid; grid-template: auto 1fr / minmax(0, 1.15fr) minmax(0, 1fr); border-radius: var(--radius); }
+  .arena-landscape, .arena-landscape.pair { --stage: max(220px, calc(100svh - 56px - var(--safe-top) - var(--safe-bottom))); grid-area: 1 / 1 / 3 / 2; height: var(--stage); min-height: 0; aspect-ratio: auto; }
+  .arena-landscape:not(.pair) .opponent { --model-size: clamp(100px, calc(var(--stage) * .46), 34cqw); }
+  .arena-landscape:not(.pair) .player { --model-size: clamp(118px, calc(var(--stage) * .56), 42cqw); }
+  .arena-field { grid-column: 2; padding: 6px 8px 0; }
+  .arena-console { grid-column: 2; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 6px 8px; }
+  .arena-dialogue { min-height: 44px; padding: 4px 12px; }
+  .arena-dialogue-label { display: none; }
+  .arena-dialogue p { margin-top: 0; font-size: .92rem; line-height: 1.45; }
+  .arena-controls { align-content: start; gap: 6px; }
+  .arena-controls .arena-move { padding-block: .3em; }
+  .arena-command-grid.explaining, .arena-details { grid-template-columns: minmax(0, 1fr); }
+}
