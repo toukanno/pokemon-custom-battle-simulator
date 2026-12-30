@@ -35,6 +35,8 @@
   .arena-target .arena-bench-text { flex: 1; }
   .arena-target .arena-matchup { margin-left: 52px; }
   .arena-controls .arena-back { min-height: 40px; }
+  .arena-roster .arena-bench-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .8em; }
+  .arena-roster .arena-bench-text > small:last-child { flex-basis: 100%; }
   .arena-history { margin-top: 10px; }
 
   /* Words that were too small to read, and buttons that were too small to hit. */
@@ -104,4 +106,6 @@
   .arena-controls { align-content: start; gap: 6px; }
   .arena-controls .arena-move { padding-block: .3em; }
   .arena-command-grid.explaining, .arena-details { grid-template-columns: minmax(0, 1fr); }
+  .arena-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arena-roster .arena-bench-text > small:last-child { display: none; }
 }
