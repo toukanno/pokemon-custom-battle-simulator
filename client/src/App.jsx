@@ -25,7 +25,7 @@ import { beatenIn, levelAfter } from './utils/challenge';
 import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
 import { DEFAULT_POOL, POOLS } from './utils/pools';
-import { LENGTHS, afterGame, countOf, newSeries, seriesWinner } from './utils/series';
+import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
 import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, storeChallenge, storeDaily, storeLength, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
@@ -199,7 +199,11 @@ export default function App() {
     setMatch(response);
     keep(response, chosen, [], around);
   }
-  const keep = (response, chosen = matchTeam, history = [], around = setting) => storeMatch(data.regulation, matchId.current, { ...response, history, ...around }, chosen);
+  function keep(response, chosen = matchTeam, history = [], around = setting) {
+    const now = around.series ? { ...around, series: watchGame(around.series, response) } : around;
+    if (now !== around) setSetting(now);
+    storeMatch(data.regulation, matchId.current, { ...response, history, ...now }, chosen);
+  }
 
   const resume = () => run(async () => {
     setMatchData(await loadData(saved.match.pool).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); }));
