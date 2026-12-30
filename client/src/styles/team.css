@@ -81,7 +81,7 @@
 .species-text small span { display: inline-block; }
 .species-text small, .picker-count { color: var(--text-2); font-size: var(--size-xs); }
 .picker-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 36px; margin-bottom: 8px; }
-.picker-found button { min-height: 36px; padding: 0 4px; background: none; color: var(--accent-ink); font-size: var(--size-s); font-weight: 600; }
+.picker-found button:not(.stats-button) { min-height: 36px; padding: 0 4px; background: none; color: var(--accent-ink); font-size: var(--size-s); font-weight: 600; }
 .picker-kinds { margin: -6px 0 10px; }
 .picker-kinds p { margin-top: 6px; color: var(--text-2); font-size: var(--size-xs); }
 .kind-switches { display: flex; flex-wrap: wrap; gap: 6px; }
