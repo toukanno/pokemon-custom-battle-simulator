@@ -15,6 +15,7 @@ import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import { pace } from '../utils/pace';
 import { writeReport } from '../utils/report';
 import { stageImage, stageOf } from '../utils/stages';
+import { tuneFor } from '../audio/tunes';
 import { styleOf } from '../utils/styles';
 import TYPE_COLORS from '../utils/typeColors';
 import useDecisionClock from '../utils/useDecisionClock';
@@ -94,7 +95,7 @@ function promptFor(match, plan = []) {
  * { total, auto, load(step), onPlay(match) }. With `shared` one of two people at
  * the same device chooses, or both watch: { label, onWatched, onChoose(action) }.
  */
-export default function BattleScreen({ data, stage, initialMatch, review = null, shared = null, series = null, replaces = false, onProgress, onLeave, onEnd }) {
+export default function BattleScreen({ data, stage, initialMatch, review = null, shared = null, series = null, challenge = false, replaces = false, onProgress, onLeave, onEnd }) {
   const [match, setMatch] = useState(initialMatch);
   const [scene, setScene] = useState(initialMatch.events[0]?.state ?? initialMatch.view);
   const [panel, setPanel] = useState('menu');
@@ -210,7 +211,8 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
   const { picks, places } = styleOf(match.style);
   // One side is down to its last Pokémon.
   const tight = [scene.player, scene.opponent].some(({ team }) => team.filter(({ fainted }) => fainted).length >= picks - 1);
-  useEffect(() => { sound.play(tight ? 'lastStand' : 'battle'); }, [tight]);
+  const tune = tuneFor({ stage: stageOf(stage).id, challenge, wins: series?.wins, tight });
+  useEffect(() => { sound.play(tune, true); }, [tune]);
 
   const { clock, result } = match;
   const orders = placesToOrder(match.options);

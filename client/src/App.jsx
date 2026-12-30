@@ -110,7 +110,8 @@ export default function App() {
   useEffect(() => {
     const wake = () => sound.wake();
     const follow = () => (document.hidden ? sound.sleep() : sound.context && sound.wake());
-    const presses = ['pointerup', 'keydown'];
+    // Safari on a phone counts the end of a touch and the click, not always the pointer.
+    const presses = ['pointerup', 'touchend', 'click', 'keydown'];
     presses.forEach((type) => document.addEventListener(type, wake));
     document.addEventListener('visibilitychange', follow);
     return () => {
@@ -456,7 +457,7 @@ export default function App() {
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={matchData} stage={setting.stage} series={setting.series} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
+        <BattleScreen data={matchData} stage={setting.stage} series={setting.series} challenge={setting.challenge} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
       )}
 
       {screen === 'shared' && (

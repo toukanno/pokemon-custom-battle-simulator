@@ -8,17 +8,18 @@ const server = require('../../src/champions/team');
 const { TEAM, begin, playOut, seededRandom } = require('./helpers');
 const data = require('../../src/champions/data.json');
 
+const url = (file) => pathToFileURL(path.join(__dirname, '../../client/src', file)).href;
+
 // The client is written as ES modules, which Jest doesn't load without a
 // transform, so its pure functions run in a plain Node.js process instead.
 function runInClient(code, input = null, file = 'champions.js') {
-  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils', file)).href;
   const script = `
     import { readFileSync } from 'node:fs';
-    import * as client from ${JSON.stringify(url)};
+    import * as client from ${JSON.stringify(url(`utils/${file}`))};
     const data = JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions/data.json'))}));
     const input = JSON.parse(readFileSync(0));
     const run = (client, data, input) => { ${code} };
-    process.stdout.write(JSON.stringify(run(client, data, input)));`;
+    process.stdout.write(JSON.stringify(await run(client, data, input)));`;
   return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { input: JSON.stringify(input) }));
 }
 
@@ -70,8 +71,7 @@ test('a stored team is repaired instead of being sent as it is', () => {
 });
 
 test('names are found however they are typed', () => {
-  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils/ja.js')).href;
-  const code = `import { searchKey } from ${JSON.stringify(url)};
+  const code = `import { searchKey } from ${JSON.stringify(url('utils/ja.js'))};
     process.stdout.write(JSON.stringify(['ふらえって（えいえん）', 'ﾎﾟﾘｺﾞﾝZ', ' １０まんボルト '].map(searchKey)));`;
   const keys = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code]));
   expect(keys).toEqual(['フラエッテ(エイエン)', 'ポリゴンz', '10マンボルト']);
@@ -167,6 +167,27 @@ test('every bar of the music is full and can be played', () => {
     }
     return faults;`, null, '../audio/tracks.js');
   expect(faults).toEqual([]);
+});
+
+test('every place and occasion has a tune of its own, long enough not to tire', () => {
+  const { short, same, missing, tunes } = runInClient(`
+    const { STAGES } = client;
+    return Promise.all([import(input.tracks), import(input.tunes)]).then(([{ TRACKS }, { TUNES, tuneFor }]) => {
+      const seconds = ({ bars, tempo }) => (bars.length * 16 * 60) / tempo / 4;
+      const names = [...STAGES.map(({ id }) => id), 'challenge', 'decider'];
+      const melodies = names.map((name) => TRACKS[name].bars.map(({ melody }) => melody).join());
+      const wins = (player, opponent) => ({ player, opponent });
+      return {
+        short: names.filter((name) => seconds(TRACKS[name]) < 60),
+        same: melodies.length - new Set(melodies).size,
+        missing: TUNES.filter(({ id }) => !TRACKS[id]),
+        tunes: [
+          { stage: 'snow' }, { stage: 'snow', wins: wins(1, 0) }, { stage: 'snow', challenge: true }, { stage: 'snow', challenge: true, tight: true }, { stage: 'snow', wins: wins(1, 1), tight: true },
+        ].map(tuneFor),
+      };
+    });`, { tracks: url('audio/tracks.js'), tunes: url('audio/tunes.js') }, 'stages.js');
+  expect([short, same, missing]).toEqual([[], 0, []]);
+  expect(tunes).toEqual(['snow', 'snow', 'challenge', 'lastStand', 'decider']);
 });
 
 test('every cue that is drawn has a sound', () => {
