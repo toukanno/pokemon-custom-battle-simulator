@@ -17,7 +17,7 @@
 /* A row of choices of which one is on. */
 .choice-row { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px; border-radius: var(--radius); background: var(--field); }
 .choice-row label { position: relative; display: grid; place-items: center; min-height: 40px; padding: 4px; border-radius: var(--radius-s); color: var(--text-2); font-size: var(--size-s); font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; transition: background .15s; }
-.choice-row label:hover { color: var(--text); }
+@media (hover: hover) { .choice-row label:hover { color: var(--text); } }
 .choice-row label:has(:checked) { background: var(--accent); color: var(--on-accent); }
 .choice-row label:has(:focus-visible), .stage-picker label:has(:focus-visible) { outline: 3px solid var(--accent-line); outline-offset: 2px; }
 .choice-row input, .stage-picker input { position: absolute; opacity: 0; }
@@ -38,7 +38,7 @@
 .team-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius); background: var(--surface); }
 .team-tabs button { min-height: 46px; padding: 4px 2px; border-radius: var(--radius-s); background: none; color: var(--text-2); font-size: var(--size-s); font-weight: 600; line-height: 1.3; }
 .team-tabs button small { display: block; color: var(--text-3); font-size: .72rem; font-weight: 400; }
-.team-tabs button:hover { background: var(--surface-2); }
+@media (hover: hover) { .team-tabs button:hover { background: var(--surface-2); } }
 .team-tabs button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
 .team-tabs button[aria-pressed='true'] small { color: var(--text-2); }
 
@@ -54,7 +54,7 @@
 .strip-hint { margin-top: 6px; color: var(--text-2); font-size: var(--size-s); }
 .team-strip ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 14px; list-style: none; }
 .team-strip .slot { position: relative; display: grid; align-content: center; justify-items: center; width: 100%; min-height: 116px; padding: 8px 4px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); transition: background .15s; }
-.team-strip .slot:hover { background: var(--surface-3); }
+@media (hover: hover) { .team-strip .slot:hover { background: var(--surface-3); } }
 .team-strip .slot[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }
 .team-strip .slot strong { max-width: 100%; overflow: hidden; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
 .team-strip .slot .item-art { position: absolute; top: 42px; right: calc(50% - 34px); }
@@ -66,7 +66,7 @@
 .team-strip .slot.empty small { font-size: .72rem; }
 
 .start-match { width: 100%; }
-.start-bar { position: sticky; z-index: 5; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); }
+.start-bar { position: sticky; z-index: 5; bottom: 0; padding: 12px 0 calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, var(--bg) 40%); }
 .start-bar .start-match { min-height: 54px; font-size: 1.05rem; box-shadow: var(--shadow); }
 .start-bar .start-match:disabled { background: var(--surface-3); color: var(--text-2); opacity: 1; }
 .editor-panel { min-width: 0; scroll-margin-top: 12px; }
@@ -74,7 +74,7 @@
 /* ---- Choosing a Pokémon ---- */
 .species-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 8px; }
 .species-card { display: flex; align-items: center; gap: 8px; min-height: 76px; padding: 6px 10px 6px 6px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 78px; transition: background .15s; }
-.species-card:hover:not(:disabled) { background: var(--surface-3); }
+@media (hover: hover) { .species-card:hover:not(:disabled) { background: var(--surface-3); } }
 .species-text { display: grid; gap: 3px; min-width: 0; }
 .species-text strong { font-size: var(--size-m); line-height: 1.25; }
 /* A long line breaks between its parts, never inside one. */
@@ -92,7 +92,7 @@
 .kind-switches .is-only { background: var(--accent); color: var(--on-accent); }
 .kind-switches .is-only b { color: inherit; }
 .show-everyone { grid-column: 1 / -1; min-height: 48px; border-radius: var(--radius); background: var(--surface-2); color: var(--accent-ink); font-weight: 600; }
-.show-everyone:hover { background: var(--surface-3); }
+@media (hover: hover) { .show-everyone:hover { background: var(--surface-3); } }
 .picker-empty { padding: 20px 0; color: var(--text-2); }
 .filter-check { display: inline-flex; align-items: center; gap: .5em; min-height: 44px; color: var(--text-2); font-size: var(--size-s); }
 .filter-check input { width: 18px; height: 18px; }
@@ -104,11 +104,11 @@
 .member-editor > header .type-badges { margin-top: 4px; }
 .mega-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 6px; color: var(--mega); font-size: var(--size-s); }
 .danger-link { align-self: start; min-height: 40px; padding: .3em .8em; border-radius: var(--radius-s); background: none; color: var(--danger); }
-.danger-link:hover { background: var(--danger-soft); }
+@media (hover: hover) { .danger-link:hover { background: var(--danger-soft); } }
 .editor-jumps { display: flex; flex-wrap: wrap; gap: 8px; }
 .editor-jumps button { padding: .4em 1.2em; border-radius: 22px; }
 .editor-jumps .next-member { margin-left: auto; background: var(--accent); color: var(--on-accent); }
-.editor-jumps .next-member:hover:not(:disabled) { background: var(--accent-hover); }
+@media (hover: hover) { .editor-jumps .next-member:hover:not(:disabled) { background: var(--accent-hover); } }
 .editor-heading h4, .editor-fields select { scroll-margin-top: 16px; }
 .editor-heading h4 small { margin-left: .4em; color: var(--text-2); font-size: var(--size-xs); font-weight: 500; }
 .editor-heading > span { color: var(--text-2); font-size: var(--size-s); }
@@ -119,7 +119,7 @@
 .editor-moves ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; list-style: none; }
 .editor-moves li { display: grid; }
 .editor-moves li button { display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 4px 8px; padding: 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; transition: background .15s; }
-.editor-moves li button:hover { background: var(--surface-3); }
+@media (hover: hover) { .editor-moves li button:hover { background: var(--surface-3); } }
 .editor-moves li .empty { align-content: center; justify-content: center; min-height: 72px; color: var(--accent-ink); }
 .editor-moves li small { flex-basis: 100%; color: var(--text-2); font-size: var(--size-xs); }
 .change-mark { margin-left: auto; color: var(--accent-ink); font-size: var(--size-xs); font-weight: 600; }
@@ -132,7 +132,7 @@
 .point-row.base-row { grid-template-columns: 4.2em 2.6em 40px minmax(60px, 1fr) 40px; }
 .ability-choice { display: grid; gap: 6px; color: var(--text-2); font-size: var(--size-s); font-weight: 600; }
 .ability-choice button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: .3em .8em; border-radius: var(--radius-s); background: var(--surface-2); color: var(--text); text-align: left; transition: background .15s; }
-.ability-choice button:hover { background: var(--surface-3); }
+@media (hover: hover) { .ability-choice button:hover { background: var(--surface-3); } }
 /* What an ability, item or move does. */
 .effect-note, .editor-moves li .effect-note, .move-list .effect-note { color: var(--text-2); font-size: .8rem; font-weight: 400; line-height: 1.55; }
 .editor-fields .effect-note { display: block; margin-top: 6px; }
@@ -154,26 +154,26 @@
 .point-value { color: var(--accent-ink); }
 
 /* ---- Choosing a move ---- */
-.move-dialog { width: min(680px, calc(100% - 16px)); height: min(760px, calc(100% - 16px)); margin: auto; padding: 0; border: 0; border-radius: var(--radius-l); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.move-dialog { width: min(680px, calc(100% - 16px)); height: min(760px, calc(100% - 16px - var(--safe-top) - var(--safe-bottom))); margin: auto; padding: 0; border: 0; border-radius: var(--radius-l); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .move-dialog[open] { display: flex; flex-direction: column; }
 .move-dialog::backdrop { background: var(--veil); }
 .move-dialog header, .move-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
 .move-dialog footer { border-top: 1px solid var(--line); color: var(--text-2); font-size: var(--size-s); }
 .dialog-close { width: 44px; min-height: 44px; border-radius: 50%; background: none; color: var(--text-2); font-size: 1.5rem; }
-.dialog-close:hover { background: var(--surface-3); }
+@media (hover: hover) { .dialog-close:hover { background: var(--surface-3); } }
 .move-dialog .filter-bar { margin: 0 20px 12px; }
-.move-list { flex: 1; overflow-y: auto; padding: 0 12px 12px; list-style: none; }
+.move-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; list-style: none; }
 .move-list li { content-visibility: auto; contain-intrinsic-size: auto 72px; }
 .move-list button { display: grid; gap: 2px; width: 100%; padding: 12px 10px; border-radius: var(--radius-s); background: none; color: var(--text); text-align: left; }
-.move-list button:hover:not(:disabled) { background: var(--surface-2); }
+@media (hover: hover) { .move-list button:hover:not(:disabled) { background: var(--surface-2); } }
 .move-list .known, .move-list .known:hover:not(:disabled) { background: var(--accent-soft); }
 .move-list-name { display: flex; align-items: center; gap: 8px; }
 .move-list-name > span:last-child:not(.type-badge) { color: var(--accent-ink); font-size: var(--size-xs); }
 .move-list small { color: var(--text-2); font-size: var(--size-xs); }
 
 /* ---- Base stats ---- */
-.move-dialog.stats-dialog { width: min(620px, calc(100% - 16px)); height: auto; max-height: calc(100% - 16px); }
-.stats-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px 28px; padding: 0 20px 20px; overflow-y: auto; }
+.move-dialog.stats-dialog { width: min(620px, calc(100% - 16px)); height: auto; max-height: calc(100% - 16px - var(--safe-top) - var(--safe-bottom)); }
+.stats-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px 28px; padding: 0 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
 .stat-bars h4 { margin-bottom: 6px; font-size: var(--size-m); }
 .stat-bars.changed h4 { color: var(--mega); }
 .stat-bars dl > div { display: grid; grid-template-columns: 3.4em 1fr; align-items: center; min-height: 28px; }
@@ -197,7 +197,7 @@
 .stat-table .stat-bar { height: 3px; margin-top: 3px; }
 .stat-table td:last-child { font-weight: 700; }
 .stats-button { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: var(--surface-3); color: var(--text); font-size: var(--size-s); font-weight: 600; transition: background .15s; }
-.stats-button:hover { background: var(--surface-4); }
+@media (hover: hover) { .stats-button:hover { background: var(--surface-4); } }
 .card-stats { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; align-items: baseline; gap: 0 .7em; margin-top: 2px; color: var(--text-2); font-size: var(--size-xs); font-variant-numeric: tabular-nums; }
 .card-stats b { color: var(--text); text-align: right; }
 
@@ -222,7 +222,7 @@
 .recruit-sides section { display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: var(--radius-l); background: var(--surface); }
 .recruit-sides h3 { font-size: var(--size-m); }
 .result-screen .recruit { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; }
-.recruit:hover:not(:disabled) { background: var(--surface-3); }
+@media (hover: hover) { .recruit:hover:not(:disabled) { background: var(--surface-3); } }
 .recruit:disabled { opacity: .5; }
 .recruit[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }
 

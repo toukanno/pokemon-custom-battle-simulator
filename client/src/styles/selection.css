@@ -27,7 +27,7 @@ h2 .series-count { margin-left: 10px; }
 .selection-foes .type-badges { justify-content: center; }
 
 .selection-own button { display: grid; grid-template-columns: 28px 64px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: 100%; padding: 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; transition: background .15s; }
-.selection-own button:hover:not(:disabled) { background: var(--surface-3); }
+@media (hover: hover) { .selection-own button:hover:not(:disabled) { background: var(--surface-3); } }
 .selection-own button[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }
 .selection-own button:disabled { opacity: .5; }
 .pick-number { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--line-strong); border-radius: 50%; font-weight: 800; }
@@ -74,7 +74,7 @@ h2 .series-count { margin-left: 10px; }
   .selection .type-badge { padding: 0 6px; font-size: .62rem; }
   .selection-own { grid-template-columns: minmax(0, 1fr); }
   .selection-own button { padding: 6px 10px; }
-  .selection-actions { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; gap: 8px; margin: 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-2); box-shadow: var(--shadow); }
+  .selection-actions { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; gap: 8px; margin: 0; padding: 10px calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left)); background: var(--surface-2); box-shadow: var(--shadow); }
   .selection-actions .countdown { display: flex; flex: 1 1 100%; justify-content: center; padding-block: 0; }
   .selection-actions button { flex: 1; min-width: 0 !important; padding: .4em; font-size: var(--size-s); }
   .selection-actions .decide { flex: 1.6; }

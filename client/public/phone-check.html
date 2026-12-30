@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>スマホの幅での確認</title>
+    <style>
+      body { margin: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 12px; background: #333; color: #fff; font: 14px/1.5 system-ui, sans-serif; }
+      iframe { border: 0; background: #000; }
+      .side { display: grid; gap: 8px; width: 420px; }
+      textarea { height: 160px; font: 12px/1.4 monospace; }
+      pre { margin: 0; font: 11px/1.4 monospace; white-space: pre-wrap; }
+      input { width: 60px; }
+    </style>
+  </head>
+  <body>
+    <!-- For development: the site at the size of a phone, with CSS to try and what is too small or cut off. -->
+    <iframe id="phone" title="スマホ" src="/"></iframe>
+    <div class="side">
+      <div>
+        <label>幅 <input id="width" /></label>
+        <label>高さ <input id="height" /></label>
+        <button id="measure">測る</button>
+      </div>
+      <textarea id="css" aria-label="試すCSS"></textarea>
+      <pre id="found"></pre>
+    </div>
+    <script>
+      const phone = document.getElementById('phone')
+      const [width, height, css, found] = ['width', 'height', 'css', 'found'].map(id => document.getElementById(id))
+      const size = () => { phone.width = Number(width.value) || 390; phone.height = Number(height.value) || 664 }
+      width.value = 390
+      height.value = 664
+      size()
+      width.onchange = height.onchange = size
+
+      const style = () => {
+        const page = phone.contentDocument
+        let own = page.getElementById('tried')
+        if (!own) {
+          own = page.createElement('style')
+          own.id = 'tried'
+          page.head.append(own)
+        }
+        own.textContent = css.value
+      }
+      css.oninput = style
+      phone.onload = style
+
+      const name = element => element.tagName.toLowerCase() + (typeof element.className === 'string' && element.className ? '.' + element.className.trim().split(/\s+/).join('.') : '')
+      document.getElementById('measure').onclick = () => {
+        const { contentWindow: view, contentDocument: page } = phone
+        const lines = new Map()
+        const add = (kind, element, value) => {
+          const key = `${kind} ${name(element)}`
+          if (!lines.has(key)) lines.set(key, [])
+          lines.get(key).push(`${value}「${(element.textContent || element.value || '').trim().slice(0, 14)}」`)
+        }
+        const scrolls = element => {
+          for (let e = element.parentElement; e && e !== page.body; e = e.parentElement) {
+            if (['auto', 'scroll', 'hidden'].includes(view.getComputedStyle(e).overflowX)) return true
+          }
+          return false
+        }
+        for (const element of page.body.querySelectorAll('*')) {
+          const box = element.getBoundingClientRect()
+          if (!box.width || !box.height || element.closest('.visually-hidden')) continue
+          const look = view.getComputedStyle(element)
+          if ((box.right > view.innerWidth + 1 || box.left < -1) && !scrolls(element)) add('はみ出し', element, `${Math.round(box.left)}〜${Math.round(box.right)}`)
+          const words = [...element.childNodes].some(node => node.nodeType === 3 && node.data.trim())
+          if (words && parseFloat(look.fontSize) < 11) add('小さい字', element, parseFloat(look.fontSize).toFixed(1))
+          if (element.scrollWidth > element.clientWidth + 1 && look.overflowX === 'hidden' && words) add('切れた字', element, `${element.scrollWidth}/${element.clientWidth}`)
+          if (element.matches('button, a, select, summary, input:not([type=radio]):not([type=checkbox]), label:has(input)') && (box.height < 44 || box.width < 40)) add('小さいボタン', element, `${Math.round(box.width)}×${Math.round(box.height)}`)
+          if (element.matches('input:not([type=range]):not([type=radio]):not([type=checkbox]), select, textarea') && parseFloat(look.fontSize) < 16) add('拡大する入力欄', element, look.fontSize)
+        }
+        found.textContent = `${view.innerWidth}×${view.innerHeight}、ページの幅 ${page.documentElement.scrollWidth}、高さ ${page.documentElement.scrollHeight}\n` +
+          [...lines].map(([key, values]) => `${key} ×${values.length}: ${values.slice(0, 3).join(' ')}`).join('\n')
+      }
+    </script>
+  </body>
+</html>
