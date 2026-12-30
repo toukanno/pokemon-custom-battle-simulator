@@ -98,7 +98,7 @@ export default function SelectionScreen({ data, stage, match, label = null, seri
           <h3>自分のチーム
             <label className="hint-switch"><input type="checkbox" checked={hints} onChange={({ target }) => changeHints(target.checked)} />相性の目安</label>
           </h3>
-          {hints && <p className="hint-about">相手6匹との相性。見えているタイプと自分の技だけで、このシミュレーターが計算したもの。</p>}
+          {hints && <p className="hint-about">相手のチームとの相性。見えているタイプと自分の技だけで、このシミュレーターが計算したもの。</p>}
           <ul className="selection-own">
             {player.team.map((member) => {
               const position = order.indexOf(member.index);
