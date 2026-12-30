@@ -220,3 +220,24 @@ test('the client merges the data and keeps its teams like the server expects', (
   expect(result).toMatchObject({ first: [{ species: 'garchomp' }], own: [{ species: 'garchomp' }], other: 4, hp: 1, types: TERA_TYPES });
   expect(result.cleaned).toMatchObject([{ tera: all.tera.shedinja }, { tera: 'water', item: 'wellspringmask' }]);
 });
+
+test('the list can go by the total and by every stat, with a fixed order for equals', () => {
+  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils/orders.js')).href;
+  const script = `
+    import { readFileSync } from 'node:fs';
+    import { ORDERS, inOrder, numbersOf } from ${JSON.stringify(url)};
+    const entries = Object.entries(JSON.parse(readFileSync(0)));
+    const top = (order) => inOrder(entries, order, new Map([['ditto', 0]])).slice(0, 3).map(([id]) => id);
+    const arceus = entries.find(([id]) => id === 'arceus')[1];
+    process.stdout.write(JSON.stringify({ tops: Object.fromEntries(ORDERS.map(({ id }) => [id, top(id)])), length: inOrder(entries, 'atk').length,
+      cards: ['usage', 'total', 'spa'].map((order) => numbersOf({ ...arceus, stats: [1, 2, 3, 4, 5, 6] }, order)) }));`;
+  const { tops, length, cards } = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { input: JSON.stringify(all.species) }));
+  const best = (score) => Object.entries(all.species).sort(([, a], [, b]) => score(b) - score(a) || sum(b) - sum(a) || a.num - b.num).slice(0, 3).map(([id]) => id);
+  const sum = ({ stats }) => stats.reduce((so, value) => so + value, 0);
+  expect(tops.total[0]).toBe('arceus');
+  expect(tops.usage[0]).toBe('ditto');
+  expect(tops.total).toEqual(best(sum));
+  ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].forEach((id, index) => expect(tops[id]).toEqual(best(({ stats }) => stats[index])));
+  expect(length).toBe(Object.keys(all.species).length);
+  expect(cards).toEqual(['合計 21・素早さ 6', '合計 21・素早さ 6', '合計 21・特攻 4']);
+});
