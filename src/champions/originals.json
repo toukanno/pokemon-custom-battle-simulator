@@ -1,0 +1,53 @@
+{
+  "perTeam": 2,
+  "nameLength": 10,
+  "stats": { "min": 20, "max": 255, "total": 2000 },
+  "abilities": {
+    "mysticpower": { "name": "Mystic Power", "ja": "ふしぎなちから", "aka": "不思議な力", "note": "効果がばつぐんの技しか受けず、攻撃と特攻が4倍になる。天気や状態異常のダメージは受ける。" },
+    "fiercemight": { "name": "Fierce Might", "ja": "きしんのちから", "aka": "鬼神の力", "note": "攻撃と特攻が4倍になる。" }
+  },
+  "withoutAbilities": [
+    "battlebond", "stancechange", "disguise", "zerotohero", "multitype", "zenmode", "powerconstruct", "schooling", "rkssystem",
+    "shieldsdown", "gulpmissile", "iceface", "asoneglastrier", "asonespectrier", "terashift", "teraformzero", "forecast", "hungerswitch",
+    "commander", "flowergift", "poisonpuppeteer", "embodyaspectteal", "embodyaspectwellspring", "embodyaspecthearthflame", "embodyaspectcornerstone"
+  ],
+  "withoutMoves": ["aurawheel", "darkvoid", "hyperspacefury"],
+  "species": {
+    "kagariko": {
+      "num": 10001, "name": "Kagariko", "ja": "カガリコ", "sprite": "ember", "types": ["fire", "dark"], "stats": [80, 125, 75, 80, 75, 115], "body": { "height": 0.9, "weight": 21 },
+      "usualTera": "fire",
+      "set": { "ability": "moxie", "nature": "jolly", "points": { "atk": 32, "spe": 32, "hp": 2 }, "moves": ["flareblitz", "knockoff", "suckerpunch", "swordsdance"], "items": ["lifeorb", "focussash", "charcoal", "blackglasses"] },
+      "doubles": { "ability": "moxie", "nature": "jolly", "points": { "atk": 32, "spe": 32, "hp": 2 }, "moves": ["flareblitz", "knockoff", "suckerpunch", "protect"], "items": ["focussash", "lifeorb", "charcoal", "blackglasses"] }
+    },
+    "koketsuno": {
+      "num": 10002, "name": "Koketsuno", "ja": "コケツノ", "sprite": "grove", "types": ["grass", "poison"], "stats": [100, 60, 95, 105, 115, 75], "body": { "height": 1.3, "weight": 48 },
+      "usualTera": "water",
+      "set": { "ability": "grassysurge", "nature": "modest", "points": { "hp": 32, "spa": 32, "spd": 2 }, "moves": ["gigadrain", "sludgebomb", "earthpower", "spore"], "items": ["blacksludge", "leftovers", "sitrusberry"] },
+      "doubles": { "ability": "grassysurge", "nature": "bold", "points": { "hp": 32, "def": 32, "spd": 2 }, "moves": ["spore", "ragepowder", "sludgebomb", "protect"], "items": ["sitrusberry", "leftovers", "blacksludge"] }
+    },
+    "gankoura": {
+      "num": 10003, "name": "Gankoura", "ja": "ガンコウラ", "sprite": "stone", "types": ["rock", "grass"], "stats": [100, 120, 135, 55, 95, 45], "body": { "height": 1.6, "weight": 230 },
+      "usualTera": "steel",
+      "set": { "ability": "solidrock", "nature": "adamant", "points": { "hp": 32, "atk": 32, "spd": 2 }, "moves": ["stoneedge", "hornleech", "earthquake", "stealthrock"], "items": ["leftovers", "rockyhelmet", "sitrusberry"] },
+      "doubles": { "ability": "solidrock", "nature": "adamant", "points": { "hp": 32, "atk": 32, "spd": 2 }, "moves": ["rockslide", "hornleech", "wideguard", "protect"], "items": ["sitrusberry", "leftovers", "assaultvest"] }
+    },
+    "uzurotoru": {
+      "num": 10004, "name": "Uzurotoru", "ja": "ウズロトル", "sprite": "tide", "types": ["water", "dragon"], "stats": [110, 60, 95, 125, 100, 65], "body": { "height": 1.1, "weight": 62 },
+      "usualTera": "steel",
+      "set": { "ability": "regenerator", "nature": "modest", "points": { "hp": 32, "spa": 32, "spd": 2 }, "moves": ["surf", "dragonpulse", "icebeam", "recover"], "items": ["leftovers", "sitrusberry", "mysticwater"] },
+      "doubles": { "ability": "regenerator", "nature": "modest", "points": { "hp": 32, "spa": 32, "spd": 2 }, "moves": ["muddywater", "dragonpulse", "icywind", "protect"], "items": ["sitrusberry", "leftovers", "mysticwater"] }
+    },
+    "lumiveil": {
+      "num": 10005, "name": "Lumiveil", "ja": "ルミヴェール", "sprite": "veil", "types": ["ice", "fairy"], "stats": [90, 60, 85, 130, 100, 110], "body": { "height": 1.4, "weight": 32 },
+      "usualTera": "water",
+      "set": { "ability": "snowcloak", "nature": "timid", "points": { "spa": 32, "spe": 32, "hp": 2 }, "moves": ["blizzard", "moonblast", "snowscape", "auroraveil"], "items": ["icyrock", "lightclay", "leftovers", "focussash"] },
+      "doubles": { "ability": "snowcloak", "nature": "timid", "points": { "spa": 32, "spe": 32, "hp": 2 }, "moves": ["blizzard", "moonblast", "snowscape", "auroraveil"], "items": ["lightclay", "icyrock", "focussash", "sitrusberry"] }
+    },
+    "ikazuno": {
+      "num": 10006, "name": "Ikazuno", "ja": "イカヅノ", "sprite": "volt", "types": ["bug", "electric"], "stats": [85, 130, 95, 55, 80, 105], "body": { "height": 1.2, "weight": 54 },
+      "usualTera": "electric",
+      "set": { "ability": "intimidate", "nature": "adamant", "points": { "atk": 32, "spe": 32, "hp": 2 }, "moves": ["wildcharge", "leechlife", "closecombat", "uturn"], "items": ["lifeorb", "sitrusberry", "magnet", "silverpowder"] },
+      "doubles": { "ability": "intimidate", "nature": "adamant", "points": { "atk": 32, "spe": 32, "hp": 2 }, "moves": ["wildcharge", "leechlife", "closecombat", "protect"], "items": ["sitrusberry", "lifeorb", "magnet", "silverpowder"] }
+    }
+  }
+}

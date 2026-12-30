@@ -1,23 +1,25 @@
+const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { dex } = require('../../src/champions/dex');
 const { checkTeam, toSimulatorTeam } = require('../../src/champions/team');
 const server = require('../../src/champions/team');
-const { TEAM } = require('./helpers');
+const { TEAM, begin, playOut, seededRandom } = require('./helpers');
 const data = require('../../src/champions/data.json');
+
+const url = (file) => pathToFileURL(path.join(__dirname, '../../client/src', file)).href;
 
 // The client is written as ES modules, which Jest doesn't load without a
 // transform, so its pure functions run in a plain Node.js process instead.
 function runInClient(code, input = null, file = 'champions.js') {
-  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils', file)).href;
   const script = `
     import { readFileSync } from 'node:fs';
-    import * as client from ${JSON.stringify(url)};
+    import * as client from ${JSON.stringify(url(`utils/${file}`))};
     const data = JSON.parse(readFileSync(${JSON.stringify(path.join(__dirname, '../../src/champions/data.json'))}));
     const input = JSON.parse(readFileSync(0));
     const run = (client, data, input) => { ${code} };
-    process.stdout.write(JSON.stringify(run(client, data, input)));`;
+    process.stdout.write(JSON.stringify(await run(client, data, input)));`;
   return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { input: JSON.stringify(input) }));
 }
 
@@ -47,8 +49,8 @@ test('the labels of the natures match what they do', () => {
 });
 
 test('the limits are the same on both sides', () => {
-  const limits = runInClient('return { size: client.TEAM_SIZE, pick: client.PICK_SIZE, points: client.MAX_POINTS, perStat: client.MAX_POINTS_PER_STAT };');
-  expect(limits).toEqual({ size: server.TEAM_SIZE, pick: server.PICK_SIZE, points: server.MAX_POINTS, perStat: server.MAX_POINTS_PER_STAT });
+  const limits = runInClient('return { size: client.TEAM_SIZE, points: client.MAX_POINTS, perStat: client.MAX_POINTS_PER_STAT };');
+  expect(limits).toEqual({ size: server.TEAM_SIZE, points: server.MAX_POINTS, perStat: server.MAX_POINTS_PER_STAT });
 });
 
 test('a team built by hand is accepted by the server', () => {
@@ -69,8 +71,7 @@ test('a stored team is repaired instead of being sent as it is', () => {
 });
 
 test('names are found however they are typed', () => {
-  const url = pathToFileURL(path.join(__dirname, '../../client/src/utils/ja.js')).href;
-  const code = `import { searchKey } from ${JSON.stringify(url)};
+  const code = `import { searchKey } from ${JSON.stringify(url('utils/ja.js'))};
     process.stdout.write(JSON.stringify(['ふらえって（えいえん）', 'ﾎﾟﾘｺﾞﾝZ', ' １０まんボルト '].map(searchKey)));`;
   const keys = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code]));
   expect(keys).toEqual(['フラエッテ(エイエン)', 'ポリゴンz', '10マンボルト']);
@@ -168,14 +169,191 @@ test('every bar of the music is full and can be played', () => {
   expect(faults).toEqual([]);
 });
 
+test('every place and occasion has a tune of its own, long enough not to tire', () => {
+  const { short, same, missing, tunes } = runInClient(`
+    const { STAGES } = client;
+    return Promise.all([import(input.tracks), import(input.tunes)]).then(([{ TRACKS }, { TUNES, tuneFor }]) => {
+      const seconds = ({ bars, tempo }) => (bars.length * 16 * 60) / tempo / 4;
+      const names = [...STAGES.map(({ id }) => id), 'challenge', 'decider'];
+      const melodies = names.map((name) => TRACKS[name].bars.map(({ melody }) => melody).join());
+      const wins = (player, opponent) => ({ player, opponent });
+      return {
+        short: names.filter((name) => seconds(TRACKS[name]) < 60),
+        same: melodies.length - new Set(melodies).size,
+        missing: TUNES.filter(({ id }) => !TRACKS[id]),
+        tunes: [
+          { stage: 'snow' }, { stage: 'snow', wins: wins(1, 0) }, { stage: 'snow', challenge: true }, { stage: 'snow', challenge: true, tight: true }, { stage: 'snow', wins: wins(1, 1), tight: true },
+        ].map(tuneFor),
+      };
+    });`, { tracks: url('audio/tracks.js'), tunes: url('audio/tunes.js') }, 'stages.js');
+  expect([short, same, missing]).toEqual([[], 0, []]);
+  expect(tunes).toEqual(['snow', 'snow', 'challenge', 'lastStand', 'decider']);
+});
+
 test('every cue that is drawn has a sound', () => {
   const { types, silent } = runInClient(`
     const kinds = ['hurt', 'faint', 'mega', 'switch', 'form', 'heal', 'raise', 'lower', 'guard', 'press', 'hurry'];
-    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'ailment', status: 'par' },
+    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'tera', element: 'fire' }, { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'ailment', status: 'par' },
       ...input.flatMap((element) => ['physical', 'special', 'status'].map((kind) => ({ kind, element, lands: true })))];
     const fine = (layer) => layer.from > 0 && layer.to > 0 && layer.time > 0 && layer.gain > 0 && layer.at >= 0;
     return { types: input.length, silent: cues.filter((cue) => { const layers = client.soundsFor(cue); return !layers.length || !layers.every(fine); }) };`,
   [...new Set(Object.values(data.moves).map(({ type }) => type))], '../audio/effects.js');
   expect(types).toBe(18);
   expect(silent).toEqual([]);
+});
+
+test('a match takes place where it was asked to, or somewhere new each time', () => {
+  const { ids, chosen, unknown, drawn } = runInClient(`
+    const ids = client.STAGES.map(({ id }) => id);
+    return { ids, chosen: ids.map((id) => client.drawStage(id, 'coastal')), unknown: client.stageImage('nowhere'),
+      drawn: ids.map((last) => [0, 0.5, 0.999].map((roll) => client.drawStage('random', last, () => roll))) };`, null, 'stages.js');
+  expect(chosen).toEqual(ids);
+  expect(unknown).toBe('/battle/coastal-arena.webp');
+  drawn.forEach((list, index) => { for (const id of list) { expect(ids).toContain(id); expect(id).not.toBe(ids[index]); } });
+  for (const id of ids) expect(fs.existsSync(path.join(__dirname, `../../client/public/battle/${id}-arena.webp`))).toBe(true);
+});
+
+test('a team survives being written out as text and read back', () => {
+  const result = runInClient(`
+    const teams = [input, [], input.slice(0, 3)];
+    const text = client.teamToText(data, input);
+    const broken = client.readTeamText(data, 'ガブリアス @ ただのいし\\n特性: さめはだ\\n技: じしん / おどる');
+    const odd = client.readTeamText(data, text.replace('ガブリアス', 'ｶﾞﾌﾞﾘｱｽ').replace(/技: [^\\n]+/, '技：じしん、ハイドロポンプ').replace(/努力値: [^\\n]+/, '努力値: 40-32-0-0-0-32').replaceAll('\\n', '\\r\\n'));
+    return { text, back: client.readTeamText(data, text), all: client.readTeamText(data, client.teamsToText(data, teams)), broken, odd, empty: client.readTeamText(data, ' \\n '),
+      wrong: client.readTeamText(data, 'ポリゴン2\\n技: トライアタック') };`, TEAM.map((member) => ({ ...member, points: Object.fromEntries(server.STATS.map((stat) => [stat, member.points[stat] ?? 0])) })), 'teamText.js');
+  expect(result.text.split('\n').slice(0, 5)).toEqual(['ガブリアス @ いのちのたま', '特性: さめはだ', '性格: ようき', '努力値: 2-32-0-0-0-32', '技: じしん / ドラゴンクロー / つるぎのまい / まもる']);
+  expect(checkTeam(result.back.teams[0].team).errors).toBeUndefined();
+  expect(result.back).toMatchObject({ changes: [], teams: [{ slot: null, team: TEAM.map(({ species, item, moves }) => ({ species, item, moves })) }] });
+  expect(result.all.teams.map(({ slot, team }) => [slot, team.length])).toEqual([[0, 6], [2, 3]]);
+  expect(result.broken.errors).toEqual([expect.stringContaining('ただのいし'), expect.stringContaining('おどる')]);
+  expect(result.odd.teams[0].team[0].moves).toEqual(['earthquake']);
+  expect(result.odd.changes).toEqual(['ガブリアスのハイドロポンプ', 'ガブリアスの努力値の一部']);
+  expect(result.empty.errors).toHaveLength(1);
+  expect(result.wrong.errors[0]).toContain('ポリゴン2');
+});
+
+test('the styles of a match are the same on both sides', () => {
+  const styles = runInClient('return client.STYLES;', null, 'styles.js');
+  expect(Object.fromEntries(styles.map(({ id, places, picks, min }) => [id, { places, picks, min }]))).toEqual(server.STYLES);
+});
+
+test('in double battles a Pokémon starts with what is usual there', () => {
+  const doubles = require('../../src/champions/data-doubles.json');
+  const got = runInClient('const next = client.withDoubles(data, input); return { set: next.species.incineroar?.set, before: data.species.incineroar?.set, same: next.species.incineroar?.moves.length === data.species.incineroar?.moves.length, known: next.rank.every((id) => next.species[id]), first: next.rank[0] };', doubles, 'styles.js');
+  expect(got).toMatchObject({ set: doubles.sets.incineroar, same: true, known: true });
+  expect(got.set).not.toEqual(got.before);
+  expect(doubles.rank).toContain(got.first);
+});
+
+test('a hit in a double battle is drawn where it lands', () => {
+  const event = (type, side, position, extra) => ({ type, side, position, text: '', ...extra });
+  const events = [
+    event('move', 'player', 1, { move: 'rockslide', targets: [{ side: 'opponent', position: 0 }, { side: 'opponent', position: 1 }] }),
+    event('miss', 'opponent', 0), event('damage', 'opponent', 1, { damage: 20, state: { opponent: { active: 0, actives: [0, 1], team: [{ hp: 100, maxHp: 100 }, { hp: 80, maxHp: 100 }] } } }),
+  ];
+  const cue = runInClient(`return client.cueFor(input, 0, () => ({ type: 'rock', category: 'physical', power: 75 }));`, events, 'cues.js');
+  expect(cue).toMatchObject({ kind: 'physical', side: 'player', position: 1, lands: true, targets: events[0].targets });
+});
+
+test('in a challenge those who came out can join the team, without breaking its rules', () => {
+  const last = playOut(begin(), seededRandom(7)).at(-1);
+  const seen = last.view.opponent.team.flatMap(({ seen: out }, index) => (out ? TEAM[index].species : []));
+  const got = runInClient(`
+    const beaten = client.beatenIn(data, input.last);
+    const team = input.team;
+    const same = beaten.map((member) => team.map((_, place) => client.canJoin(data, team, member, place)));
+    const other = { species: 'venusaur', item: team[0].item, ability: 'overgrow', nature: 'modest', points: {}, moves: ['gigadrain', 'sludgebomb', 'protect', 'synthesis'] };
+    return { beaten: beaten.map(({ species, item }) => [species, item]), same, joined: client.recruit(data, team, other, 1), kept: client.recruit(data, team, other, 0) };`, { last, team: TEAM }, 'challenge.js');
+  expect(got.beaten).toEqual(TEAM.filter(({ species }) => seen.includes(species)).map(({ species, item }) => [species, item]));
+  got.same.forEach((places, index) => expect(places.map((free, place) => free === (TEAM[place].species === got.beaten[index][0]))).toEqual(TEAM.map(() => true)));
+  expect(got.joined.map(({ species }) => species)).toEqual(TEAM.map(({ species }, place) => (place === 1 ? 'venusaur' : species)));
+  expect(new Set(got.joined.map(({ item }) => item)).size).toBe(6);
+  expect(got.kept[0].item).toBe(TEAM[0].item);
+  expect(checkTeam(got.joined).errors).toBeFalsy();
+});
+
+test('a series counts the wins and remembers only what really belongs to the opponent', () => {
+  const last = playOut(begin(), seededRandom(7)).at(-1);
+  const end = (winner, change = (member) => member) => ({ ...last, events: [], result: { ...last.result, winner }, view: { ...last.view, opponent: { ...last.view.opponent, team: last.view.opponent.team.map(change) } } });
+  const seen = last.view.opponent.team.flatMap(({ seen: out }, index) => (out ? [index] : []));
+  const hidden = (member) => ({ ...member, item: null, lostItem: null, ability: null, moves: [], tera: null });
+  const got = runInClient(`
+    const one = client.afterGame(client.newSeries(), input.won);
+    const two = client.afterGame(one, input.drawn);
+    const three = client.afterGame(two, input.lost);
+    const four = client.afterGame(three, input.lost);
+    return { one, two, three, four, counts: [one, two, three, four].map(client.countOf), winners: [one, two, three, four].map(client.seriesWinner), swapped: client.afterGame(client.newSeries(), input.swapped) };`,
+  { won: end('player'), drawn: end('draw', hidden), lost: end('opponent', hidden), swapped: end('player', (member) => ({ ...hidden(member), item: 'pokeball', ability: 'wonderguard', moves: ['splash'] })) }, 'series.js');
+  expect(got.counts).toEqual(['1勝0敗', '1勝0敗', '1勝1敗', '1勝2敗']);
+  expect(got.winners).toEqual([null, null, null, 'opponent']);
+  expect(got.one.team.map(({ species }) => species)).toEqual(TEAM.map(({ species }) => species));
+  expect(Object.keys(got.one.known).map(Number)).toEqual(seen);
+  for (const index of seen) {
+    const { item, ability, moves } = got.one.known[index];
+    expect([null, TEAM[index].item]).toContain(item);
+    expect([null, TEAM[index].ability]).toContain(ability);
+    expect(TEAM[index].moves).toEqual(expect.arrayContaining(moves));
+    // An item, ability or move that came from somewhere else during the match isn't part of the set.
+    expect(got.swapped.known[index]).toEqual({ item: null, ability: null, moves: [], tera: null });
+  }
+  expect(seen.some((index) => got.one.known[index].moves.length > 0)).toBe(true);
+  // What one game showed isn't lost when the next one shows less.
+  expect(got.four.known).toEqual(got.one.known);
+
+  // An item and an ability can be shown in the middle of a game and be gone by its end. Moves under
+  // another name, and a Pokémon that only seemed to come out, are put right once a disguise breaks.
+  const [place] = seen;
+  const other = TEAM.findIndex((_, index) => !seen.includes(index));
+  const team = TEAM.map((set, index) => (index === place ? { ...set, tera: 'fire' } : set));
+  const battleId = Buffer.from(JSON.stringify({ opponent: team })).toString('base64url');
+  const at = (change) => end('player', (member, index) => ({ ...hidden(member), ...change(index) })).view;
+  const over = at((index) => index === place && { tera: 'fire' });
+  const later = runInClient(`
+    const during = client.watchGame(client.newSeries(), input.turn);
+    return { during, after: client.afterGame(during, input.over) };`, {
+    turn: { battleId, view: over, events: [{ state: at((index) => ({ [place]: { item: TEAM[place].item, ability: TEAM[place].ability, moves: TEAM[place].moves }, [other]: { seen: true, moves: TEAM[other].moves } }[index])) }, { state: null }] },
+    over: { battleId, view: over, events: [], result: { winner: 'player' } },
+  }, 'series.js');
+  expect(later.during.known).toEqual({});
+  expect(later.after.known[place]).toEqual({ item: TEAM[place].item, ability: TEAM[place].ability, moves: [], tera: 'fire' });
+  expect(later.after.known[other]).toBeUndefined();
+  expect(later.after.shown).toBeUndefined();
+});
+
+test('test games are added up for the team, its members and the opponents', () => {
+  const game = (winner, picks, opponents) => ({ winner, picks, opponents });
+  const games = [game('player', [0, 1, 2], ['gengar']), game('opponent', [0, 1, 3], ['gengar', 'snorlax']), game('opponent', [0, 2, 3], ['gengar']), game('draw', [0, 1, 2], [])];
+  const got = runInClient('return client.summarize(input, 4);', games, 'trials.js');
+  expect(got).toMatchObject({ games: 4, wins: 1, share: 0.25, hard: [{ species: 'gengar', met: 3, lost: 2 }] });
+  expect(got.members.map(({ picked, wins }) => [picked, wins])).toEqual([[4, 1], [3, 1], [3, 1], [2, 0]]);
+  expect(got.low).toBeLessThan(0.25);
+  expect(got.high).toBeGreaterThan(0.25);
+});
+
+test('the type chart of the client is the one of the battle', () => {
+  const { typeMultiplier } = require('../../src/champions/matchup');
+  const chart = runInClient('return client.TYPES.map((attack) => [attack, client.TYPES.map((type) => client.multiplier(attack, [type]))]);', null, 'typeChart.js');
+  expect(chart).toHaveLength(18);
+  const types = chart.map(([type]) => type);
+  const title = (type) => type[0].toUpperCase() + type.slice(1);
+  for (const [attack, values] of chart) expect([attack, values]).toEqual([attack, types.map((type) => typeMultiplier(title(attack), [title(type)]))]);
+});
+
+test('the Pokémon used most are the ones of the ranking', () => {
+  const { RANKING } = require('../../src/champions/usage');
+  expect(data.usage).toEqual(RANKING.slice(0, 60).map(({ species }) => species));
+  expect(data.usage.every((id) => data.species[id])).toBe(true);
+});
+
+test('the diagnosis counts abilities, and the speed line puts the team in its place', () => {
+  const got = runInClient('return { found: client.diagnose(data, input), line: client.speedLine(data, input, { count: 60 }), wind: client.speedLine(data, input, { count: 1, tailwind: true }) };', TEAM, 'diagnosis.js');
+  const of = (type) => got.found.defence.find((entry) => entry.type === type);
+  // Snorlax with あついしぼう takes half from ice, Lucario and Milotic resist it by type.
+  expect(of('ice')).toMatchObject({ weak: 1, strong: 3 });
+  expect(of('ground')).toMatchObject({ weak: 2 });
+  expect(got.found.quick).toEqual([{ ja: 'ルカリオ', move: 'しんそく' }]);
+  expect(got.line.map(({ speed }) => speed)).toEqual([...got.line.map(({ speed }) => speed)].sort((a, b) => b - a));
+  const [chomp, windy] = [got.line, got.wind].map((line) => line.find(({ own, id }) => own && id === 'garchomp').speed);
+  expect(chomp).toBe(169);
+  expect(windy).toBe(338);
 });

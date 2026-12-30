@@ -1,5 +1,8 @@
-import { PICK_SIZE } from '../utils/champions';
+import CopyButton from './CopyButton';
+import { describeDay } from '../utils/daily';
 import { difficultyJa } from '../utils/difficulty';
+import { countOf, seriesWinner } from '../utils/series';
+import { styleOf } from '../utils/styles';
 
 const RESULTS = {
   player: { title: '勝利！', style: 'win' },
@@ -15,23 +18,34 @@ const REASONS = {
 
 const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length;
 
-export default function ResultScreen({ match, onRematch, onReturnToSetup, busy }) {
+export default function ResultScreen({ match, shared = false, daily = null, days = {}, series = null, onNextGame, onRematch, onWatch, onReturnToSetup, busy }) {
   const { result, view, difficulty } = match;
-  const outcome = RESULTS[result.winner];
+  const { picks } = styleOf(match.style);
+  const outcome = shared && result.winner !== 'draw' ? { title: `${result.winner === 'player' ? '1人目' : '2人目'}の勝ち！`, style: 'win' } : RESULTS[result.winner];
+
+  const goesOn = series && !seriesWinner(series);
 
   return (
     <main className="result-screen">
       <h2 className={outcome.style}>{outcome.title}</h2>
-      {REASONS[result.reason] && <p>{REASONS[result.reason]}</p>}
+      {series && <p className="series-count">{seriesWinner(series) ? `二本先取は${countOf(series)}で${seriesWinner(series) === 'player' ? '勝ち！' : '負け。'}` : `二本先取 ${countOf(series)}。先に2勝した方の勝ち。`}</p>}
+      {REASONS[result.reason] && <p>{shared ? '相手がギブアップしました。' : REASONS[result.reason]}</p>}
       <div className="result-stats">
-        <p>CPUの強さ <strong>{difficultyJa(difficulty)}</strong></p>
+        <p>{shared ? '遊び方' : 'CPUの強さ'} <strong>{shared ? '二人で' : difficultyJa(difficulty)}</strong></p>
         <p>ターン数 <strong>{view.turn}</strong></p>
-        <p>自分の残り <strong>{PICK_SIZE - faintedCount(view.player)} 匹</strong></p>
-        <p>相手の残り <strong>{PICK_SIZE - faintedCount(view.opponent)} 匹</strong></p>
+        <p>{shared ? '1人目' : '自分'}の残り <strong>{picks - faintedCount(view.player)} 匹</strong></p>
+        <p>{shared ? '2人目' : '相手'}の残り <strong>{picks - faintedCount(view.opponent)} 匹</strong></p>
       </div>
-      <button type="button" className="play-again-btn" disabled={busy} onClick={onRematch}>
-        {busy ? '対戦を準備中…' : '同じチームでもう一度'}
+      {daily && days[daily] && (
+        <div className="result-daily">
+          <p>今日の一戦の記録：{describeDay(daily, days[daily], days).split('\n')[0].replace('今日の一戦 ', '')}</p>
+          <CopyButton read={() => describeDay(daily, days[daily], days)}>結果をコピー</CopyButton>
+        </div>
+      )}
+      <button type="button" className="play-again-btn" disabled={busy} onClick={goesOn ? onNextGame : onRematch}>
+        {busy ? '対戦を準備中…' : goesOn ? '次の試合へ' : '同じチームでもう一度'}
       </button>
+      <button type="button" className="result-return" disabled={busy} onClick={onWatch}>この対戦を見返す</button>
       <button type="button" className="result-return" disabled={busy} onClick={onReturnToSetup}>
         チーム編成に戻る
       </button>

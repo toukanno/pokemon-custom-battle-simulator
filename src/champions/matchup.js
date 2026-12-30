@@ -3,9 +3,10 @@ const { dex } = require('./dex');
 const title = (type) => type[0].toUpperCase() + type.slice(1);
 
 // Abilities that turn Normal moves into another type.
-const CHANGES_NORMAL = { pixilate: 'fairy', aerilate: 'flying', refrigerate: 'ice', dragonize: 'dragon' };
+const CHANGES_NORMAL = { galvanize: 'electric', pixilate: 'fairy', aerilate: 'flying', refrigerate: 'ice', dragonize: 'dragon' };
 const WEATHER_TYPES = { sunnyday: 'fire', raindance: 'water', sandstorm: 'rock', snowscape: 'ice' };
 const TERRAIN_TYPES = { electricterrain: 'electric', grassyterrain: 'grass', mistyterrain: 'fairy', psychicterrain: 'psychic' };
+const MASK_TYPES = { ogerponwellspring: 'water', ogerponhearthflame: 'fire', ogerponcornerstone: 'rock' };
 const RAGING_BULL_TYPES = { taurospaldeacombat: 'fighting', taurospaldeablaze: 'fire', taurospaldeaaqua: 'water' };
 
 function typeMultiplier(moveType, defenderTypes) {
@@ -31,7 +32,13 @@ function typeOf(moveId, attacker, state) {
   if (moveId === 'terrainpulse') return (isGrounded(attacker, state) && state.fields.map(({ id }) => TERRAIN_TYPES[id]).find(Boolean)) || 'normal';
   if (moveId === 'ragingbull') return RAGING_BULL_TYPES[attacker.species] ?? 'normal';
   if (moveId === 'aurawheel') return attacker.species === 'morpekohangry' ? 'dark' : 'electric';
+  if (moveId === 'terablast') return attacker.tera ?? 'normal';
+  if (moveId === 'terastarstorm') return attacker.species === 'terapagosstellar' ? 'stellar' : 'normal';
+  if (moveId === 'ivycudgel') return MASK_TYPES[attacker.species.replace(/tera$/, '')] ?? 'grass';
+  if (moveId === 'revelationdance') return attacker.types[0] ?? 'normal';
+  if (moveId === 'hiddenpower') return 'dark';
   if (moveId === 'struggle' || !move.exists) return 'normal';
+  if (attacker.ability === 'normalize' && move.category !== 'Status') return 'normal';
   if (attacker.ability === 'liquidvoice' && move.flags.sound) return 'water';
   const type = move.type.toLowerCase();
   return type === 'normal' && move.category !== 'Status' ? CHANGES_NORMAL[attacker.ability] ?? type : type;
@@ -49,9 +56,10 @@ function effectivenessOf(moveId, attacker, defender, state) {
   if (moveId === 'struggle') return 1;
   const type = title(typeOf(moveId, attacker, state));
   let types = defender.types.map(title);
-  if (attacker.ability === 'scrappy' && ['Normal', 'Fighting'].includes(type)) types = types.filter((entry) => entry !== 'Ghost');
+  if (['scrappy', 'mindseye'].includes(attacker.ability) && ['Normal', 'Fighting'].includes(type)) types = types.filter((entry) => entry !== 'Ghost');
   if (type === 'Ground' && isPulledDown(defender, state)) types = types.filter((entry) => entry !== 'Flying');
-  let result = typeMultiplier(type, types);
+  if (moveId === 'thousandarrows' && types.includes('Flying')) return 1;
+  let result = type === 'Stellar' ? (defender.tera ? 2 : 1) : typeMultiplier(type, types);
   if (moveId === 'freezedry' && types.includes('Water')) result *= 4;
   if (moveId === 'flyingpress') result *= typeMultiplier('Flying', types);
   if (move.ohko || move.damage || move.damageCallback) return result === 0 ? 0 : 1;
@@ -63,15 +71,23 @@ const IMMUNE = {
   dryskin: 'water', voltabsorb: 'electric', lightningrod: 'electric', motordrive: 'electric', sapsipper: 'grass',
 };
 
+/** Abilities that let only super effective moves through. */
+const ONLY_WEAKNESSES = new Set(['wonderguard', 'mysticpower']);
+
+// Abilities, and moves, that the defender's ability can't get in the way of.
+const IGNORES_ABILITY = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
+const ignoresAbility = (attacker, move) => IGNORES_ABILITY.has(attacker.ability) || Boolean(move.ignoreAbility);
+
 /** Whether an ability or item of the defender ({ ability, item }, null if unknown) lets the move do nothing. */
 function isBlocked(moveId, attacker, defender, state) {
   const move = dex.moves.get(moveId);
   const type = typeOf(moveId, attacker, state);
-  const ability = attacker.ability === 'moldbreaker' ? null : defender.ability;
+  const ability = ignoresAbility(attacker, move) ? null : defender.ability;
   const grounded = isPulledDown(defender, state);
   if (type === 'ground' && grounded && ['levitate', 'eelevate'].includes(ability)) return false;
   if (type === 'ground' && !grounded && defender.item === 'airballoon') return true;
+  if (ONLY_WEAKNESSES.has(ability) && moveId !== 'struggle' && (effectivenessOf(moveId, attacker, defender, state) ?? 2) <= 1) return true;
   return IMMUNE[ability] === type || (ability === 'soundproof' && Boolean(move.flags.sound)) || (ability === 'bulletproof' && Boolean(move.flags.bullet));
 }
 
-module.exports = { isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };
+module.exports = { IMMUNE, ONLY_WEAKNESSES, ignoresAbility, isBlocked, typeMultiplier, CHANGES_NORMAL, isGrounded, typeOf, weatherOf, effectivenessOf };

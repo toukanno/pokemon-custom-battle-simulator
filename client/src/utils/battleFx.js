@@ -1,3 +1,4 @@
+import { pace } from './pace.js';
 /**
  * Draws the moves on a canvas over the arena. Every effect is made of simple
  * shapes in code; there are no images. A few kinds of layer do all the work:
@@ -64,10 +65,12 @@ export default class BattleFx {
       this.canvas.height = Math.round(box.height * ratio);
     }
     this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.spots = Object.fromEntries(['player', 'opponent'].map((side) => {
-      const model = this.canvas.parentElement.querySelector(`.arena-combatant.${side} .arena-model`)?.getBoundingClientRect();
-      if (!model) return [side, { x: box.width * (side === 'player' ? 0.25 : 0.71), y: box.height * 0.5, size: box.width * 0.25, floor: box.height * 0.6 }];
-      return [side, { x: model.left - box.left + model.width / 2, y: model.top - box.top + model.height * 0.56, size: model.width, floor: model.bottom - box.top - model.height * 0.06 }];
+    // One for each side, and in a double battle one for each place of it.
+    this.spots = Object.fromEntries(['player', 'opponent', 'player0', 'player1', 'opponent0', 'opponent1'].map((spot) => {
+      const [, side, place = 0] = /^(\D+)(\d)?$/.exec(spot);
+      const model = this.canvas.parentElement.querySelector(`.arena-combatant.${side}.place-${place} .arena-model`)?.getBoundingClientRect();
+      if (!model) return [spot, { x: box.width * (side === 'player' ? 0.25 : 0.71), y: box.height * 0.5, size: box.width * 0.25, floor: box.height * 0.6 }];
+      return [spot, { x: model.left - box.left + model.width / 2, y: model.top - box.top + model.height * 0.56, size: model.width, floor: model.bottom - box.top - model.height * 0.06 }];
     }));
   }
 
@@ -79,8 +82,10 @@ export default class BattleFx {
 
   tick(now) {
     const { context: ctx } = this;
-    // After a pause, such as a hidden tab, carry on instead of jumping ahead.
-    const step = Math.min(40, now - this.previous) / 1000;
+    // Slow frames still take their real time, so the effects keep up with the
+    // turn. After a pause, such as a hidden tab, carry on instead of jumping.
+    const gap = now - this.previous;
+    const step = ((gap > 1000 ? 16 : gap) / 1000) * pace.current;
     this.previous = now;
     ctx.clearRect(0, 0, this.width, this.height);
 
@@ -97,8 +102,9 @@ export default class BattleFx {
       particle.age += step;
       if (particle.age >= particle.life) return false;
       if (particle.age < 0) return true;
-      particle.vx *= 1 - particle.drag * step;
-      particle.vy = particle.vy * (1 - particle.drag * step) + particle.gravity * step;
+      const kept = Math.max(0, 1 - particle.drag * step);
+      particle.vx *= kept;
+      particle.vy = particle.vy * kept + particle.gravity * step;
       particle.x += particle.vx * step;
       particle.y += particle.vy * step;
       particle.angle += particle.spin * step;
@@ -125,7 +131,7 @@ export default class BattleFx {
       this.timers.delete(timer);
       task();
       this.start();
-    }, ms);
+    }, ms / pace.current);
     this.timers.add(timer);
   }
 
@@ -271,6 +277,7 @@ export default class BattleFx {
 
   /** Dims the scene, so that what is bright stands out. */
   dim(time, alpha = 0.45, color = '#08101c') {
+    if (this.dimmed) return;
     this.layer(time, (ctx, t) => {
       ctx.globalAlpha = alpha * Math.min(1, t * 6, (1 - t) * 4);
       ctx.fillStyle = color;
@@ -411,7 +418,14 @@ export default class BattleFx {
     if (!cue?.kind) return;
     this.measure();
     if (!this.width) return;
-    this[cue.kind]?.(cue);
+    const spotOf = (side, position) => (position === undefined ? side : `${side}${position}`);
+    const side = spotOf(cue.side, cue.position);
+    // A move that hits several is drawn on each of them.
+    (cue.targets ?? [{ side: cue.target }]).forEach((target, i) => {
+      this.dimmed = i > 0;
+      this[cue.kind]?.({ ...cue, side, target: spotOf(target.side, target.position) });
+    });
+    this.dimmed = false;
     this.start();
   }
 
@@ -620,10 +634,10 @@ export default class BattleFx {
     this.burst(spot.x, spot.floor ?? spot.y, element, 22 * scale, { speed: 300, size: 11, up: 260 });
   }
 
-  physical({ target, element, lands, big, time }) {
+  physical({ side, target, element, lands, big, time }) {
     const spot = this.spots[target];
     const { colors } = ELEMENTS[element];
-    const from = this.spots[target === 'player' ? 'opponent' : 'player'];
+    const from = this.spots[side];
     const scale = big ? 1.4 : 1;
     this.dim(time, big ? 0.6 : 0.38);
     this.gather(from, element, 240);
@@ -740,6 +754,51 @@ export default class BattleFx {
         const angle = rand(0, TAU);
         const speed = rand(120, 520) * this.unit;
         this.emit({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 1.8, life: rand(0.5, 0.95), size: rand(5, 11) * this.unit, color: pick(RAINBOW), shape: 'twinkle', glow: true, spin: rand(-4, 4) });
+      }
+    });
+  }
+
+  /** Splinters of crystal close around a Pokémon until they burst, in the colours of its new type. */
+  tera({ side, element }) {
+    const { x, y, floor, size } = this.spots[side];
+    const colors = element === 'stellar' ? RAINBOW : (ELEMENTS[element] ?? ELEMENTS.normal).colors.slice(1);
+    this.dim(1650, 0.6, '#0b1526');
+    const shards = Array.from({ length: 14 }, (_, i) => ({
+      angle: (i / 14) * TAU + rand(-0.12, 0.12), reach: rand(0.55, 0.85), width: rand(0.09, 0.17), height: rand(0.34, 0.6), color: colors[i % colors.length], delay: rand(0, 0.35),
+    }));
+    this.layer(920, (ctx, t) => {
+      for (const { angle, reach, width, height, color, delay } of shards) {
+        const at = easeOut(Math.max(0, Math.min(1, (t - delay) / (0.85 - delay))));
+        if (at === 0) continue;
+        ctx.save();
+        ctx.translate(x + Math.cos(angle) * size * lerp(1.5, reach * 0.62, at), y + Math.sin(angle) * size * lerp(1.2, reach * 0.55, at));
+        ctx.rotate(angle + Math.PI / 2 + (1 - at) * 2.4);
+        const [w, h] = [size * width, size * height * lerp(0.4, 1, at)];
+        ctx.globalAlpha = Math.min(1, at * 1.6) * 0.92;
+        for (const [half, shade] of [[-1, color], [1, '#ffffff']]) {
+          ctx.fillStyle = shade;
+          if (half === 1) ctx.globalAlpha *= 0.62;
+          ctx.beginPath();
+          ctx.moveTo(0, -h / 2);
+          ctx.lineTo((half * w) / 2, -h * 0.1);
+          ctx.lineTo(0, h / 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    });
+    this.glow(x, y, colors[0], { radius: 200, time: 1000, alpha: 0.85, swell: true });
+    this.later(900, () => {
+      this.flash('#f2fbff', 0.42);
+      this.shake(2);
+      this.glow(x, y, '#ffffff', { radius: 250, time: 520 });
+      this.rays(x, y, colors[0], { count: 18, length: 320, time: 560, width: 13 });
+      for (let i = 0; i < 3; i += 1) this.ring(x, floor, colors[i % colors.length], { to: 1.5 + i * 0.35, flat: 0.32, delay: i * 80, time: 600, width: 9 });
+      for (let i = 0; i < 54 * this.density(); i += 1) {
+        const angle = rand(0, TAU);
+        const speed = rand(160, 560) * this.unit;
+        this.emit({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 80 * this.unit, gravity: 520, drag: 1.2, life: rand(0.5, 1), size: rand(5, 12) * this.unit, color: pick([...colors, '#ffffff']), shape: 'shard', spin: rand(-8, 8) });
       }
     });
   }

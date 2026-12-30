@@ -158,3 +158,17 @@ test('trapping is listed until the other Pokémon leaves', () => {
   log.read(['|switch|p1a: 0|Gholdengo, L50|162/162']);
   expect(opponent(log).effects.map(({ id }) => id)).toEqual(['gastroacid']);
 });
+
+test('stats that change together are told in one line', () => {
+  const { log } = read('|switch|p2a: 0|Garchomp, L50|100/100', '|move|p1a: 0|Tickle|p2a: 0', '|-unboost|p2a: 0|atk|1', '|-unboost|p2a: 0|def|1', '|move|p1a: 0|Screech|p2a: 0', '|-unboost|p2a: 0|def|2');
+  const lines = log.events.filter(({ type }) => type === 'stat');
+  expect(lines.map(({ text }) => text)).toEqual([expect.stringContaining('攻撃と防御が下がった！'), expect.stringContaining('防御がぐーんと下がった！')]);
+  expect(lines[0].state.opponent.team[0].boosts).toEqual({ atk: -1, def: -1 });
+});
+
+test('the colour of the opponent’s HP is the simulator’s, not worked out from a rounded percentage', () => {
+  const { log } = read('|switch|p2a: 0|Garchomp, L50|100/100', '|-damage|p2a: 0|50/100g');
+  expect(opponent(log)).toMatchObject({ hp: 50, level: 'high' });
+  log.read(['|-damage|p2a: 0|50/100y']);
+  expect(opponent(log)).toMatchObject({ hp: 50, maxHp: 100, level: 'mid' });
+});

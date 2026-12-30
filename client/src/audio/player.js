@@ -1,5 +1,6 @@
 import { soundsFor } from './effects.js';
 import { TRACKS, frequency, notesAt } from './tracks.js';
+import { AUTO_TUNE, isTune } from './tunes.js';
 
 /**
  * Plays the music and the effects with the Web Audio API. There are no sound
@@ -10,13 +11,21 @@ import { TRACKS, frequency, notesAt } from './tracks.js';
 const AHEAD = 0.18; // seconds that are planned in advance, so a busy page doesn't stutter
 const FADE = 0.5;
 const SETTINGS = 'champions-sound';
-const DEFAULTS = { muted: false, music: 0.5, effects: 0.6 };
+const DEFAULTS = { muted: false, music: 0.7, effects: 0.6, tune: AUTO_TUNE };
+
+const DRUMS = {
+  kick: [{ wave: 'sine', from: 150, to: 42, time: 0.16, gain: 0.6 }],
+  snare: [{ wave: 'noise', from: 2400, to: 1500, time: 0.13, gain: 0.32 }, { wave: 'triangle', from: 230, to: 150, time: 0.08, gain: 0.2 }],
+  tom: [{ wave: 'sine', from: 210, to: 95, time: 0.2, gain: 0.34 }, { wave: 'noise', from: 900, to: 500, time: 0.05, gain: 0.08 }],
+  hat: [{ wave: 'noise', from: 8200, to: 7800, time: 0.04, gain: 0.12 }],
+  crash: [{ wave: 'noise', from: 6800, to: 4800, time: 0.9, gain: 0.16 }],
+};
 
 function readSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS));
     const level = (value, fallback) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback);
-    return { muted: saved?.muted === true, music: level(saved?.music, DEFAULTS.music), effects: level(saved?.effects, DEFAULTS.effects) };
+    return { muted: saved?.muted === true, music: level(saved?.music, DEFAULTS.music), effects: level(saved?.effects, DEFAULTS.effects), tune: isTune(saved?.tune) ? saved.tune : DEFAULTS.tune };
   } catch {
     return DEFAULTS;
   }
@@ -26,7 +35,8 @@ export default class SoundPlayer {
   constructor() {
     this.settings = readSettings();
     this.context = null;
-    this.wanted = null;
+    this.scene = null;
+    this.sample = null;
     this.song = null;
     this.timer = null;
   }
@@ -98,9 +108,25 @@ export default class SoundPlayer {
     if (this.context?.state === 'running') this.context.suspend()?.catch?.(() => {});
   }
 
-  /** Changes to another track. `null` is silence. */
-  play(name) {
-    this.wanted = name;
+  /** Changes to another track. In a battle, the tune that was chosen goes before it. */
+  play(name, inBattle = false) {
+    this.scene = { name, inBattle };
+    this.refresh();
+  }
+
+  /** Lets a tune be heard outside a battle, until it is called with `null`. */
+  listen(tune) {
+    this.sample = tune;
+    this.refresh();
+  }
+
+  get wanted() {
+    const { scene, sample, settings: { tune } } = this;
+    if (scene?.inBattle) return tune === AUTO_TUNE ? scene.name : tune;
+    return sample ?? scene?.name ?? null;
+  }
+
+  refresh() {
     if (this.context && this.timer !== null) this.follow();
   }
 
@@ -114,6 +140,7 @@ export default class SoundPlayer {
       }
       if (this.wanted) {
         const gain = context.createGain();
+        gain.gain.value = TRACKS[this.wanted].level;
         gain.connect(this.musicLevel);
         gain.connect(this.echo);
         this.song = { name: this.wanted, track: TRACKS[this.wanted], step: 0, at: now + (song ? FADE / 2 : 0.06), gain };
@@ -136,31 +163,47 @@ export default class SoundPlayer {
     }
   }
 
-  playNote({ track, gain }, { part, note, length }, at, step) {
+  playNote({ gain }, { part, note, length, voice }, at, step) {
     const time = (length ?? 1) * step;
-    if (part === 'melody') {
-      if (track.voice === 'soft') {
-        this.tone(gain, 'triangle', note, at, time, 0.3, { attack: 0.03, cutoff: 2600 });
-      } else if (track.voice === 'pluck') {
-        this.tone(gain, 'triangle', note, at, Math.min(time, 0.35), 0.34, { pluck: true, cutoff: 3400 });
-      } else {
-        this.tone(gain, 'square', note, at, time * 0.94, 0.14, { cutoff: 3600 });
-        this.tone(gain, 'sawtooth', note, at, time * 0.94, 0.08, { cutoff: 3000, detune: 9 });
-      }
-    } else if (part === 'bass') {
+    if (part === 'melody') this.sing(gain, voice, note, at, time, 1);
+    else if (part === 'harmony') this.sing(gain, voice, note, at, time, 0.45);
+    else if (part === 'bass') {
       this.tone(gain, 'triangle', note, at, time * 0.9, 0.42, {});
       this.tone(gain, 'square', note + 12, at, time * 0.8, 0.07, { cutoff: 900 });
     } else if (part === 'arpeggio') {
-      this.tone(gain, track.voice === 'lead' ? 'square' : 'triangle', note, at, Math.min(0.24, time * 1.4), track.voice === 'lead' ? 0.045 : 0.1, { pluck: true, cutoff: 2400 });
+      const bright = ['lead', 'synth', 'brass'].includes(voice);
+      this.tone(gain, bright ? 'square' : 'triangle', note, at, Math.min(0.24, time * 1.4), bright ? 0.045 : 0.1, { pluck: true, cutoff: 2400 });
     } else if (part === 'pad') {
       this.tone(gain, 'sawtooth', note, at, time * 0.98, 0.035, { attack: 0.12, cutoff: 900 });
-    } else if (part === 'kick') {
-      this.sound(gain, { wave: 'sine', from: 150, to: 42, time: 0.16, gain: 0.6 }, at);
-    } else if (part === 'snare') {
-      this.sound(gain, { wave: 'noise', from: 2400, to: 1500, time: 0.13, gain: 0.32 }, at);
-      this.sound(gain, { wave: 'triangle', from: 230, to: 150, time: 0.08, gain: 0.2 }, at);
-    } else if (part === 'hat') {
-      this.sound(gain, { wave: 'noise', from: 8200, to: 7800, time: 0.04, gain: 0.12 }, at);
+    } else for (const layer of DRUMS[part]) this.sound(gain, layer, at);
+  }
+
+  /** One note of the melody in one of the voices. */
+  sing(gain, voice, note, at, time, level) {
+    if (voice === 'soft') {
+      this.tone(gain, 'triangle', note, at, time, 0.3 * level, { attack: 0.03, cutoff: 2600 });
+    } else if (voice === 'pluck') {
+      this.tone(gain, 'triangle', note, at, Math.min(time, 0.35), 0.34 * level, { pluck: true, cutoff: 3400 });
+    } else if (voice === 'koto') {
+      this.tone(gain, 'triangle', note, at, Math.max(time, 0.45), 0.32 * level, { attack: 0.004, pluck: true });
+      this.tone(gain, 'sawtooth', note, at, Math.max(time * 0.8, 0.3), 0.1 * level, { attack: 0.004, pluck: true, cutoff: 4200, detune: 5 });
+    } else if (voice === 'bell') {
+      this.tone(gain, 'sine', note, at, Math.max(time * 1.2, 0.7), 0.3 * level, { attack: 0.004, pluck: true });
+      this.tone(gain, 'sine', note + 19, at, 0.35, 0.09 * level, { attack: 0.004, pluck: true });
+      this.tone(gain, 'triangle', note, at, time * 0.9, 0.09 * level, { attack: 0.02, cutoff: 2800 });
+    } else if (voice === 'flute') {
+      this.tone(gain, 'sine', note, at, time * 0.96, 0.26 * level, { attack: 0.05 });
+      this.tone(gain, 'triangle', note, at, time * 0.96, 0.12 * level, { attack: 0.04, cutoff: 3000, detune: 6 });
+    } else if (voice === 'brass') {
+      this.tone(gain, 'sawtooth', note, at, time * 0.92, 0.15 * level, { attack: 0.025, cutoff: 2200 });
+      this.tone(gain, 'sawtooth', note, at, time * 0.92, 0.12 * level, { attack: 0.04, cutoff: 1600, detune: -11 });
+    } else if (voice === 'synth') {
+      this.tone(gain, 'sawtooth', note, at, time * 0.97, 0.12 * level, { attack: 0.012, cutoff: 3200, detune: 10 });
+      this.tone(gain, 'sawtooth', note, at, time * 0.97, 0.12 * level, { attack: 0.012, cutoff: 3200, detune: -10 });
+      this.tone(gain, 'triangle', note - 12, at, time * 0.9, 0.08 * level, {});
+    } else {
+      this.tone(gain, 'square', note, at, time * 0.94, 0.14 * level, { cutoff: 3600 });
+      this.tone(gain, 'sawtooth', note, at, time * 0.94, 0.08 * level, { cutoff: 3000, detune: 9 });
     }
   }
 

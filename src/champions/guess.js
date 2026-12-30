@@ -1,5 +1,5 @@
 const { Pokemon } = require('@pkmn/sim');
-const data = require('./data.json');
+const { all: data } = require('./catalog');
 const { dex } = require('./dex');
 const { toSimulatorTeam, shuffle, PICK_SIZE, STATS } = require('./team');
 
@@ -20,10 +20,10 @@ const { toSimulatorTeam, shuffle, PICK_SIZE, STATS } = require('./team');
 const other = (sideId) => (sideId === 'p1' ? 'p2' : 'p1');
 const megaStoneOf = (speciesId) => Object.keys(data.items).find((id) => data.items[id].mega?.[speciesId]);
 
-/** The usual set of a species as the simulator wants it, under the name of its place in the team. */
-function usualSet(speciesId, index, item) {
+/** The usual set of a species as the simulator wants it, under the name of its place in the team. `own` is what can be seen of an original. */
+function usualSet(speciesId, index, item, own) {
   const { items, ...set } = data.species[speciesId].set;
-  const [entry] = toSimulatorTeam([{ species: speciesId, item, ...structuredClone(set) }]);
+  const [entry] = toSimulatorTeam([{ species: speciesId, item, tera: data.tera[speciesId], ...structuredClone(set), ...own }]);
   return { ...entry, name: String(index) };
 }
 
@@ -60,6 +60,11 @@ function fillIn(pokemon, seen, taken, megaOpen, random) {
     pokemon.canMegaEvo = megaOpen ? battle.actions.canMegaEvo(pokemon) : false;
   }
   if (pokemon.item) taken.add(pokemon.item);
+  // Its Tera type stays hidden until it is used.
+  if (!pokemon.terastallized) {
+    pokemon.teraType = dex.types.get(data.tera[speciesId]).name;
+    if (pokemon.canTerastallize) pokemon.canTerastallize = pokemon.teraType;
+  }
   // A transformed Pokémon shows the moves and stats it copied; leave those as they are.
   if (pokemon.transformed) return;
 
@@ -148,7 +153,7 @@ function imagine(table, sideId, random) {
     const speciesId = view.team[index].species;
     const item = guessItem(speciesId, taken, megaOpen, random);
     if (item) taken.add(item);
-    const guess = new Pokemon(usualSet(speciesId, index, item), side);
+    const guess = new Pokemon(usualSet(speciesId, index, item, view.team[index].own), side);
     guess.position = pokemon.position;
     side.pokemon[place] = guess;
   }

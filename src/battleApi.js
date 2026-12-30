@@ -1,11 +1,27 @@
-const { startMatch, playTurn, MatchError } = require('./champions/match');
-const { createRandomTeam } = require('./champions/team');
+const { startMatch, playTurn, reviewMatch, MatchError } = require('./champions/match');
+const { advise } = require('./champions/advise');
+const { startDaily } = require('./champions/daily');
+const { startShared, playShared } = require('./champions/shared');
+const { playTrials } = require('./champions/trial');
+const { DEFAULT_POOL, areKinds, isPool } = require('./champions/catalog');
+const { DEFAULT_STYLE, createRandomTeam, isStyle } = require('./champions/team');
 
 const ROUTES = {
   'GET /api/health': () => ({ ok: true }),
-  'POST /api/champions/random-team': () => ({ team: createRandomTeam() }),
-  'POST /api/champions/start': startMatch,
+  'POST /api/champions/random-team': ({ pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = [] }) => {
+    if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
+    if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
+    if (!areKinds(without)) throw new MatchError(400, '使わないポケモンの分類が正しくありません。');
+    return { team: createRandomTeam(Math.random, 1, pool, style, without) };
+  },
+  'POST /api/champions/start': (body) => startMatch(body),
+  'POST /api/champions/daily': (body) => startDaily(body),
   'POST /api/champions/turn': playTurn,
+  'POST /api/champions/review': reviewMatch,
+  'POST /api/champions/trial': playTrials,
+  'POST /api/champions/shared/start': startShared,
+  'POST /api/champions/shared/turn': playShared,
+  'POST /api/champions/advise': (body) => advise(body),
 };
 
 /** Answers an API request; both server.js and the Vercel function use it. */

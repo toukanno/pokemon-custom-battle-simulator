@@ -1,3 +1,6 @@
+import { DEFAULT_POOL, mergeData } from './pools.js';
+import { DEFAULT_STYLE, withDoubles } from './styles.js';
+
 // A turn takes the server a fraction of a second; the rest is a slow start or network.
 const PATIENCE = 15_000;
 
@@ -20,11 +23,52 @@ async function post(path, payload) {
   throw Object.assign(new Error(body?.error ?? '対戦データを取得できませんでした。もう一度お試しください。'), { details: body?.details });
 }
 
-/** Every Pokémon, move, ability and item of the regulation, loaded once. */
-export async function loadData() {
-  return (await import('../../../src/champions/data.json')).default;
+const loaded = {};
+
+/** Every Pokémon, move, ability and item of a pool, loaded once. The bigger one only when somebody wants it. */
+export async function loadData(pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
+  loaded[DEFAULT_POOL] ??= (await import('../../../src/champions/data.json')).default;
+  if (pool !== DEFAULT_POOL && !loaded[pool]) {
+    const [extra, originals] = await Promise.all([import('../../../src/champions/data-all.json'), import('../../../src/champions/originals.json')]);
+    loaded[pool] = mergeData(loaded[DEFAULT_POOL], extra.default, originals.default);
+  }
+  if (style === DEFAULT_STYLE) return loaded[pool];
+  return loaded[`${pool}-${style}`] ??= withDoubles(loaded[pool], (await import('../../../src/champions/data-doubles.json')).default);
 }
 
-export const fetchRandomTeam = async () => (await post('/api/champions/random-team', {})).team;
-export const startMatch = (team, difficulty) => post('/api/champions/start', { team, difficulty });
+export const fetchRandomTeam = async (pool, style, without) => (await post('/api/champions/random-team', { pool, style, without })).team;
+/** Without `opponentTeam` the CPU gets a team of its own. */
+export const startMatch = (team, { difficulty, pool, style, without, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, without, opponentTeam });
+/** The match of the day, the same for everybody: { date, team, match }. */
+export const startDaily = () => post('/api/champions/daily', {});
+/** A match after its first `step` decisions, and what the last of them led to. */
+export const fetchReview = (battleId, step) => post('/api/champions/review', { battleId, step });
+/** The steps of one finished match, each fetched while the one before it is shown. */
+export function stepsOf(battleId, total) {
+  const fetched = new Map();
+  const fetch = (step) => {
+    if (!fetched.has(step)) {
+      const response = fetchReview(battleId, step);
+      fetched.set(step, response);
+      // A failed one is asked for again the next time.
+      response.catch(() => fetched.delete(step));
+    }
+    return fetched.get(step);
+  };
+  return (step) => {
+    const response = fetch(step);
+    if (step < total) response.then(() => fetch(step + 1).catch(() => {}), () => {});
+    return response;
+  };
+}
+/** Lets the CPU play a team against others, itself on both sides. */
+export const fetchTrials = async (team, { pool, style, without, games }) => (await post('/api/champions/trial', { team, pool, style, without, games })).games;
+/** What the CPU would do in the player's place, one action for each place of the field. */
+export const fetchAdvice = async (battleId) => (await post('/api/champions/advise', { battleId })).actions;
+/** Scenes with one clearly best choice, found by scripts/find-scenes.js. */
+export const loadScenes = async () => (await import('../../../src/champions/scenes.json')).default;
+
+/** The same for two people at one screen. The answers hold what each of them may see. */
+export const startShared = async (team, { pool, style, without, opponentTeam }) => (await post('/api/champions/shared/start', { team, pool, style, without, opponentTeam })).seats;
+export const playShared = async (battleId, actions) => (await post('/api/champions/shared/turn', { battleId, actions })).seats;
 export const playTurn = (battleId, action) => post('/api/champions/turn', { battleId, action });
