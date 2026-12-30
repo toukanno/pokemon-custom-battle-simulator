@@ -77,6 +77,8 @@
 .species-card:hover:not(:disabled) { background: var(--surface-3); }
 .species-text { display: grid; gap: 3px; min-width: 0; }
 .species-text strong { font-size: var(--size-m); line-height: 1.25; }
+/* A long line breaks between its parts, never inside one. */
+.species-text small span { display: inline-block; }
 .species-text small, .picker-count { color: var(--text-2); font-size: var(--size-xs); }
 .picker-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 36px; margin-bottom: 8px; }
 .picker-found button { min-height: 36px; padding: 0 4px; background: none; color: var(--accent-ink); font-size: var(--size-s); font-weight: 600; }
@@ -129,7 +131,8 @@
 .own-problem { color: var(--danger); font-size: .8rem; font-weight: 400; line-height: 1.55; }
 .point-row.base-row { grid-template-columns: 4.2em 2.6em 40px minmax(60px, 1fr) 40px; }
 .ability-choice { display: grid; gap: 6px; color: var(--text-2); font-size: var(--size-s); font-weight: 600; }
-.ability-choice button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: .3em .8em; text-align: left; }
+.ability-choice button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: .3em .8em; border-radius: var(--radius-s); background: var(--surface-2); color: var(--text); text-align: left; transition: background .15s; }
+.ability-choice button:hover { background: var(--surface-3); }
 /* What an ability, item or move does. */
 .effect-note, .editor-moves li .effect-note, .move-list .effect-note { color: var(--text-2); font-size: .8rem; font-weight: 400; line-height: 1.55; }
 .editor-fields .effect-note { display: block; margin-top: 6px; }

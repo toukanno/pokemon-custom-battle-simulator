@@ -97,13 +97,14 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
           const taken = numbers.has(species.num);
           const original = isOriginal(data, id);
           const crowded = original && noOriginals;
+          const note = taken ? 'チームにいます' : crowded ? `オリジナルは${data.originals.perTeam}体まで` : `${original ? 'オリジナル・' : ''}${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`;
           return (
             <button type="button" key={id} className="species-card" disabled={full || taken || crowded} onClick={() => onPick(id)}>
               <PokemonSprite sprite={species.sprite} size={64} />
               <span className="species-text">
                 <strong>{species.ja}</strong>
                 <span className="type-badges">{species.types.map((entry) => <TypeBadge key={entry} type={entry} />)}</span>
-                <small>{taken ? 'チームにいます' : crowded ? `オリジナルは${data.originals.perTeam}体まで` : `${original ? 'オリジナル・' : ''}${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`}</small>
+                <small>{note.split('・').map((part, index, parts) => <span key={part}>{part}{index < parts.length - 1 && '・'}</span>)}</small>
               </span>
             </button>
           );
