@@ -17,7 +17,7 @@ const { typeMultiplier } = require('../src/champions/matchup');
 const { countedSet, rankAll } = require('../src/champions/usageAll');
 const base = require('./descriptions');
 const more = require('./descriptions-all');
-const { readNames, nameOf, noteOf, describeSpecies, moveEntry, writeData, FORM_LABELS, toId } = require('./generate-champions-data');
+const { readNames, nameOf, noteOf, classify, describeSpecies, moveEntry, writeData, FORM_LABELS, toId } = require('./generate-champions-data');
 
 const mainSeries = Dex.forGen(9);
 
@@ -143,7 +143,7 @@ function generate(csvDirectory) {
     if (moves.has('protect')) moves.add('terablast');
     const needs = (species.requiredItems ?? []).map(toId).filter((id) => extra.items[id]);
     extra.species[species.id] = {
-      num: species.num, ...describeSpecies(species, names.sprites), ja: nameWithForm(species),
+      num: species.num, ...classify(species), ...describeSpecies(species, names.sprites), ja: nameWithForm(species),
       abilities: [...new Set(Object.values(species.abilities))].map(addAbility),
       moves: [...moves].filter((id) => !LEFT_OUT_MOVES.has(id)),
       ...(needs.length > 0 && { items: needs.slice(0, 1) }),

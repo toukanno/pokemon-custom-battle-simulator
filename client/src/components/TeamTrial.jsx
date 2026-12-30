@@ -8,7 +8,7 @@ const BATCH = 20;
 const percent = (share) => `${Math.round(share * 100)}%`;
 
 /** Lets the CPU play the team many times, to see how it does and what it struggles with. */
-export default function TeamTrial({ data, team, pool, style, min, onWatch, busy }) {
+export default function TeamTrial({ data, team, pool, style, without, min, onWatch, busy }) {
   const [games, setGames] = useState([]);
   const [goal, setGoal] = useState(null);
   const [error, setError] = useState(null);
@@ -24,7 +24,7 @@ export default function TeamTrial({ data, team, pool, style, min, onWatch, busy 
     setError(null);
     try {
       for (let left = ROUND; left > 0 && alive.current; left -= BATCH) {
-        const played = await fetchTrials(team, { pool, style, games: BATCH });
+        const played = await fetchTrials(team, { pool, style, without, games: BATCH });
         if (alive.current) setGames((list) => [...list, ...played]);
       }
     } catch (failure) {
@@ -39,7 +39,7 @@ export default function TeamTrial({ data, team, pool, style, min, onWatch, busy 
     setFetching(true);
     setError(null);
     try {
-      const [game] = await fetchTrials(team, { pool, style, games: 1 });
+      const [game] = await fetchTrials(team, { pool, style, without, games: 1 });
       if (alive.current) onWatch({ battleId: game.battleId, pool, style, team, stage: null, cpuTeam: null }, { auto: true });
     } catch (failure) {
       if (alive.current) setError(failure.message);

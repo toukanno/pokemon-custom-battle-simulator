@@ -3,8 +3,9 @@ import MemberEditor from './MemberEditor';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import SpeciesPicker from './SpeciesPicker';
 import { TEAM_SIZE, createMember } from '../utils/champions';
+import { barredFrom, kindsJa } from '../utils/kinds';
 
-export default function TeamEditor({ data, min, team, onChange, onStart, onRandom, busy }) {
+export default function TeamEditor({ data, min, team, without, onChange, onStart, onRandom, busy }) {
   // The index of the member being edited, or null while choosing a new one.
   const [chosen, setChosen] = useState(null);
   // The team before it was replaced as a whole, so that can be undone.
@@ -15,6 +16,8 @@ export default function TeamEditor({ data, min, team, onChange, onStart, onRando
   const selected = team[chosen] ? chosen : team.length >= TEAM_SIZE.max ? 0 : null;
   const current = selected === null ? null : team[selected];
   const missing = Math.max(0, min - team.length);
+  // They stay in the team, in case their kind is allowed again.
+  const barred = barredFrom(data, team, without);
 
   function select(index) {
     moved.current = true;
@@ -65,6 +68,7 @@ export default function TeamEditor({ data, min, team, onChange, onStart, onRando
               : <button type="button" disabled={busy || team.length === 0} onClick={clear}>全部外す</button>}
           </div>
         </div>
+        {barred.length > 0 && <p className="strip-barred" role="status">「特別なポケモン」で{kindsJa(barred.map(({ species }) => data.species[species].kind))}を「なし」にしているので、{barred.map(({ species }) => data.species[species].ja).join('・')}は使えません。外すか「あり」に戻してください。</p>}
         {team.length > 0 && <p className="strip-hint">ポケモンを押すと、技・努力値・性格・特性・持ち物を変えられます。</p>}
         <ol>
           {Array.from({ length: TEAM_SIZE.max }, (_, index) => {
@@ -72,14 +76,14 @@ export default function TeamEditor({ data, min, team, onChange, onStart, onRando
             const active = member ? selected === index : selected === null && index === team.length;
             return (
               <li key={index}>
-                <button type="button" className={member ? 'slot' : 'slot empty'} aria-pressed={active}
+                <button type="button" className={member ? `slot${barred.includes(member) ? ' barred' : ''}` : 'slot empty'} aria-pressed={active}
                   onClick={() => select(member ? index : null)}>
                   {member ? (
                     <>
                       <PokemonSprite sprite={data.species[member.species].sprite} size={56} />
                       <ItemSprite item={data.items[member.item]} size={22} />
                       <strong>{data.species[member.species].ja}</strong>
-                      <small className="slot-action">{active ? '変更中' : '変更'}</small>
+                      <small className="slot-action">{barred.includes(member) ? '使えない' : active ? '変更中' : '変更'}</small>
                     </>
                   ) : <><span aria-hidden="true">＋</span><small>追加</small></>}
                 </button>
@@ -97,12 +101,12 @@ export default function TeamEditor({ data, min, team, onChange, onStart, onRando
             onChange={(member) => change(team.map((entry, index) => (index === selected ? member : entry)))}
             onNext={team.length < TEAM_SIZE.max ? () => select(null) : null}
             onRemove={() => { change(team.filter((_, index) => index !== selected)); select(null); }} />
-        ) : <SpeciesPicker data={data} team={team} onPick={add} />}
+        ) : <SpeciesPicker data={data} team={team} without={without} onPick={add} />}
       </div>
 
       <div className="start-bar">
-        <button type="button" className="start-match" disabled={busy || missing > 0} onClick={onStart}>
-          {busy ? '準備中…' : missing > 0 ? `あと${missing}匹で対戦できます` : `この${team.length}匹で対戦する`}
+        <button type="button" className="start-match" disabled={busy || missing > 0 || barred.length > 0} onClick={onStart}>
+          {busy ? '準備中…' : missing > 0 ? `あと${missing}匹で対戦できます` : barred.length > 0 ? '使えないポケモンがいます' : `この${team.length}匹で対戦する`}
         </button>
       </div>
     </div>

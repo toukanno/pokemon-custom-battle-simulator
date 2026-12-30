@@ -60,6 +60,8 @@
 .team-strip .slot .item-art { position: absolute; top: 42px; right: calc(50% - 34px); }
 .team-strip .slot-action { color: var(--text-2); font-size: .72rem; }
 .team-strip .slot[aria-pressed='true'] .slot-action { color: var(--accent-ink); font-weight: 700; }
+.team-strip .slot.barred .slot-action { color: var(--danger); font-weight: 700; }
+.strip-barred { margin-top: 8px; color: var(--danger); font-size: var(--size-s); }
 .team-strip .slot.empty { background: var(--field); color: var(--text-2); font-size: 1.2rem; }
 .team-strip .slot.empty small { font-size: .72rem; }
 
@@ -76,7 +78,17 @@
 .species-text { display: grid; gap: 3px; min-width: 0; }
 .species-text strong { font-size: var(--size-m); line-height: 1.25; }
 .species-text small, .picker-count { color: var(--text-2); font-size: var(--size-xs); }
-.picker-count { margin: -6px 0 10px; }
+.picker-found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 36px; margin-bottom: 8px; }
+.picker-found button { min-height: 36px; padding: 0 4px; background: none; color: var(--accent-ink); font-size: var(--size-s); font-weight: 600; }
+.picker-kinds { margin: -6px 0 10px; }
+.picker-kinds p { margin-top: 6px; color: var(--text-2); font-size: var(--size-xs); }
+.kind-switches { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind-switches button { min-height: 40px; padding: 4px 12px; border-radius: var(--radius-s); background: var(--surface-3); color: var(--text); font-size: var(--size-xs); font-weight: 600; transition: background .15s; }
+.kind-switches b { margin-left: 2px; color: var(--accent-ink); }
+.kind-switches .is-without { background: var(--field); color: var(--text-2); }
+.kind-switches .is-without b { color: var(--text); }
+.kind-switches .is-only { background: var(--accent); color: var(--on-accent); }
+.kind-switches .is-only b { color: inherit; }
 .show-everyone { grid-column: 1 / -1; min-height: 48px; border-radius: var(--radius); background: var(--surface-2); color: var(--accent-ink); font-weight: 600; }
 .show-everyone:hover { background: var(--surface-3); }
 .picker-empty { padding: 20px 0; color: var(--text-2); }
@@ -265,6 +277,7 @@
   .filter-bar { gap: 6px; }
   .filter-bar input[type='search'] { flex-basis: 100%; }
   .filter-bar select { flex: 1; min-width: 0; }
+  .kind-switches button { padding: 4px 9px; }
   .editor-moves ul { grid-template-columns: minmax(0, 1fr); }
   .point-row { grid-template-columns: 3.4em 2.2em 38px minmax(40px, 1fr) 38px auto 1.6em; gap: 4px; }
   .point-row .point-max { padding: 0 .5em; font-size: .72rem; }

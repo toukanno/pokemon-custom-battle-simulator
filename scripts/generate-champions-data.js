@@ -108,6 +108,14 @@ const describeSpecies = (species, sprites) => ({
   stats: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((stat) => species.baseStats[stat]),
   sprite: sprites[SPRITE_NAMES[species.id] ?? species.id] ?? species.num,
 });
+// The simulator doesn't mark the four that came with the add-on of the ninth generation.
+const LATE_PARADOX = new Set(['gougingfire', 'ragingbolt', 'ironboulder', 'ironcrown']);
+const KIND_OF_TAG = { Mythical: 'mythical', 'Restricted Legendary': 'legendary', 'Sub-Legendary': 'sublegendary', 'Ultra Beast': 'ultrabeast', Paradox: 'paradox' };
+/** The generation a Pokémon or its form came with, and what makes it special, if anything. See KINDS in catalog.js. */
+function classify(species) {
+  const kind = LATE_PARADOX.has(species.id) ? 'paradox' : species.tags.map((tag) => KIND_OF_TAG[tag]).find(Boolean);
+  return { gen: species.gen, ...(kind && { kind }) };
+}
 const moveEntry = (move, ja, note) => ({
   ja,
   type: move.type.toLowerCase(),
@@ -147,7 +155,7 @@ function generate(csvDirectory) {
     if (species.forme && !FORM_LABELS[species.forme]) throw new Error(`No label for ${species.name}`);
     const sources = validator.allSources(species);
     data.species[species.id] = {
-      num: species.num,
+      num: species.num, ...classify(species),
       ...describeSpecies(species, names.sprites),
       ja: species.forme ? `${baseName}（${FORM_LABELS[species.forme]}）` : baseName,
       // Showdown lists きずなへんげ under ゲッコウガ too, but the form that has it is a separate entry.
@@ -205,4 +213,4 @@ if (require.main === module) {
   writeData('data.json', generate(process.argv[2]));
 }
 
-module.exports = { generate, readNames, nameOf, noteOf, describeSpecies, moveEntry, writeData, FORM_LABELS, toId };
+module.exports = { generate, readNames, nameOf, noteOf, classify, describeSpecies, moveEntry, writeData, FORM_LABELS, toId };

@@ -33,9 +33,9 @@ export async function loadData(pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
   return loaded[`${pool}-${style}`] ??= withDoubles(loaded[pool], (await import('../../../src/champions/data-doubles.json')).default);
 }
 
-export const fetchRandomTeam = async (pool, style) => (await post('/api/champions/random-team', { pool, style })).team;
+export const fetchRandomTeam = async (pool, style, without) => (await post('/api/champions/random-team', { pool, style, without })).team;
 /** Without `opponentTeam` the CPU gets a team of its own. */
-export const startMatch = (team, { difficulty, pool, style, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, opponentTeam });
+export const startMatch = (team, { difficulty, pool, style, without, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, without, opponentTeam });
 /** The match of the day, the same for everybody: { date, team, match }. */
 export const startDaily = () => post('/api/champions/daily', {});
 /** A match after its first `step` decisions, and what the last of them led to. */
@@ -59,13 +59,13 @@ export function stepsOf(battleId, total) {
   };
 }
 /** Lets the CPU play a team against others, itself on both sides. */
-export const fetchTrials = async (team, { pool, style, games }) => (await post('/api/champions/trial', { team, pool, style, games })).games;
+export const fetchTrials = async (team, { pool, style, without, games }) => (await post('/api/champions/trial', { team, pool, style, without, games })).games;
 /** What the CPU would do in the player's place, one action for each place of the field. */
 export const fetchAdvice = async (battleId) => (await post('/api/champions/advise', { battleId })).actions;
 /** Scenes with one clearly best choice, found by scripts/find-scenes.js. */
 export const loadScenes = async () => (await import('../../../src/champions/scenes.json')).default;
 
 /** The same for two people at one screen. The answers hold what each of them may see. */
-export const startShared = async (team, { pool, style, opponentTeam }) => (await post('/api/champions/shared/start', { team, pool, style, opponentTeam })).seats;
+export const startShared = async (team, { pool, style, without, opponentTeam }) => (await post('/api/champions/shared/start', { team, pool, style, without, opponentTeam })).seats;
 export const playShared = async (battleId, actions) => (await post('/api/champions/shared/turn', { battleId, actions })).seats;
 export const playTurn = (battleId, action) => post('/api/champions/turn', { battleId, action });

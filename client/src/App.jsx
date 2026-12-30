@@ -6,6 +6,7 @@ import ChallengeResult from './components/ChallengeResult';
 import ChoiceRow from './components/ChoiceRow';
 import CpuTeamPicker from './components/CpuTeamPicker';
 import DailyCard from './components/DailyCard';
+import KindSwitches from './components/KindSwitches';
 import PastMatches from './components/PastMatches';
 import QuizCard from './components/QuizCard';
 import QuizScreen from './components/QuizScreen';
@@ -24,9 +25,10 @@ import { fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, playTurn, 
 import { beatenIn, levelAfter } from './utils/challenge';
 import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
+import { barredFrom, kindsJa, knownKinds } from './utils/kinds';
 import { DEFAULT_POOL, POOLS } from './utils/pools';
 import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
-import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, storeChallenge, storeDaily, storeLength, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, watchTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeLength, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
@@ -34,6 +36,7 @@ const RIVALS = [
   { id: 'cpu', label: 'CPU', description: 'CPUと戦う' },
   { id: 'person', label: '二人で', description: '1台を交代で持って戦う。時間制限なし' },
 ];
+const NO_KINDS = [];
 const DAMAGE_CALCULATOR = 'https://pokemon-damage-calculator-three.vercel.app';
 
 export default function App() {
@@ -44,6 +47,9 @@ export default function App() {
   // One against one, or two against two.
   const [style, setStyle] = useState(readStyle);
   const { picks, min } = styleOf(style);
+  // The kinds that matches with every Pokémon do without. The regulation decides for itself.
+  const [withoutKinds, setWithoutKinds] = useState(readWithout);
+  const without = pool === DEFAULT_POOL ? NO_KINDS : withoutKinds;
   // Against the CPU, or against someone who shares the device.
   const [rival, setRival] = useState(readRival);
   // One game, or a series that goes on until someone has two wins.
@@ -70,7 +76,7 @@ export default function App() {
   // Finished matches, and the one that is being watched again.
   const [past, setPast] = useState(readPast);
   const [review, setReview] = useState(null);
-  // The run of wins with a borrowed team: { run: { wins, team, pool, style }, best }.
+  // The run of wins with a borrowed team: { run: { wins, team, pool, style, without }, best }.
   const [challenge, setChallenge] = useState(readChallenge);
   const [quiz, setQuiz] = useState(readQuiz);
   // The matches of the day, by date.
@@ -220,8 +226,8 @@ export default function App() {
     const left = saved ?? { match: { ...match, ...setting }, team: matchTeam };
     // Nothing was played of this game yet, so its series can still go on.
     if ((saved ? left.match.options?.type === 'select' : screen === 'selection') && left.match.series?.team) {
-      const { difficulty: level, pool: from = DEFAULT_POOL, style: as = DEFAULT_STYLE, series: going } = left.match;
-      keepSeries({ team: left.team, difficulty: level, pool: from, style: as, series: going });
+      const { difficulty: level, pool: from = DEFAULT_POOL, style: as = DEFAULT_STYLE, without: less = NO_KINDS, series: going } = left.match;
+      keepSeries({ team: left.team, difficulty: level, pool: from, style: as, without: less, series: going });
     }
     forgetMatch(saved ? saved.id : matchId.current);
     setSaved(null);
@@ -231,7 +237,7 @@ export default function App() {
   function finish(finished) {
     if (!setting.shared) forgetMatch(matchId.current);
     setMatch(finished);
-    const { battleId, pool: from, style: as, difficulty: level, result, view } = finished;
+    const { battleId, pool: from, style: as, without: less, difficulty: level, result, view } = finished;
     setPast(storePast({
       at: Date.now(), battleId, pool: from, style: as, difficulty: level, result, turn: view.turn, team: matchTeam, ...setting,
       players: view.player.team.map(({ sprite }) => sprite), opponents: view.opponent.team.filter(({ seen }) => seen).map(({ sprite }) => sprite),
@@ -244,25 +250,32 @@ export default function App() {
     if (setting.series) {
       const next = { ...afterGame(setting.series, finished), cpuTeam: setting.cpuTeam };
       setSetting({ ...setting, series: next });
-      keepSeries(seriesWinner(next) ? null : { team: matchTeam, difficulty: level, pool: from, style: as, series: next });
+      keepSeries(seriesWinner(next) ? null : { team: matchTeam, difficulty: level, pool: from, style: as, without: less, series: next });
     }
     show('result');
+  }
+
+  const isBarred = (members) => barredFrom(data, members, without).length > 0;
+  function toggleKind(kind) {
+    const next = without.includes(kind) ? without.filter((id) => id !== kind) : knownKinds([...without, kind]);
+    setWithoutKinds(next);
+    storeWithout(next);
   }
 
   function keepSeries(next) {
     setSeries(next);
     storeSeries(next);
   }
-  const nextGame = () => begin(series.team, { level: series.difficulty, from: series.pool, as: series.style, against: series.series.team, who: 'cpu', going: series.series });
+  const nextGame = () => begin(series.team, { level: series.difficulty, from: series.pool, as: series.style, less: series.without, against: series.series.team, who: 'cpu', going: series.series });
 
   function updateChallenge(next) {
     setChallenge(next);
     storeChallenge({ run: next.run, best: next.best });
   }
-  const goOnWith = ({ wins, team: borrowed, pool: from, style: as }) => open(borrowed, { level: levelAfter(wins), from, as, against: null, inChallenge: true });
+  const goOnWith = ({ wins, team: borrowed, pool: from, style: as, without: less }) => open(borrowed, { level: levelAfter(wins), from, as, less, against: null, inChallenge: true });
   const startChallenge = () => run(async () => {
-    const borrowed = saved && !warned ? null : await fetchRandomTeam(pool, style);
-    const fresh = { wins: 0, team: borrowed, pool, style };
+    const borrowed = saved && !warned ? null : await fetchRandomTeam(pool, style, without);
+    const fresh = { wins: 0, team: borrowed, pool, style, without };
     await goOnWith(fresh);
     updateChallenge({ run: fresh, best: challenge.best });
   });
@@ -312,11 +325,11 @@ export default function App() {
     throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
   }
 
-  async function open(chosen, { level = difficulty, from = pool, as = style, against = teams[cpuSlot]?.length >= min ? teams[cpuSlot] : null, inChallenge = false, who = inChallenge ? 'cpu' : rival, going = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
+  async function open(chosen, { level = difficulty, from = pool, as = style, less = without, against = teams[cpuSlot]?.length >= min && !isBarred(teams[cpuSlot]) ? teams[cpuSlot] : null, inChallenge = false, who = inChallenge ? 'cpu' : rival, going = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
     if (who === 'cpu') warnOnce();
     if (who === 'person') {
-      const second = against ?? await fetchRandomTeam(from, as);
-      const start = await startShared(chosen, { pool: from, style: as, opponentTeam: second });
+      const second = against ?? await fetchRandomTeam(from, as, less);
+      const start = await startShared(chosen, { pool: from, style: as, without: less, opponentTeam: second });
       setSeats(start);
       setSetting({ stage: drawStage(stageChoice, setting.stage), cpuTeam: second, shared: true });
       setMatchTeam(chosen);
@@ -324,7 +337,7 @@ export default function App() {
       show('shared');
       return;
     }
-    const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, opponentTeam: against ?? undefined });
+    const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, without: less, opponentTeam: against ?? undefined });
     await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: going?.team ? going.cpuTeam : against, ...(inChallenge && { challenge: true }), ...(going && { series: going }) });
     // From here the match itself carries the series. A new one takes the place of one that waited.
     if (going) keepSeries(null);
@@ -346,11 +359,11 @@ export default function App() {
     await enter(response, borrowed, { stage: stageOfDay(date), cpuTeam: null, daily: date });
   });
   const begin = (chosen, options) => run(() => open(chosen, options));
-  const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', ...options });
-  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style)));
+  const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, less: match.without, against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', ...options });
+  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style, without)));
   // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
   const quickMatch = () => run(async () => {
-    const chosen = rival === 'cpu' && saved && !warned ? null : await fetchRandomTeam(pool, style);
+    const chosen = rival === 'cpu' && saved && !warned ? null : await fetchRandomTeam(pool, style, without);
     await open(chosen);
     if (team.length === 0) changeTeam(chosen);
   });
@@ -384,7 +397,7 @@ export default function App() {
           <section className="setup-intro">
             <div>
               <h2>対戦の準備</h2>
-              <p>6匹まで編成して、{picks}匹を選んで戦う{styleOf(style).label}。<span className="nowrap">{pool === DEFAULT_POOL ? `レギュレーション ${data.regulation}` : '全ポケモン・テラスタルあり'}</span></p>
+              <p>6匹まで編成して、{picks}匹を選んで戦う{styleOf(style).label}。<span className="nowrap">{pool === DEFAULT_POOL ? `レギュレーション ${data.regulation}` : `全ポケモン・テラスタルあり${without.length > 0 ? `・${kindsJa(without)}なし` : ''}`}</span></p>
             </div>
             <button type="button" className="quick-match" disabled={busy} onClick={quickMatch}>
               {busy ? '準備中…' : 'おまかせですぐ対戦'}
@@ -408,17 +421,24 @@ export default function App() {
             <section className="setup-settings" aria-label="対戦の設定">
               <ChoiceRow legend="対戦形式" name="style" choices={STYLES} value={style} onChange={changeStyle} disabled={busy} />
               <ChoiceRow legend="使えるポケモン" name="pool" choices={POOLS} value={pool} onChange={changePool} disabled={busy} />
+              {pool !== DEFAULT_POOL && (
+                <fieldset disabled={busy}>
+                  <legend>特別なポケモン</legend>
+                  <KindSwitches stateOf={(kind) => (without.includes(kind) ? 'without' : 'with')} onPress={toggleKind} />
+                  <p className="choice-note">「なし」にすると、自分もCPUも使えない</p>
+                </fieldset>
+              )}
               <ChoiceRow legend="対戦相手" name="rival" choices={RIVALS} value={rival} onChange={(next) => { setRival(next); storeRival(next); }} disabled={busy} />
               {rival === 'cpu' && <ChoiceRow legend="CPUの強さ" name="difficulty" choices={DIFFICULTIES} value={difficulty} onChange={setDifficulty} disabled={busy} />}
               {rival === 'cpu' && <ChoiceRow legend="試合数" name="length" choices={LENGTHS} value={length} onChange={(next) => { setLength(next); storeLength(next); }} disabled={busy} />}
-              <CpuTeamPicker label={rival === 'cpu' ? 'CPUのチーム' : '2人目のチーム'} teams={teams} min={min} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
+              <CpuTeamPicker label={rival === 'cpu' ? 'CPUのチーム' : '2人目のチーム'} teams={teams} min={min} isBarred={isBarred} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
               <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
             </section>
             <div className="setup-team">
               <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
-              <TeamEditor key={`${pool}-${slot}`} data={data} min={min} team={team} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
+              <TeamEditor key={`${pool}-${slot}`} data={data} min={min} team={team} without={without} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
               <TeamDiagnosis data={data} team={team} />
-              <TeamTrial key={`${pool}-${style}-${slot}-${JSON.stringify(team)}`} data={data} team={team} pool={pool} style={style} min={min} onWatch={watch} busy={busy} />
+              <TeamTrial key={`${pool}-${style}-${without}-${slot}-${JSON.stringify(team)}`} data={data} team={team} pool={pool} style={style} without={without} min={min} onWatch={watch} busy={busy} />
               <PastMatches matches={past} onOpen={watch} busy={busy} />
               <TeamText key={pool} data={data} teams={teams} slot={slot} onLoad={loadTeams} busy={busy} />
             </div>
