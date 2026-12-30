@@ -198,7 +198,7 @@
 .stat-table td:last-child { font-weight: 700; }
 .stats-button { min-height: 36px; padding: 4px 14px; border-radius: 18px; background: var(--surface-3); color: var(--text); font-size: var(--size-s); font-weight: 600; transition: background .15s; }
 .stats-button:hover { background: var(--surface-4); }
-.card-stats { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; gap: 0 .7em; margin-top: 2px; color: var(--text-2); font-size: var(--size-xs); font-variant-numeric: tabular-nums; }
+.card-stats { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; align-items: baseline; gap: 0 .7em; margin-top: 2px; color: var(--text-2); font-size: var(--size-xs); font-variant-numeric: tabular-nums; }
 .card-stats b { color: var(--text); text-align: right; }
 
 /* ---- Teams as text ---- */

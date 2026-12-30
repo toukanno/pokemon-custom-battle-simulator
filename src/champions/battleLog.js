@@ -1,6 +1,6 @@
 const { dex } = require('./dex');
 const { all: data } = require('./catalog');
-const { isOriginal, ownOf } = require('./originals');
+const { isOriginal, isOwnAbility, ownOf } = require('./originals');
 const { START, END, ACTIVATE, STANCE, FIELD_START, FIELD_END, fill } = require('./battleText');
 
 /**
@@ -454,7 +454,8 @@ const HANDLERS = {
   '-transform'({ target, args: [, into] }) {
     const copied = this.find(into)?.pokemon;
     if (!copied) return;
-    changeAbility(target.pokemon, copied.ability);
+    // An ability that only an original can have isn't copied.
+    if (!isOwnAbility(copied.ability) || target.pokemon.own) changeAbility(target.pokemon, copied.ability);
     Object.assign(target.pokemon, { transformed: true, sprite: copied.sprite, types: [...copied.types], boosts: { ...copied.boosts } });
     this.push('form', target, `${this.nameOf(target)}は${copied.ja}に変身した！`);
   },

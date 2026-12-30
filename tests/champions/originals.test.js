@@ -36,8 +36,8 @@ test('the six are playable from the start, in the bigger pool only', () => {
     for (const side of ['front', 'back']) expect(existsSync(path.join(__dirname, `../../client/public/battle/${sprite}-${side}.webp`))).toBe(true);
     expect(abilities.length).toBeGreaterThan(280);
     expect(moves.length).toBeGreaterThan(780);
-    // They would do nothing, or nothing would hit it.
-    for (const without of ['wonderguard', 'disguise', 'multitype', 'zerotohero']) expect(abilities).not.toContain(without);
+    // They would do nothing.
+    for (const without of ['battlebond', 'disguise', 'multitype', 'zerotohero']) expect(abilities).not.toContain(without);
   }
 });
 
@@ -54,7 +54,7 @@ test('a team takes two, with names, types and base stats within the limits', () 
   for (const baseStats of [[19, 100, 100, 100, 100, 100], [256, 60, 60, 60, 60, 60], [80.5, 80, 80, 80, 80, 80], [80, 80, 80], ['80', 80, 80, 80, 80, 80], 'x', 100, {}]) expect(check({ baseStats })).toBe('種族値は1つ20〜255にしてください。');
   for (const baseStats of [[255, 255, 255, 255, 255, 255], [20, 20, 20, 20, 20, 255]]) expect(check({ baseStats })).toBeUndefined();
   expect(check({ baseStats: [100, 100, 100, 100, 100, 100], types: ['steel'], name: '<b>ﾎﾉｵ</b>'.normalize('NFKC').slice(0, 10) })).toBeUndefined();
-  expect(check({ ability: 'wonderguard' })).toBe('この特性は持てません。');
+  expect(check({ ability: 'disguise' })).toBe('この特性は持てません。');
   expect(check({ moves: ['darkvoid'] })).toBe('覚えられない技が含まれています。');
   // What isn't theirs is dropped from anyone else.
   expect(checkTeam([{ ...PARTNERS[0], name: 'x', types: ['fire'], baseStats: [180, 180, 180, 20, 20, 20] }, PARTNERS[1], usual('kagariko')], 'all').team[0]).not.toHaveProperty('baseStats');

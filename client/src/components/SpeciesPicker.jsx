@@ -109,7 +109,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
       )}
       <div className="picker-found">
         <p className="picker-count" role="status">{shown.length < entries.length ? `${originals > 0 ? `オリジナル${originals}体と、` : ''}対戦でよく使われる${shown.length - originals}匹。ほかの${entries.length - shown.length}匹は検索や絞り込み、ほかの並び順で` : `${entries.length}匹`}</p>
-        <button type="button" aria-pressed={allStats} onClick={() => { setAllStats(!allStats); keepAllStats(!allStats); }}>種族値を{allStats ? '隠す' : '見る'}</button>
+        <button type="button" className="stats-button" aria-pressed={allStats} onClick={() => { setAllStats(!allStats); keepAllStats(!allStats); }}>種族値を{allStats ? '隠す' : '見る'}</button>
         {narrowed && <button type="button" onClick={clear}>絞り込みを解除</button>}
       </div>
       <div className="species-grid">

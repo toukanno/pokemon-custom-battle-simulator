@@ -2,8 +2,12 @@
   "perTeam": 2,
   "nameLength": 10,
   "stats": { "min": 20, "max": 255, "total": 2000 },
+  "abilities": {
+    "mysticpower": { "name": "Mystic Power", "ja": "ふしぎなちから", "aka": "不思議な力", "note": "効果がばつぐんの技しか受けず、攻撃と特攻が4倍になる。天気や状態異常のダメージは受ける。" },
+    "fiercemight": { "name": "Fierce Might", "ja": "きしんのちから", "aka": "鬼神の力", "note": "攻撃と特攻が4倍になる。" }
+  },
   "withoutAbilities": [
-    "wonderguard", "battlebond", "stancechange", "disguise", "zerotohero", "multitype", "zenmode", "powerconstruct", "schooling", "rkssystem",
+    "battlebond", "stancechange", "disguise", "zerotohero", "multitype", "zenmode", "powerconstruct", "schooling", "rkssystem",
     "shieldsdown", "gulpmissile", "iceface", "asoneglastrier", "asonespectrier", "terashift", "teraformzero", "forecast", "hungerswitch",
     "commander", "flowergift", "poisonpuppeteer", "embodyaspectteal", "embodyaspectwellspring", "embodyaspecthearthflame", "embodyaspectcornerstone"
   ],

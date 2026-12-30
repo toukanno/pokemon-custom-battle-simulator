@@ -1,6 +1,6 @@
 const { dex } = require('./dex');
 const { all: data } = require('./catalog');
-const { typeMultiplier } = require('./matchup');
+const { ONLY_WEAKNESSES, isBlocked, typeMultiplier } = require('./matchup');
 const { estimate, speedOf, hasField, isGrounded, title } = require('./estimate');
 const { shuffle, PICK_SIZE } = require('./team');
 
@@ -483,9 +483,16 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   // Recharging and Struggle aren't choices.
   if (usable.length === 1 && !data.moves[usable[0].id]) return `move ${usable[0].id}`;
   const tera = active.canTerastallize?.toLowerCase();
-  if (careless || !enemy || !usable.length) return `move ${pick(usable.length ? usable : active.moves, random).id}${mega || (tera && random() < 0.25 ? ' terastallize' : '')}`;
-
   const me = own(current, state.player.team[state.player.active], Boolean(active.canMegaEvo));
+  // Even who picks at random doesn't go on with what was just seen to do nothing.
+  const guarded = Boolean(enemy) && ONLY_WEAKNESSES.has(enemy.ability);
+  const works = guarded ? usable.filter(({ id }) => !isBlocked(id, me, enemy, state)) : usable;
+  // Nothing it has works, but someone behind it could do more.
+  const hurts = (pokemon) => pokemon.moves.some((id) => estimate(id, pokemon, enemy, state) > 0);
+  const relief = guarded && !active.trapped && !active.maybeTrapped && !hurts(me) ? bench.filter(({ known }) => hurts(known)) : [];
+  if (careless && relief.length) return `switch ${pick(relief, random).slot}`;
+  if (careless || !enemy || !usable.length) return `move ${pick(works.length ? works : usable.length ? usable : active.moves, random).id}${mega || (tera && random() < 0.25 ? ' terastallize' : '')}`;
+
   const context = { state: active.canMegaEvo ? fieldWith(state, me.ability) : state, acted: current.activeMoveActions > 0, guarded: Boolean(current.volatiles.stall), enemyMove: table.side(sideId).foe.active[0]?.lastMove?.id, ownMove: current.lastMove?.id };
   const ids = usable.map(({ id }) => id);
   let ranked = rankMoves(ids, me, enemy, context, bench);
@@ -501,7 +508,7 @@ function choose(table, difficulty, random = Math.random, sideId = 'p2') {
   // Between moves that are as good as each other, don't be predictable.
   const move = pick(ranked.filter(({ value }) => value > ranked[0].value - 0.04), random);
   if (bench.length && !active.trapped && !active.maybeTrapped) {
-    const [best] = bench.map((entry) => ({ slot: entry.slot, value: switchValue(entry.known, me, enemy, { state }) })).sort((a, b) => b.value - a.value);
+    const [best] = bench.map((entry) => ({ slot: entry.slot, value: switchValue(entry.known, me, enemy, { state }) + (relief.includes(entry) ? 0.6 : 0) })).sort((a, b) => b.value - a.value);
     // Coming in only to leave again gives the player free hits.
     if (best.value > move.value + (current.activeTurns <= 1 ? 0.3 : 0)) return `switch ${best.slot}`;
   }

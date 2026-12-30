@@ -1,4 +1,4 @@
-const { species, stats: LIMITS, perTeam, nameLength } = require('./originals.json');
+const { species, stats: LIMITS, perTeam, nameLength, abilities } = require('./originals.json');
 const { all } = require('./catalog');
 
 /**
@@ -7,6 +7,9 @@ const { all } = require('./catalog');
  * In a team those three are kept as `name`, `types` and `baseStats`.
  */
 const isOriginal = (id) => typeof id === 'string' && Object.hasOwn(species, id);
+
+/** Whether an ability is one of those that only they can have. */
+const isOwnAbility = (id) => Object.hasOwn(abilities, id ?? '');
 
 const copyOf = (value) => (Array.isArray(value) ? [...value] : value);
 
@@ -44,4 +47,4 @@ function problemInTeam(team) {
   return new Set(own.map(({ name }) => name)).size < own.length ? '同じ名前のオリジナルは入れられません。' : null;
 }
 
-module.exports = { isOriginal, ownOf, cleanName, problemWith, problemInTeam, PER_TEAM: perTeam };
+module.exports = { isOriginal, isOwnAbility, ownOf, cleanName, problemWith, problemInTeam, PER_TEAM: perTeam };
