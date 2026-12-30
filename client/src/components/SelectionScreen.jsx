@@ -4,6 +4,7 @@ import KnownFoes from './KnownFoes';
 import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { megaForms } from '../utils/champions';
+import { statsText } from '../utils/originals';
 import { fetchBackViews } from '../utils/pictures';
 import { typeJa } from '../utils/ja';
 import { countOf } from '../utils/series';
@@ -79,6 +80,7 @@ export default function SelectionScreen({ data, stage, match, label = null, seri
                 <PokemonSprite sprite={member.sprite} size={72} />
                 <strong>{member.ja}</strong>
                 <span className="type-badges">{member.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
+                {member.own && <small className="own-stats"><b>オリジナル</b> 種族値 {statsText(member.own.baseStats)}</small>}
               </li>
             ))}
           </ul>

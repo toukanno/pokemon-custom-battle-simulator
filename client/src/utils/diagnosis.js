@@ -1,4 +1,5 @@
 import { STATS, calculateStats } from './champions.js';
+import { infoOf } from './originals.js';
 import { TYPES, multiplier } from './typeChart.js';
 
 // Abilities that change what a type of attack does to their owner.
@@ -16,7 +17,7 @@ function taken(attack, { types }, ability) {
 
 /** Which types of attack a team suffers from, and which defenders it has nothing strong against. */
 export function diagnose(data, team) {
-  const members = team.map((member) => ({ ...member, info: data.species[member.species] }));
+  const members = team.map((member) => ({ ...member, info: infoOf(data, member) }));
   const defence = TYPES.map((type) => {
     const values = members.map(({ info, ability }) => taken(type, info, ability));
     const weak = values.filter((value) => value > 1).length;
@@ -35,9 +36,9 @@ const speedOf = (info, points, nature) => calculateStats(info.stats, points, nat
 export function speedLine(data, team, { count = 40, scarf = false, tailwind = false } = {}) {
   const usual = (data.rank ?? data.usage).slice(0, count);
   const others = usual.map((id) => ({ id, ja: data.species[id].ja, sprite: data.species[id].sprite, speed: Math.floor(speedOf(data.species[id], { spe: 32 }, 'jolly') * (scarf ? 1.5 : 1)) }));
-  const own = team.map(({ species, points, nature, item }) => ({
-    id: species, own: true, ja: data.species[species].ja, sprite: data.species[species].sprite, scarf: item === 'choicescarf',
-    speed: Math.floor(speedOf(data.species[species], points, nature) * (item === 'choicescarf' ? 1.5 : 1)) * (tailwind ? 2 : 1),
+  const own = team.map((member) => ({ ...member, info: infoOf(data, member) })).map(({ species, points, nature, item, info }) => ({
+    id: species, own: true, ja: info.ja, sprite: info.sprite, scarf: item === 'choicescarf',
+    speed: Math.floor(speedOf(info, points, nature) * (item === 'choicescarf' ? 1.5 : 1)) * (tailwind ? 2 : 1),
   }));
   return [...own, ...others].sort((a, b) => b.speed - a.speed || Number(Boolean(b.own)) - Number(Boolean(a.own)));
 }

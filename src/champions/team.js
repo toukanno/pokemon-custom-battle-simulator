@@ -1,6 +1,8 @@
 const { dex, createValidator } = require('./dex');
 const { all, POOLS, DEFAULT_POOL, KINDS } = require('./catalog');
 const { RANKING } = require('./usage');
+const { isOriginal, ownOf, problemWith, problemInTeam, PER_TEAM } = require('./originals');
+const originals = require('./originals.json');
 const { STONES } = require('./usageDoubles');
 const doubles = require('./data-doubles.json');
 
@@ -29,6 +31,9 @@ function checkMember(input, pool, without) {
   const fail = (message) => ({ error: `${species.ja}：${message}` });
   if (without.includes(species.kind)) return fail(`この対戦は${KINDS[species.kind]}なしです。`);
 
+  const own = ownOf(input);
+  const problem = own && problemWith(input.species, own);
+  if (problem) return fail(problem);
   if (!species.abilities.includes(input.ability)) return fail('この特性は持てません。');
   if (input.item !== null && input.item !== undefined && !has(data.items, input.item)) return fail('この持ち物は使えません。');
   if (typeof input.nature !== 'string' || !dex.natures.get(input.nature).exists) return fail('性格が正しくありません。');
@@ -57,7 +62,7 @@ function checkMember(input, pool, without) {
   return {
     member: {
       species: input.species, ability: input.ability, item: input.item ?? null, nature: input.nature.toLowerCase(),
-      points: Object.fromEntries(STATS.map((stat, index) => [stat, values[index]])), moves: [...moves], ...(tera && { tera }),
+      points: Object.fromEntries(STATS.map((stat, index) => [stat, values[index]])), moves: [...moves], ...(tera && { tera }), ...own,
     },
   };
 }
@@ -78,6 +83,8 @@ function checkTeam(input, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = 
   if (new Set(numbers).size !== numbers.length) errors.push('同じポケモンは1匹までです。');
   const items = team.flatMap(({ item }) => item ?? []);
   if (new Set(items).size !== items.length) errors.push('同じ持ち物は1つまでです。');
+  const problem = problemInTeam(team);
+  if (problem) errors.push(problem);
   if (errors.length) return { errors };
 
   if (pool === 'all') return { team };
@@ -87,6 +94,12 @@ function checkTeam(input, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = 
   const problems = createValidator().validateTeam(toSimulatorTeam(team));
   if (problems) return { errors: ['レギュレーションで使えない組み合わせがあります。'], problems };
   return { team };
+}
+
+/** The chosen types and base stats of an original in the simulator's wording, which dex.js reads. */
+function toSimulatorOwn(member) {
+  const { types, baseStats } = ownOf(member);
+  return { types: types.map((type) => dex.types.get(type).name), baseStats: Object.fromEntries(STATS.map((stat, index) => [stat, baseStats[index]])) };
 }
 
 /** Members are named by their index, which is how battleLog.js tells them apart. */
@@ -103,6 +116,7 @@ function toSimulatorTeam(team) {
     level: 50,
     ...(member.tera && { teraType: dex.types.get(member.tera).name }),
     gender: '',
+    ...(isOriginal(member.species) && { own: toSimulatorOwn(member) }),
   }));
 }
 
@@ -125,6 +139,8 @@ const PLACES = {
   singles: { champions: placesOf(RANKING.map(({ species }) => species)), all: placesOf(all.rank) },
   doubles: { champions: placesOf(doubles.rank.filter((id) => POOLS.champions.species[id])), all: placesOf(doubles.rank) },
 };
+// Nobody's teams can say how often the originals are used, so they are drawn like something fairly common.
+const ORIGINAL_PLACE = 20;
 // Without these the set makes no sense, so there is no replacement for them.
 const ESSENTIAL_ITEMS = new Set(['toxicorb', 'flameorb', 'lightclay']);
 
@@ -146,15 +162,15 @@ function usualStone(speciesId, style) {
 function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = []) {
   const data = POOLS[pool];
   const places = PLACES[style][pool];
-  const setsOf = (id) => (style === 'doubles' ? { set: doubles.sets[id], megaSets: doubles.megaSets[id] } : data.species[id]);
+  const setsOf = (id) => (isOriginal(id) ? { set: originals.species[id][style === 'doubles' ? 'doubles' : 'set'] } : style === 'doubles' ? { set: doubles.sets[id], megaSets: doubles.megaSets[id] } : data.species[id]);
   const team = [];
   const numbers = new Set();
   const items = new Set();
   // Drawing without replacement, weighted by rank.
   const order = Object.entries(data.species)
     // Of every Pokémon there is, most have never been a choice in battle.
-    .filter(([id, { kind }]) => (pool === DEFAULT_POOL || places.has(id)) && !without.includes(kind))
-    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((places.get(entry[0]) ?? places.size) + 8) ** likeness }))
+    .filter(([id, { kind }]) => (pool === DEFAULT_POOL || places.has(id) || isOriginal(id)) && !without.includes(kind))
+    .map((entry) => ({ entry, key: -Math.log(1 - random()) * ((isOriginal(entry[0]) ? ORIGINAL_PLACE : places.get(entry[0]) ?? places.size) + 8) ** likeness }))
     .sort((a, b) => a.key - b.key).map(({ entry }) => entry);
 
   for (const [speciesId, species] of order) {
@@ -163,6 +179,7 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
     const { stones, stone, share } = usualStone(speciesId, style);
     const needsMega = !team.some(({ item }) => data.items[item]?.mega);
     if (numbers.has(species.num) || set.moves.length < 4) continue;
+    if (isOriginal(speciesId) && team.filter((member) => isOriginal(member.species)).length === PER_TEAM) continue;
     // The last place is kept for a Pokémon that can Mega Evolve.
     const last = team.length === TEAM_SIZE.max - 1;
     if (last && needsMega && !stones.length) continue;
@@ -176,7 +193,7 @@ function createRandomTeam(random = Math.random, likeness = 1, pool = DEFAULT_POO
     if (!item) continue;
     numbers.add(species.num);
     items.add(item);
-    team.push({ species: speciesId, item, ...structuredClone(megaSets?.[item] ?? set), ...(pool === 'all' && { tera: data.tera[speciesId] }) });
+    team.push({ species: speciesId, item, ...structuredClone(megaSets?.[item] ?? set), ...(pool === 'all' && { tera: data.tera[speciesId] }), ...ownOf({ species: speciesId }) });
   }
   return shuffle(team, random);
 }

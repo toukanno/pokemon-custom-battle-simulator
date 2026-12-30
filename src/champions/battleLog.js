@@ -1,5 +1,6 @@
 const { dex } = require('./dex');
 const { all: data } = require('./catalog');
+const { isOriginal, ownOf } = require('./originals');
 const { START, END, ACTIVATE, STANCE, FIELD_START, FIELD_END, fill } = require('./battleText');
 
 /**
@@ -42,7 +43,7 @@ const EFFECTS = {
   confusion: '混乱', attract: 'メロメロ', substitute: 'みがわり', perish3: 'ほろびのうた（あと3）',
   perish2: 'ほろびのうた（あと2）', perish1: 'ほろびのうた（あと1）', perish0: 'ほろびのうた（あと0）',
   trapped: '逃げられない状態', healreplacement: '回復の願い', typechange: 'タイプ変化', typeadd: 'タイプ追加',
-  struggle: 'わるあがき', recoil: '反動', healblock: '回復封じ', recharge: '反動', flinch: 'ひるみ', partiallytrapped: '拘束', stockpile: 'たくわえる', dynamax: 'ダイマックス',
+  struggle: 'わるあがき', recoil: '反動', healblock: '回復封じ', recharge: '反動', flinch: 'ひるみ', partiallytrapped: '拘束', stockpile: 'たくわえる', iondeluge: 'プラズマシャワー', dynamax: 'ダイマックス',
 };
 // Which stat こだいかっせい and クォークチャージ have raised is part of the effect's name.
 const PARADOX = /^(protosynthesis|quarkdrive)(atk|def|spa|spd|spe)$/;
@@ -119,11 +120,14 @@ class BattleLog {
    * @param {'p1'|'p2'} viewer the side whose point of view this is
    * @param {{item, ability}[]} team that side's own Pokémon, whose items and abilities it knows
    * @param {number} places how many Pokémon each side has on the field
+   * @param {object[]} foes the other side's team, of which only the chosen name, types and base stats of originals are used
    */
-  constructor(viewer, team = [], places = 1) {
+  constructor(viewer, team = [], places = 1, foes = []) {
     this.viewer = viewer;
     this.places = places;
     this.ownTeam = team;
+    // Everyone can see these from the start, like a species.
+    this.originals = { player: team, opponent: foes };
     this.events = [];
     this.lastUser = null;
     this.changedFrom = null; // the name before the last change of form
@@ -194,7 +198,7 @@ class BattleLog {
   setSpecies(pokemon, details) {
     const [name, ...rest] = details.split(', ');
     const id = dex.species.get(name).id;
-    const { ja, sprite, types } = speciesInfo(id);
+    const { ja, sprite, types } = { ...speciesInfo(id), ...(pokemon.own?.species === id && { ja: pokemon.own.name, types: pokemon.own.types }) };
     Object.assign(pokemon, { species: id, ja, sprite, types: [...types], gender: rest.find((part) => /^[MF]$/.test(part)) ?? null });
     const tera = rest.find((part) => part.startsWith('tera:'));
     if (tera) terastallize(pokemon, toId(tera.slice(5)));
@@ -292,6 +296,8 @@ function unmask(side, index) {
   const posed = side.team[index];
   const before = posed.beforeFaint ?? { ...posed, fainted: false };
   const hidden = side.team.filter((pokemon, i) => i !== index && !pokemon.fainted && data.species[pokemon.species]?.abilities.includes('illusion'));
+  // An original can have any ability, so one that is known for it is likelier.
+  hidden.sort((a, b) => Number(isOriginal(a.species)) - Number(isOriginal(b.species)));
   const holder = hidden.find(({ seen }) => !seen) ?? hidden[0];
   if (holder) {
     Object.assign(holder, {
@@ -360,8 +366,10 @@ function changeHp({ args: [, condition], target, tags, from, of, silent }) {
 
 const HANDLERS = {
   poke({ args: [sideId, details] }) {
-    const { team } = this.state[this.sideKey(sideId)];
-    const pokemon = { seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], used: [], item: null, ability: null };
+    const key = this.sideKey(sideId);
+    const { team } = this.state[key];
+    const { species: original, ...chosen } = this.originals[key][team.length] ?? {};
+    const pokemon = { ...(isOriginal(original) && { own: { species: original, ...ownOf({ species: original, ...chosen }) } }), seen: false, hp: 100, maxHp: 100, status: null, fainted: false, boosts: {}, effects: [], moves: [], used: [], item: null, ability: null };
     this.setSpecies(pokemon, details);
     if (sideId === this.viewer) {
       const { species, item, ability } = this.ownTeam[team.length] ?? {};

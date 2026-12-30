@@ -4,6 +4,7 @@ import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import SpeciesPicker from './SpeciesPicker';
 import { TEAM_SIZE, createMember } from '../utils/champions';
 import { barredFrom, kindsJa } from '../utils/kinds';
+import { infoOf, isOriginal } from '../utils/originals';
 
 export default function TeamEditor({ data, min, team, without, onChange, onStart, onRandom, busy }) {
   // The index of the member being edited, or null while choosing a new one.
@@ -68,7 +69,7 @@ export default function TeamEditor({ data, min, team, without, onChange, onStart
               : <button type="button" disabled={busy || team.length === 0} onClick={clear}>全部外す</button>}
           </div>
         </div>
-        {barred.length > 0 && <p className="strip-barred" role="status">「特別なポケモン」で{kindsJa(barred.map(({ species }) => data.species[species].kind))}を「なし」にしているので、{barred.map(({ species }) => data.species[species].ja).join('・')}は使えません。外すか「あり」に戻してください。</p>}
+        {barred.length > 0 && <p className="strip-barred" role="status">「特別なポケモン」で{kindsJa(barred.map(({ species }) => data.species[species].kind))}を「なし」にしているので、{barred.map((member) => infoOf(data, member).ja).join('・')}は使えません。外すか「あり」に戻してください。</p>}
         {team.length > 0 && <p className="strip-hint">ポケモンを押すと、技・努力値・性格・特性・持ち物を変えられます。</p>}
         <ol>
           {Array.from({ length: TEAM_SIZE.max }, (_, index) => {
@@ -82,7 +83,7 @@ export default function TeamEditor({ data, min, team, without, onChange, onStart
                     <>
                       <PokemonSprite sprite={data.species[member.species].sprite} size={56} />
                       <ItemSprite item={data.items[member.item]} size={22} />
-                      <strong>{data.species[member.species].ja}</strong>
+                      <strong>{infoOf(data, member).ja}</strong>
                       <small className="slot-action">{barred.includes(member) ? '使えない' : active ? '変更中' : '変更'}</small>
                     </>
                   ) : <><span aria-hidden="true">＋</span><small>追加</small></>}
@@ -98,6 +99,7 @@ export default function TeamEditor({ data, min, team, without, onChange, onStart
         {current ? (
           <MemberEditor key={current.species} data={data} member={current}
             takenItems={team.flatMap(({ item }, index) => (index === selected || !item ? [] : item))}
+            otherNames={team.flatMap(({ species, name }, index) => (index !== selected && isOriginal(data, species) ? name : []))}
             onChange={(member) => change(team.map((entry, index) => (index === selected ? member : entry)))}
             onNext={team.length < TEAM_SIZE.max ? () => select(null) : null}
             onRemove={() => { change(team.filter((_, index) => index !== selected)); select(null); }} />

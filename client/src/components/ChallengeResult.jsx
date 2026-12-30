@@ -3,9 +3,10 @@ import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { canJoin, recruit } from '../utils/challenge';
 import { difficultyJa } from '../utils/difficulty';
+import { infoOf } from '../utils/originals';
 
 function Card({ data, member, pressed, disabled, onClick }) {
-  const species = data.species[member.species];
+  const species = infoOf(data, member);
   return (
     <button type="button" className="recruit" aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       <PokemonSprite sprite={species.sprite} size={56} />

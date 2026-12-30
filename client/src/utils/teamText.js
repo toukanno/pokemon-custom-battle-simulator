@@ -1,5 +1,6 @@
 import { STATS, NATURES, TEAM_SIZE, cleanTeam } from './champions.js';
-import { TERA_TYPES, searchKey, typeJa } from './ja.js';
+import { cleanName, infoOf, isOriginal } from './originals.js';
+import { TERA_TYPES, TYPES, searchKey, typeJa } from './ja.js';
 
 // Teams as text, to keep, send or paste back. One Pokémon a block:
 //
@@ -8,13 +9,18 @@ import { TERA_TYPES, searchKey, typeJa } from './ja.js';
 //   性格: ようき
 //   努力値: 2-32-0-0-0-32
 //   技: じしん / げきりん / つるぎのまい / まもる
+//
+// An original has its 名前, タイプ and 種族値 below its first line as well.
 
-const LABELS = new Set(['特性', '性格', 'テラスタイプ', 'テラス', '努力値', '能力ポイント', '技']);
+const LABELS = new Set(['特性', '性格', 'テラスタイプ', 'テラス', '努力値', '能力ポイント', '技', '名前', 'タイプ', '種族値']);
 const HEADING = /^[【[]\s*チーム\s*([1-6])\s*[】\]]$/;
 
-function memberToText(data, { species, item, ability, nature, points, tera, moves }) {
+function memberToText(data, member) {
+  const { species, item, ability, nature, points, tera, moves } = member;
+  const { ja, types, stats } = infoOf(data, member);
   return [
     `${data.species[species].ja}${item ? ` @ ${data.items[item].ja}` : ''}`,
+    ...(isOriginal(data, species) ? [`名前: ${ja}`, `タイプ: ${types.map(typeJa).join(' / ')}`, `種族値: ${stats.join('-')}`] : []),
     `特性: ${data.abilities[ability]}`,
     `性格: ${NATURES.find(({ id }) => id === nature).ja}`,
     `努力値: ${STATS.map(({ id }) => points[id] ?? 0).join('-')}`,
@@ -42,7 +48,7 @@ const names = (table) => Object.entries(table).map(([id, entry]) => [id, entry.j
 export function readTeamText(data, text) {
   const find = {
     species: finder(names(data.species)), item: finder(names(data.items)), ability: finder(names(data.abilities)), move: finder(names(data.moves)),
-    nature: finder(NATURES.map(({ id, ja }) => [id, ja])), tera: finder(TERA_TYPES.map((type) => [type, typeJa(type)])),
+    nature: finder(NATURES.map(({ id, ja }) => [id, ja])), tera: finder(TERA_TYPES.map((type) => [type, typeJa(type)])), type: finder(TYPES.map((type) => [type, typeJa(type)])),
   };
   const errors = [];
   const teams = [];
@@ -59,7 +65,7 @@ export function readTeamText(data, text) {
     const heading = HEADING.exec(plain);
     const [, first, value] = /^([^:@]+?)\s*:\s*(.*)$/.exec(plain) ?? [];
     // タイプ:ヌル has a colon in its name.
-    const label = LABELS.has(first) ? first : null;
+    const label = LABELS.has(first) && !find.species(plain.split('@')[0]) ? first : null;
     if (plain === '') continue;
     if (heading) {
       team = { slot: Number(heading[1]) - 1, members: [] };
@@ -77,6 +83,11 @@ export function readTeamText(data, text) {
       const points = value.split(/\s*[-/,\s]\s*/).map(Number);
       if (points.length !== STATS.length || points.some((point) => !Number.isInteger(point))) errors.push(`努力値は6つの数で書いてください（${value.slice(0, 30)}）`);
       else member.points = Object.fromEntries(STATS.map(({ id }, index) => [id, points[index]]));
+    } else if (label === '名前') member.name = value;
+    else if (label === 'タイプ') member.types = value.split(/\s*[/、,]\s*/).filter(Boolean).map((name) => need('type', name, line));
+    else if (label === '種族値') {
+      member.baseStats = value.split(/\s*[-/,\s]\s*/).map(Number);
+      if (member.baseStats.length !== STATS.length || member.baseStats.some((stat) => !Number.isInteger(stat))) errors.push(`種族値は6つの数で書いてください（${value.slice(0, 30)}）`);
     } else if (label === '技') member.moves = value.split(/\s*[/、,]\s*/).filter(Boolean).map((name) => need('move', name, line));
     else {
       const [name, item] = plain.split(/\s*@\s*/);
@@ -95,12 +106,14 @@ export function readTeamText(data, text) {
     ...members.slice(0, TEAM_SIZE.max).flatMap((wanted) => {
       const got = kept.find(({ species }) => species === wanted.species);
       const { ja } = data.species[wanted.species];
-      if (!got) return [`${ja}（同じポケモンは1匹まで）`];
+      if (!got) return [`${ja}（${isOriginal(data, wanted.species) && !members.slice(0, members.indexOf(wanted)).some(({ species }) => species === wanted.species) ? `オリジナルは${data.originals.perTeam}体まで` : '同じポケモンは1匹まで'}）`];
+      const differs = (key) => got[key] && wanted[key] && `${got[key]}` !== `${key === 'name' ? cleanName(data, wanted[key]) : wanted[key]}`;
       return [
         ...(wanted.item && got.item !== wanted.item ? [`${ja}の${data.items[wanted.item].ja}`] : []),
         ...(wanted.ability && got.ability !== wanted.ability ? [`${ja}の${data.abilities[wanted.ability]}`] : []),
         ...wanted.moves.filter((move) => !got.moves.includes(move)).map((move) => `${ja}の${data.moves[move].ja}`),
         ...(STATS.some(({ id }) => (wanted.points[id] ?? 0) !== got.points[id]) ? [`${ja}の努力値の一部`] : []),
+        ...Object.entries({ name: '名前', types: 'タイプ', baseStats: '種族値' }).filter(([key]) => differs(key)).map(([, label]) => `${ja}の${label}`),
       ];
     }),
   ]);

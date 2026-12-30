@@ -17,7 +17,8 @@ const statOf = (id) => STATS.findIndex((stat) => stat.id === id);
 export function inOrder(entries, order, places) {
   const stat = statOf(order);
   const first = {
-    [USAGE]: ([a], [b]) => (places.get(a) ?? places.size) - (places.get(b) ?? places.size),
+    // Nobody can say how often the originals are used, so they come first.
+    [USAGE]: ([a, { kind: first }], [b, { kind: second }]) => Number(second === 'original') - Number(first === 'original') || (places.get(a) ?? places.size) - (places.get(b) ?? places.size),
     number: () => 0,
     name: ([, a], [, b]) => a.ja.localeCompare(b.ja, 'ja'),
     total: ([, a], [, b]) => total(b) - total(a),

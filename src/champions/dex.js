@@ -1,7 +1,8 @@
 const { Dex, TeamValidator } = require('@pkmn/sim');
 
 // The mod carries every number and mechanic that differs from the main series.
-const champions = require('@pkmn/mods/champions');
+const mod = require('@pkmn/mods/champions');
+const originals = require('./originals.json');
 
 // Moves the game doesn't even let you choose while they would fail. The mod
 // has this for Fake Out and Last Resort; these behave the same way.
@@ -11,12 +12,17 @@ const unusable = {
   burnup: (pokemon) => !pokemon.hasType('Fire'),
   doubleshock: (pokemon) => !pokemon.hasType('Electric'),
 };
-const Moves = { ...champions.Moves };
+const Moves = { ...mod.Moves };
 for (const [id, isUnusable] of Object.entries(unusable)) {
   Moves[id] = { inherit: true, ...Moves[id], onDisableMove(pokemon) { if (isUnusable(pokemon)) pokemon.disableMove(id); } };
 }
 
-const dex = Dex.mod('champions', { ...champions, Moves });
+// The simulator's own monsters, as they are from the start.
+const Pokedex = Object.fromEntries(Object.entries(originals.species).map(([id, { num, name, types, stats: [hp, atk, def, spa, spd, spe], body }]) => [id, {
+  num, name, types: types.map((type) => type[0].toUpperCase() + type.slice(1)), baseStats: { hp, atk, def, spa, spd, spe }, abilities: { 0: 'No Ability' }, heightm: body.height, weightkg: body.weight, color: 'White', eggGroups: ['Undiscovered'],
+}]));
+const champions = { ...mod, Moves, Pokedex };
+const dex = Dex.mod('champions', champions);
 
 const REGULATION = 'M-D';
 const SINGLES = `[Gen 9 Champions] BSS Reg ${REGULATION}`;
@@ -38,10 +44,22 @@ const format = formats.singles;
  * one Terastallization, never both on the same Pokémon.
  */
 const ALL = 'championsall';
+
+/** Gives an original the types and base stats that its player chose, which toSimulatorTeam left in its set. */
+function onModifySpecies(species, pokemon) {
+  const { own } = pokemon.set;
+  if (!own || species.id !== pokemon.baseSpecies.id) return undefined;
+  const { hp, atk, def, spa, spd, spe } = own.baseStats;
+  const chosen = Object.assign(Object.create(Object.getPrototypeOf(species)), species, { types: own.types, baseStats: own.baseStats, bst: hp + atk + def + spa + spd + spe });
+  // Whatever gives a Pokémon its own types back looks for them there.
+  pokemon.baseSpecies = chosen;
+  return chosen;
+}
+
 const allDex = Dex.mod(ALL, {
-  ...champions, Moves,
+  ...champions,
   // A battle finds its rules by the mod its format names.
-  Formats: champions.Formats.filter(({ name }) => name === SINGLES || name === DOUBLES).map((entry) => ({ ...entry, mod: ALL })),
+  Formats: champions.Formats.filter(({ name }) => name === SINGLES || name === DOUBLES).map((entry) => ({ ...entry, mod: ALL, onModifySpecies })),
   Scripts: {
     ...champions.Scripts,
     actions: {

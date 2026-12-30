@@ -58,7 +58,8 @@ function own(pokemon, seen, megaAvailable) {
 /** One of the player's, with the usual spread guessed: its better attack and, unless it is slow, Speed. */
 function foe(pokemon) {
   const known = data.species[pokemon.species] ?? data.megas[pokemon.species];
-  const [hp, atk, def, spa, spd, spe] = known?.stats ?? Object.values(dex.species.get(pokemon.species).baseStats);
+  const chosen = pokemon.own?.species === pokemon.species ? pokemon.own.baseStats : null;
+  const [hp, atk, def, spa, spd, spe] = chosen ?? known?.stats ?? Object.values(dex.species.get(pokemon.species).baseStats);
   const quick = spe >= 60;
   const stats = {
     hp: hp === 1 ? 1 : hp + 75 + (quick ? 4 : 32), atk: atk + 20 + (atk >= spa ? 32 : 0), def: def + 20, spa: spa + 20 + (spa > atk ? 32 : 0), spd: spd + 20,

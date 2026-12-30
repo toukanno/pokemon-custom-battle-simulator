@@ -166,7 +166,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); 
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .filter-bar input[type='search'] { flex: 1; min-width: 200px; }
 .filter-bar input::placeholder { color: var(--text-3); opacity: 1; }
-.filter-bar input[type='search'], .filter-bar select, .cpu-team select, .editor-fields select, .team-text textarea {
+.filter-bar input[type='search'], .filter-bar select, .cpu-team select, .editor-fields select, .editor-own input[type='text'], .team-text textarea {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line-strong);

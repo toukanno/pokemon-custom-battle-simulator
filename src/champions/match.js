@@ -82,7 +82,7 @@ class Table {
       if (lost && this.sides.every((side) => !side.pokemonLeft)) return this.win(lost.foe);
       return Battle.prototype.checkWin.call(this, faintData);
     };
-    this.logs = { p1: new BattleLog('p1', match.player, places), p2: new BattleLog('p2', match.opponent, places) };
+    this.logs = { p1: new BattleLog('p1', match.player, places, match.opponent), p2: new BattleLog('p2', match.opponent, places, match.player) };
     this.readPosition = 0;
     this.result = null;
     for (const turn of match.turns) {

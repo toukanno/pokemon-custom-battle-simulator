@@ -3,6 +3,7 @@ import KnownFoes from './KnownFoes';
 import PokemonSprite from './PokemonSprite';
 import { BOOST_LABELS, STATS, activeMembers, megaForms } from '../utils/champions';
 import { statusJa, typeJa } from '../utils/ja';
+import { statsText } from '../utils/originals';
 
 const describe = ({ ja, turns, layers }) => `${ja}${layers > 1 ? `×${layers}` : ''}${turns > 0 ? `（あと${turns}）` : ''}`;
 
@@ -49,6 +50,7 @@ function ActiveDetails({ data, member, title, known, megaUsed }) {
         <dt>技</dt><dd>{moves.length > 0 ? moves.map((move) => <div key={move.ja}>{move.ja}<Note text={move.note} /></div>) : unknown}</dd>
         <dt>能力変化</dt><dd>{boosts.length > 0 ? boosts.join('、') : 'なし'}</dd>
         {(member.status || member.effects.length > 0) && <><dt>状態</dt><dd>{[member.status && statusJa(member.status), ...member.effects.map(({ ja }) => ja)].filter(Boolean).join('、')}</dd></>}
+        {member.own && <><dt>種族値</dt><dd>{statsText(member.own.baseStats)}</dd></>}
         {known && <><dt>能力</dt><dd>{STATS.slice(1).map(({ id, label }) => `${label}${member.stats[id]}`).join('・')}</dd></>}
       </dl>
     </section>

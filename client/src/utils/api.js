@@ -28,7 +28,10 @@ const loaded = {};
 /** Every Pokémon, move, ability and item of a pool, loaded once. The bigger one only when somebody wants it. */
 export async function loadData(pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
   loaded[DEFAULT_POOL] ??= (await import('../../../src/champions/data.json')).default;
-  if (pool !== DEFAULT_POOL) loaded[pool] ??= mergeData(loaded[DEFAULT_POOL], (await import('../../../src/champions/data-all.json')).default);
+  if (pool !== DEFAULT_POOL && !loaded[pool]) {
+    const [extra, originals] = await Promise.all([import('../../../src/champions/data-all.json'), import('../../../src/champions/originals.json')]);
+    loaded[pool] = mergeData(loaded[DEFAULT_POOL], extra.default, originals.default);
+  }
   if (style === DEFAULT_STYLE) return loaded[pool];
   return loaded[`${pool}-${style}`] ??= withDoubles(loaded[pool], (await import('../../../src/champions/data-doubles.json')).default);
 }
