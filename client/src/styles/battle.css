@@ -360,6 +360,7 @@
 .arena-advice button { width: 100%; text-align: center; }
 .arena-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: .35em .5em; font-size: .82rem; }
 .arena-details h3 { font-size: .9rem; }
+.arena-details h3:has(.stats-button) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .arena-details dl { display: grid; grid-template-columns: auto 1fr; gap: 1px .7em; }
 .arena-details dt { color: var(--text-2); }
 .arena-details dd small { display: block; font-size: .92em; font-weight: 400; line-height: 1.45; }

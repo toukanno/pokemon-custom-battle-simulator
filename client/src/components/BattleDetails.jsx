@@ -1,6 +1,8 @@
 import { Fragment } from 'react';
+import BaseStatsButton, { StatTable } from './BaseStats';
 import KnownFoes from './KnownFoes';
 import PokemonSprite from './PokemonSprite';
+import { baseStatsOf, statRows } from '../utils/baseStats';
 import { BOOST_LABELS, STATS, activeMembers, megaForms } from '../utils/champions';
 import { statusJa, typeJa } from '../utils/ja';
 import { statsText } from '../utils/originals';
@@ -35,6 +37,7 @@ function ActiveDetails({ data, member, title, known, megaUsed }) {
   const boosts = Object.entries(member.boosts).map(([stat, stages]) => `${BOOST_LABELS[stat]}${stages > 0 ? '+' : ''}${stages}`);
   const item = data.items[member.item];
   const itemName = item?.ja ?? (member.lostItem ? `なし（${data.items[member.lostItem].ja}はもうない）` : unknown);
+  const baseStats = baseStatsOf(data, member);
   const moves = member.moves.map((move) => data.moves[move.id ?? move]).filter(Boolean);
   return (
     <section>
@@ -50,7 +53,7 @@ function ActiveDetails({ data, member, title, known, megaUsed }) {
         <dt>技</dt><dd>{moves.length > 0 ? moves.map((move) => <div key={move.ja}>{move.ja}<Note text={move.note} /></div>) : unknown}</dd>
         <dt>能力変化</dt><dd>{boosts.length > 0 ? boosts.join('、') : 'なし'}</dd>
         {(member.status || member.effects.length > 0) && <><dt>状態</dt><dd>{[member.status && statusJa(member.status), ...member.effects.map(({ ja }) => ja)].filter(Boolean).join('、')}</dd></>}
-        {member.own && <><dt>種族値</dt><dd>{statsText(member.own.baseStats)}</dd></>}
+        {baseStats && <><dt>種族値</dt><dd>{statsText(baseStats)}</dd></>}
         {known && <><dt>能力</dt><dd>{STATS.slice(1).map(({ id, label }) => `${label}${member.stats[id]}`).join('・')}</dd></>}
       </dl>
     </section>
@@ -64,7 +67,12 @@ export default function BattleDetails({ data, view, series = null }) {
       {activeMembers(view.opponent).map((member, i) => <ActiveDetails key={`opponent${i}`} data={data} member={member} title="相手" known={false} megaUsed={view.opponent.megaUsed} />)}
       {activeMembers(view.player).map((member, i) => <ActiveDetails key={`player${i}`} data={data} member={member} title="自分" known megaUsed={view.player.megaUsed} />)}
       <section>
-        <h3>相手のチーム</h3>
+        <h3>相手のチーム
+          <BaseStatsButton className="stats-button" label="全員の種族値" title="種族値">
+            <StatTable title="相手" rows={statRows(data, view.opponent, false)} />
+            <StatTable title="自分" rows={statRows(data, view.player, true)} />
+          </BaseStatsButton>
+        </h3>
         <ul className="arena-foes">
           {view.opponent.team.map((member, index) => (
             <li key={index} className={member.fainted ? 'fainted' : member.seen ? 'seen' : ''}>
