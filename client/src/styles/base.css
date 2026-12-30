@@ -135,6 +135,7 @@ button:disabled { cursor: default; }
 .sound-levels label { display: grid; grid-template-columns: 4em 1fr 2.4em; align-items: center; gap: 8px; font-size: var(--size-s); font-weight: 600; }
 .sound-levels input { width: 100%; min-height: 32px; }
 .sound-levels select { grid-column: 2 / -1; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--field); color: var(--text); font-size: 1rem; }
+.sound-levels p { margin: -6px 0 0; color: var(--text-2); font-size: var(--size-xs); }
 .sound-levels output { text-align: right; font-variant-numeric: tabular-nums; }
 input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); }
 
