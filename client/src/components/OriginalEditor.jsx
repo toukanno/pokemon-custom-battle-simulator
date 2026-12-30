@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { STATS, createMember } from '../utils/champions';
 import { TYPES, typeJa } from '../utils/ja';
-import { cleanName, freeStats, nameProblem } from '../utils/originals';
+import { cleanName, nameProblem, sumOf } from '../utils/originals';
 
 /** The name, types and base stats of an original, which its player chooses. */
 export default function OriginalEditor({ data, member, otherNames, headingId, onChange }) {
@@ -9,8 +9,8 @@ export default function OriginalEditor({ data, member, otherNames, headingId, on
   // What is being typed. The team keeps the last name that can be used.
   const [typed, setTyped] = useState(member.name);
   const [first, second] = member.types;
-  const { min, max, total } = data.originals.stats;
-  const left = freeStats(data, member.baseStats);
+  // Six at the most stay below the limit of the total, so only each one has to be kept in its range.
+  const { min, max } = data.originals.stats;
   const problem = nameProblem(data, member.species, cleanName(data, typed), otherNames);
 
   function rename(text) {
@@ -21,7 +21,7 @@ export default function OriginalEditor({ data, member, otherNames, headingId, on
 
   function setStat(index, value) {
     const wanted = Math.max(min, Math.min(max, Math.round(value) || min));
-    onChange({ baseStats: member.baseStats.map((stat, place) => (place === index ? Math.min(wanted, stat + left) : stat)) });
+    onChange({ baseStats: member.baseStats.map((stat, place) => (place === index ? wanted : stat)) });
   }
 
   function reset() {
@@ -57,9 +57,8 @@ export default function OriginalEditor({ data, member, otherNames, headingId, on
       </div>
       <div className="editor-heading own-stats-heading">
         <h4>種族値<small>1つ{min}〜{max}</small></h4>
-        <span role="status">残り <strong>{left}</strong> / {total}</span>
+        <span role="status">合計 <strong>{sumOf(member.baseStats)}</strong></span>
       </div>
-      {left === 0 && <p className="points-full">合計{total}を使い切っています。どれかを減らすと、ほかを増やせます。</p>}
       {STATS.map(({ id: stat, label }, index) => {
         const value = member.baseStats[index];
         return (
@@ -68,7 +67,7 @@ export default function OriginalEditor({ data, member, otherNames, headingId, on
             <strong className="point-stat">{value}</strong>
             <button type="button" aria-label={`${label}の種族値を1減らす`} disabled={value === min} onClick={() => setStat(index, value - 1)}>−</button>
             <input type="range" min={min} max={max} value={value} aria-label={`${label}の種族値`} onChange={(event) => setStat(index, Number(event.target.value))} />
-            <button type="button" aria-label={`${label}の種族値を1増やす`} disabled={value === max || left === 0} onClick={() => setStat(index, value + 1)}>＋</button>
+            <button type="button" aria-label={`${label}の種族値を1増やす`} disabled={value === max} onClick={() => setStat(index, value + 1)}>＋</button>
           </div>
         );
       })}

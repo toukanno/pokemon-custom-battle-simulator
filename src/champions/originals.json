@@ -1,7 +1,7 @@
 {
   "perTeam": 2,
   "nameLength": 10,
-  "stats": { "min": 20, "max": 180, "total": 600 },
+  "stats": { "min": 20, "max": 255, "total": 2000 },
   "withoutAbilities": [
     "wonderguard", "battlebond", "stancechange", "disguise", "zerotohero", "multitype", "zenmode", "powerconstruct", "schooling", "rkssystem",
     "shieldsdown", "gulpmissile", "iceface", "asoneglastrier", "asonespectrier", "terashift", "teraformzero", "forecast", "hungerswitch",
