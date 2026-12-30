@@ -4,8 +4,7 @@ import PokemonSprite from './PokemonSprite';
 import TypeBadge from './TypeBadge';
 import { TYPES, searchKey, typeJa } from '../utils/ja';
 import { GENERATIONS, KINDS, NEXT_VIEW, isInView } from '../utils/kinds';
-
-const total = (species) => species.stats.reduce((sum, value) => sum + value, 0);
+import { ORDERS, USAGE, inOrder, numbersOf } from '../utils/orders';
 
 const ALL_KINDS = Object.fromEntries(KINDS.map(({ id }) => [id, 'with']));
 
@@ -14,7 +13,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   // With every Pokémon to choose from, those that are used in battle come first.
-  const [sort, setSort] = useState(data.rank ? 'usage' : 'number');
+  const [sort, setSort] = useState(data.rank ? USAGE : 'number');
   const [everyone, setEveryone] = useState(false);
   const [megaOnly, setMegaOnly] = useState(false);
   const [generation, setGeneration] = useState('');
@@ -40,18 +39,14 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
       (!query || searchKey(species.ja).includes(query) || species.name.toLowerCase().includes(query) || has(id, species)) &&
       (!type || species.types.includes(type)) && (!megaOnly || megaSpecies.has(id)) && (!generation || species.gen === Number(generation)) &&
       !without.includes(species.kind) && isInView(species.kind, views));
-    if (sort === 'usage') list.sort(([a, one], [b, two]) => (places.get(a) ?? places.size) - (places.get(b) ?? places.size) || one.num - two.num);
-    else if (sort === 'total') list.sort(([, a], [, b]) => total(b) - total(a));
-    else if (sort === 'speed') list.sort(([, a], [, b]) => b.stats[5] - a.stats[5]);
-    else if (sort === 'name') list.sort(([, a], [, b]) => a.ja.localeCompare(b.ja, 'ja'));
-    else list.sort(([, a], [, b]) => a.num - b.num);
-    return list;
+    return inOrder(list, sort, places);
   }, [data, search, type, sort, megaOnly, megaSpecies, places, generation, without, views]);
-  // The rest is a search or a press away: over a thousand cards at once help nobody.
+  // The list by usage stops at those that are used. In any other order somebody
+  // would be missing from the place where they are looked for.
   const viewed = Object.values(views);
   const searching = search.trim() !== '' || type !== '' || megaOnly || generation !== '' || viewed.includes('only');
   const narrowed = searching || viewed.includes('without');
-  const shown = places.size === 0 || searching || everyone ? entries : entries.filter(([id]) => places.has(id));
+  const shown = sort !== USAGE || searching || everyone ? entries : entries.filter(([id]) => places.has(id));
 
   function clear() {
     setSearch('');
@@ -75,11 +70,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
           {GENERATIONS.map((number) => <option key={number} value={number}>第{number}世代</option>)}
         </select>
         <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
-          {data.rank && <option value="usage">よく使われる順</option>}
-          <option value="number">図鑑順</option>
-          <option value="name">名前順</option>
-          <option value="total">種族値合計順</option>
-          <option value="speed">素早さ順</option>
+          {ORDERS.filter(({ id }) => id !== USAGE || data.rank).map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
         <label className="filter-check">
           <input type="checkbox" checked={megaOnly} onChange={(event) => setMegaOnly(event.target.checked)} />
@@ -93,7 +84,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
         </div>
       )}
       <div className="picker-found">
-        <p className="picker-count" role="status">{shown.length < entries.length ? `対戦でよく使われる${shown.length}匹。ほかの${entries.length - shown.length}匹は検索や絞り込みで` : `${entries.length}匹`}</p>
+        <p className="picker-count" role="status">{shown.length < entries.length ? `対戦でよく使われる${shown.length}匹。ほかの${entries.length - shown.length}匹は検索や絞り込み、ほかの並び順で` : `${entries.length}匹`}</p>
         {narrowed && <button type="button" onClick={clear}>絞り込みを解除</button>}
       </div>
       <div className="species-grid">
@@ -105,7 +96,7 @@ export default function SpeciesPicker({ data, team, without, onPick }) {
               <span className="species-text">
                 <strong>{species.ja}</strong>
                 <span className="type-badges">{species.types.map((entry) => <TypeBadge key={entry} type={entry} />)}</span>
-                <small>{taken ? 'チームにいます' : `合計 ${total(species)}・素早さ ${species.stats[5]}${megaSpecies.has(id) ? '・メガ' : ''}`}</small>
+                <small>{taken ? 'チームにいます' : `${numbersOf(species, sort)}${megaSpecies.has(id) ? '・メガ' : ''}`}</small>
               </span>
             </button>
           );
