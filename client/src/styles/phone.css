@@ -35,8 +35,12 @@
   .arena-target .arena-bench-text { flex: 1; }
   .arena-target .arena-matchup { margin-left: 52px; }
   .arena-controls .arena-back { min-height: 40px; }
-  .arena-roster .arena-bench-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .8em; }
+  .arena-roster .arena-bench-text { display: flex; flex-wrap: wrap; align-items: center; column-gap: .8em; }
   .arena-roster .arena-bench-text > small:last-child { flex-basis: 100%; }
+  /* Those who can't come in take less room, so that all four are in view. */
+  .arena-roster button:disabled { min-height: 0; padding-block: 2px; }
+  .arena-roster button:disabled .pokemon-art { height: 32px; }
+  .arena-roster button:disabled .arena-bench-text > small:last-child { display: none; }
   .arena-history { margin-top: 10px; }
 
   /* Words that were too small to read, and buttons that were too small to hit. */
@@ -46,6 +50,8 @@
   .arena-controls small, .arena-pp, .arena-matchup { font-size: 11px; }
   .arena-hud { font-size: .75rem; }
   .arena-hud-title span, .arena-hud-foot, .arena-boosts li, .arena-hp { font-size: 11px; }
+  .arena-hud-title strong { font-size: max(12px, 1em); }
+  .arena-hud-title .tera-badge, .arena-turn { font-size: 11px; }
   .arena-hud-foot, .arena-hp { margin-top: .2em; }
   .choice-row label, .kind-switches button, .stats-button, .picker-found button:not(.stats-button), .hint-switch { min-height: 44px; }
   .point-row { grid-template-columns: 3.2em 2.1em 44px minmax(40px, 1fr) 44px auto 1.6em; }
@@ -54,6 +60,15 @@
 
   .danger-link { min-height: 44px; }
   .filter-bar select { padding-inline: 8px 4px; }
+  .species-picker .filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .species-picker .filter-bar input[type='search'] { grid-column: 1 / -1; min-width: 0; }
+  .species-picker .filter-check { padding-left: 8px; }
+  /* Beside the picture the base stats had no room, so they go below it. */
+  .species-card:has(.card-stats) { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-content: center; gap: 2px 4px; }
+  .species-card:has(.card-stats) .species-text { display: contents; }
+  .species-card:has(.card-stats) > .pokemon-art { grid-row: 1 / span 3; }
+  .species-card .card-stats { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); justify-content: stretch; gap: 0 .5em; padding-left: 8px; }
+  .species-card .card-stats span { white-space: nowrap; }
   .type-table li { gap: 4px; padding-inline: 8px; }
   .speed-line { max-height: 50svh; }
   .sound-levels { width: min(354px, calc(100vw - 36px)); }
@@ -91,6 +106,11 @@
 
 /* The narrowest phones: what a choice is about goes above it, and the choices may wrap. */
 @media (max-width: 370px) {
+  .app-header { gap: 4px; }
+  .header-link { padding-inline: 9px; font-size: .8rem; }
+  .team-tabs button { padding-inline: 0; white-space: nowrap; }
+  .point-row { grid-template-columns: 2.8em 2em 40px minmax(20px, 1fr) 40px 34px 1.4em; gap: 4px; }
+  .point-row .point-max { padding: 0; white-space: nowrap; }
   .setup-settings fieldset, .setup-settings .cpu-team { display: block; }
   .setup-settings fieldset legend { float: none; margin-bottom: 4px; }
   .setup-settings .choice-row { grid-auto-columns: minmax(0, 1fr); }
@@ -111,12 +131,20 @@
   .arena-landscape, .arena-landscape.pair { --stage: max(220px, calc(100svh - 56px - var(--safe-top) - var(--safe-bottom))); grid-area: 1 / 1 / 3 / 2; height: var(--stage); min-height: 0; aspect-ratio: auto; }
   .arena-landscape:not(.pair) .opponent { --model-size: clamp(100px, calc(var(--stage) * .46), 34cqw); }
   .arena-landscape:not(.pair) .player { --model-size: clamp(118px, calc(var(--stage) * .56), 42cqw); }
+  .arena-landscape.pair .arena-hud { width: clamp(124px, 32cqw, 144px); padding: 4px 8px; }
+  .arena-landscape.pair .arena-huds.player { flex-direction: column; gap: 4px; }
+  .arena-landscape.pair .opponent.place-1 { --model-y: 54%; }
   .arena-field { grid-column: 2; padding: 6px 8px 0; }
   .arena-console { grid-column: 2; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 6px 8px; }
-  .arena-dialogue { display: grid; align-content: center; min-height: 44px; padding: 4px 12px; }
+  .arena-dialogue { display: grid; align-content: center; min-height: 38px; padding: 4px 12px; }
   .arena-dialogue-label { display: none; }
   .arena-dialogue p { margin-top: 0; font-size: .92rem; line-height: 1.45; }
   .arena-controls { align-content: start; gap: 6px; }
+  .arena-controls .arena-mega { min-height: 38px; padding-block: 4px; }
+  .arena-controls .arena-target { flex-wrap: wrap; gap: 2px 8px; padding-block: .3em; }
+  .arena-target .arena-bench-text { flex: 1; }
+  .arena-target .arena-matchup { margin-left: 52px; }
+  .arena-bench-text strong { font-size: .9rem; }
   .arena-controls .arena-move { padding-block: .3em; }
   .arena-controls .arena-move strong { font-size: .9rem; }
   .arena-command-grid:not(.explaining) .arena-move strong { grid-column: 1 / -1; }
@@ -124,8 +152,29 @@
   .arena-command-grid:not(.explaining) .arena-pp { grid-area: 2 / 2; }
   .arena-command-grid:not(.explaining) .arena-move-info { grid-column: 1 / -1; column-gap: .4em; }
   .arena-controls small, .arena-pp, .arena-matchup, .arena-hud-title span, .arena-hud-foot, .arena-boosts li, .arena-hp { font-size: 11px; }
+  .arena-hud-title strong { font-size: max(12px, 1em); }
+  .arena-hud-title .tera-badge, .arena-turn { font-size: 11px; }
   .arena-hp { margin-top: .2em; }
   .arena-command-grid.explaining, .arena-details { grid-template-columns: minmax(0, 1fr); }
   .arena-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .arena-roster .arena-bench-text > small:last-child { display: none; }
+
+  /* Choosing who fights: the other team in one row, the own cards wide enough to stay short, and the start button always in reach. */
+  .selection { width: calc(100% - 24px); margin: 0 auto; }
+  .selection-heading { margin-bottom: 8px; }
+  .selection-stage { height: 44px; }
+  .selection-sides { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .selection section { padding: 10px 12px; border-radius: var(--radius); }
+  .selection section h3 { margin-bottom: 6px; font-size: var(--size-m); }
+  .selection-foes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .selection-foes li { align-content: start; padding: 2px 2px 6px; }
+  .selection-foes .pokemon-art { width: 48px; height: 48px; }
+  .selection-foes strong { font-size: .74rem; line-height: 1.3; }
+  .selection-foes .type-badge { padding: 0 6px; font-size: .69rem; }
+  .pick-text { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; }
+  .pick-text > small:last-of-type, .pick-matchups { flex-basis: 100%; }
+  .pick-matchups { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pick-matchups > span { justify-content: center; padding: 0 2px 0 0; }
+  .selection-actions { position: sticky; z-index: 10; bottom: 0; margin: 8px -12px 0; padding: 6px 12px calc(6px + var(--safe-bottom)); background: var(--bg); }
+  .selection-actions button { min-height: 44px; }
 }
