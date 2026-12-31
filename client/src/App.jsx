@@ -552,6 +552,8 @@ export default function App() {
               <TwoStepButton disabled={busy} onConfirm={() => keepSeries(null)} label="やめる" confirm="本当にやめる" />
             </section>
           )}
+          {/* Above the long list of Pokémon, and never on the screens of a match. */}
+          {showsShopAd(window.location.hostname, import.meta.env.VITE_PREVIEW === '1') && <ShopAd />}
           <div className="setup-columns">
             <section className="setup-settings" aria-label="対戦の設定">
               <ChoiceRow legend="対戦形式" name="style" choices={STYLES} value={style} onChange={changeStyle} disabled={busy} />
@@ -586,8 +588,6 @@ export default function App() {
               <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
             </section>
           </div>
-          {/* Below everything there is to press, and never on the screens of a match. */}
-          {showsShopAd(window.location.hostname, import.meta.env.VITE_PREVIEW === '1') && <ShopAd />}
         </main>
       )}
 

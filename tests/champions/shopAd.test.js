@@ -30,8 +30,10 @@ test('the ad says what it is, and its link is marked as paid for', () => {
   assert.equal(new URL(tag[1]).hostname, 'hb.afl.rakuten.co.jp');
 });
 
-test('the ad stands at the end of the setup screen only', () => {
+test('the ad stands on the setup screen only, above the settings and the list', () => {
   const app = read('App.jsx');
   assert.equal(app.match(/<ShopAd \/>/g).length, 1);
-  assert.match(app, /<ShopAd \/>\}\s*<\/main>\s*\)\}\s*\{screen === 'selection'/);
+  const at = app.indexOf('<ShopAd />');
+  assert.ok(app.indexOf("{screen === 'setup' && (") < at && at < app.indexOf("{screen === 'selection' && ("));
+  assert.match(app, /<ShopAd \/>\}\s*<div className="setup-columns">/);
 });
