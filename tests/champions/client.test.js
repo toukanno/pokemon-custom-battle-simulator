@@ -304,12 +304,16 @@ test('every effect can be drawn, never flashes twice in a row, and leaves the st
     fx.play({ kind: 'switch', side: 'player', name: 'x', time: 1700 });
     frames.splice(0).forEach((task) => task(now - 400));
     const thrown = { zoom: fx.lens.zoom, x: Math.abs(fx.lens.x) };
+    // From then on it goes by the time between frames, however far behind their stamps are.
+    for (let i = 1; i <= 12; i += 1) frames.splice(0).forEach((task) => task(now - 400 + i * 16));
+    thrown.moves = fx.lens.zoom > 1.01 && fx.lens.zoom < 1.2;
     return { thrown, cues: cues.length, unfinished, unknown: cues.filter(({ kind }) => typeof fx[kind] !== 'function').length, close: flashes.filter((at, i) => i && at - flashes[i - 1] < 500).length, flashes: flashes.length };`,
   [...new Set(Object.values(data.moves).map(({ type }) => type)), 'stellar'], 'battleFx.js');
   expect(report).toMatchObject({ unfinished: [], unknown: 0, close: 0 });
   expect(report.flashes).toBeGreaterThan(10);
   expect(report.thrown.zoom).toBeCloseTo(1);
   expect(report.thrown.x).toBeCloseTo(0);
+  expect(report.thrown.moves).toBe(true);
 });
 
 test('every cue that is drawn has a sound', () => {
