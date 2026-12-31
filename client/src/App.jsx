@@ -18,6 +18,7 @@ import QuizCard from './components/QuizCard';
 import QuizScreen from './components/QuizScreen';
 import ResultScreen from './components/ResultScreen';
 import SharedMatch from './components/SharedMatch';
+import ShopAd from './components/ShopAd';
 import SelectionScreen from './components/SelectionScreen';
 import StagePicker from './components/StagePicker';
 import SoundControl from './components/SoundControl';
@@ -38,6 +39,7 @@ import { BIG_POOL, DEFAULT_POOL, POOLS } from './utils/pools';
 import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
 import { TEAM_SLOTS, forgetMatch, keepHunter, readChallenge, readDaily, readHunt, readLength, readMatch, readMonsters, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeHunt, storeLength, storeMatch, storeMonsters, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
+import { showsShopAd } from './utils/shopAd';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
 const RIVALS = [
@@ -584,6 +586,8 @@ export default function App() {
               <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
             </section>
           </div>
+          {/* Below everything there is to press, and never on the screens of a match. */}
+          {showsShopAd(window.location.hostname, import.meta.env.VITE_PREVIEW === '1') && <ShopAd />}
         </main>
       )}
 

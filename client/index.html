@@ -22,6 +22,17 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="ポケモン カスタム対戦シミュレーター。個人制作の非公式ツール" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- 閲覧数を数えるVercel Web Analytics。公開サイトだけで動かし、アドレスの ? と # から後ろは送らない。 -->
+    <script>
+      if (['battle.toukanno.com', 'pokemon-custom-battle-simulator.vercel.app'].includes(location.hostname)) {
+        window.va = function () { (window.vaq = window.vaq || []).push(arguments) }
+        window.va('beforeSend', event => ({ ...event, url: event.url.split(/[?#]/)[0] }))
+        const script = document.createElement('script')
+        script.defer = true
+        script.src = '/_vercel/insights/script.js'
+        document.head.append(script)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

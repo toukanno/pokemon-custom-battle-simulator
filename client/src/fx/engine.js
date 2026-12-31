@@ -78,16 +78,18 @@ export default class Engine {
 
   start() {
     if (this.frame !== null) return;
-    this.previous = performance.now();
+    this.started = performance.now();
+    this.previous = null;
     this.frame = requestAnimationFrame(this.tick);
   }
 
   tick(now) {
-    // A busy browser may stamp the first frame with a time from before the start.
-    const gap = Math.max(0, now - this.previous);
-    this.previous = Math.max(now, this.previous);
+    // Only the time between two frames counts: a busy browser stamps them with a time from before the start.
+    const first = this.previous === null;
+    const gap = first ? 0 : now - this.previous;
+    this.previous = now;
     // The tab was hidden: whatever was going on is long over.
-    if (gap > 1000) {
+    if (gap > 1000 || (first && now - this.started > 1000)) {
       this.clear();
       return;
     }
