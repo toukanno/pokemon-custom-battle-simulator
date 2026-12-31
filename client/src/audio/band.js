@@ -18,7 +18,7 @@ const VOICES = {
   flute: { bus: 'lead', level: 0.2, attack: 0.035, scoop: -130, vibrato: 30, breath: 0.4, sides: [[0, ['sine', 0, 1], ['triangle', 2, 0.42], ['sine', 1200, 0.16]]] },
   koto: { bus: 'lead', level: 0.92, string: 'koto' },
   soft: { bus: 'lead', level: 0.3, attack: 0.03, vibrato: 8, sides: [[0, ['triangle', 0, 1], ['sine', 1200, 0.12]]] },
-  pluck: { bus: 'lead', level: 0.25, attack: 0.003, ring: 0.32, tone: [5200, 5200, 700, 0.09], sides: [[0, ['triangle', 0, 1], ['sawtooth', 4, 0.4]]] },
+  pluck: { bus: 'lead', level: 0.32, attack: 0.003, ring: 0.32, tone: [5200, 5200, 700, 0.09], sides: [[0, ['triangle', 0, 1], ['sawtooth', 4, 0.4]]] },
 };
 const ARPEGGIOS = {
   pluck: { level: 0.12, attack: 0.002, ring: 0.2, tone: [5600, 5600, 700, 0.055], sides: [[0, ['sawtooth', 4, 1], ['square', -5, 0.5]]] },
