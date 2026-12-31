@@ -13,11 +13,15 @@
   isolation: isolate;
   container-type: inline-size;
   aspect-ratio: 2.2;
-  background: var(--surface) center 53% / cover no-repeat;
-  image-rendering: var(--art);
+  background: var(--surface);
   overflow: hidden;
   min-height: 260px;
 }
+
+/* Everything that the camera moves. The names and HP stay where they are. */
+.arena-camera, .arena-scenery { position: absolute; inset: 0; }
+.arena-camera { isolation: isolate; pointer-events: none; }
+.arena-scenery { background: center 53% / cover no-repeat; image-rendering: var(--art); }
 
 .arena-turn {
   position: absolute;
@@ -45,6 +49,7 @@
   --model-size: clamp(113px, 24cqw, 270px);
   --attack-x: -14%;
   --attack-y: 12%;
+  --depth: 1.12;
 }
 
 .arena-combatant.player {
@@ -53,6 +58,7 @@
   --model-size: clamp(138px, 31cqw, 320px);
   --attack-x: 14%;
   --attack-y: -12%;
+  --depth: .88;
 }
 
 .arena-platform {
@@ -99,16 +105,21 @@
 /* Keeps a dark Pokémon apart from the night behind it. */
 .arena-landscape.dark .arena-figure img { filter: drop-shadow(0 0 2px #dbe7ffc9); }
 .arena-figure[data-fainted='true'] { opacity: 0; }
-.arena-figure.physical { animation: arena-lunge calc(.72s / var(--pace)) cubic-bezier(.5,0,.3,1) both; }
-.arena-figure.special, .arena-figure.status, .arena-figure.guard { animation: arena-charge calc(.5s / var(--pace)) ease both; }
-.arena-figure.special[data-strong='true'] { animation-duration: calc(.8s / var(--pace)); }
-.arena-figure.hit { animation: arena-hit calc(.42s / var(--pace)) ease-out both; }
-.arena-figure.hit[data-strong='true'] { animation-duration: calc(.58s / var(--pace)); --hit: 2; }
-.arena-figure.hurt, .arena-figure.lower, .arena-figure.ailment { animation: arena-shiver calc(.32s / var(--pace)) ease-out both; }
+/* An attack lands at 60 % of its time; the hit of the other side begins at that moment. */
+.arena-figure.physical, .arena-figure.special, .arena-figure.status { animation: arena-dash calc(var(--contact) / .6 / var(--pace)) calc(var(--lead) / var(--pace)) both; }
+.arena-figure.physical:is([data-element='ground'], [data-element='rock']) { animation-name: arena-stomp; }
+.arena-figure.special { animation-name: arena-cast; }
+.arena-figure.status { animation-name: arena-charge; }
+.arena-figure.hit { animation: arena-hit calc(.62s / var(--pace)) ease-out both; }
+.arena-figure.hurt, .arena-figure.lower, .arena-figure.ailment { animation: arena-shiver calc(.36s / var(--pace)) ease-out both; }
 .arena-figure.raise, .arena-figure.heal { animation: arena-lift calc(.42s / var(--pace)) ease both; }
-.arena-figure.switch, .arena-figure.form { animation: arena-arrive calc(.52s / var(--pace)) cubic-bezier(.2,1.3,.4,1) both; }
-.arena-figure.faint { animation: arena-faint calc(.85s / var(--pace)) ease-in both; }
-.arena-figure.mega, .arena-figure.tera { animation: arena-mega calc(1.7s / var(--pace)) ease both; }
+.arena-figure.guard { animation: arena-brace calc(.42s / var(--pace)) ease both; }
+.arena-figure.dodge { animation: arena-dodge calc(.52s / var(--pace)) ease both; }
+.arena-figure.switch { animation: arena-arrive calc(.62s / var(--pace)) both; }
+.arena-figure.switch[data-beast] { animation: arena-loom calc(1.7s / var(--pace)) both; }
+.arena-figure.form { animation: arena-change calc(.52s / var(--pace)) ease both; }
+.arena-figure.faint { animation: arena-faint calc(.2s / var(--pace)) both; }
+.arena-figure.mega, .arena-figure.tera { animation: arena-mega calc(1.8s / var(--pace)) both; }
 
 /* A Terastallized Pokémon stands among crystals in the colour of its new type. */
 .arena-landscape .arena-model.terastallized img { filter: drop-shadow(0 0 .14em #fff) drop-shadow(0 0 .5em var(--tera)) saturate(1.2) brightness(1.06); }
@@ -128,26 +139,42 @@
 @keyframes arena-crystal { 50% { opacity: .58; filter: brightness(1.25); } }
 .arena-hud-title .tera-badge { flex: none; padding: 0 .55em; border-radius: 4px; font-size: max(9.5px, .62em); }
 
-/* Over the Pokémon, under their names and HP. */
+/* One lies behind the Pokémon and one in front of them; both under the names and HP. */
 .arena-canvas { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.arena-canvas.behind { z-index: 0; }
 
-.arena-pop {
+.arena-remark {
   position: absolute;
   z-index: 2;
+  left: var(--model-x);
+  top: var(--model-y);
+  width: var(--model-size);
+  height: var(--model-size);
+  transform: translate(-50%, -100%);
+}
+.arena-pop {
+  --edge: #3a0f04;
+  position: absolute;
   left: 50%;
-  top: 12%;
+  top: 14%;
   color: #fff;
-  font-size: clamp(1.1rem, 4.2cqw, 2.3rem);
+  font-size: calc(clamp(1.25rem, 5cqw, 2.6rem) * (.72 + var(--force, 1) * .28));
   font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
   line-height: 1;
   white-space: nowrap;
-  text-shadow: 0 0 4px #2a1206, 0 2px 0 #7c2410, 2px 0 0 #7c2410, -2px 0 0 #7c2410, 0 -2px 0 #7c2410;
-  animation: arena-pop calc(.7s / var(--pace)) ease-out both;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .22em var(--edge);
+  animation: arena-pop calc(.95s / var(--pace)) both;
 }
-.arena-pop.critical { color: #ffe36b; font-size: clamp(1.4rem, 5.6cqw, 3rem); }
-.arena-pop.heal { text-shadow: 0 0 4px #0c2a12, 0 2px 0 #1f7a3a, 2px 0 0 #1f7a3a, -2px 0 0 #1f7a3a, 0 -2px 0 #1f7a3a; }
-.arena-pop.banner { top: 30%; font-size: clamp(1.2rem, 5cqw, 2.7rem); font-style: italic; letter-spacing: .04em; animation: arena-banner calc(.6s / var(--pace)) cubic-bezier(.2,1.5,.4,1) both; }
-.arena-pop.great { color: #ffd27a; }
+.arena-pop.great { color: #ffc257; --edge: #5a1200; }
+.arena-pop.critical { color: #ffe95c; --edge: #6b2300; }
+.arena-pop.slight { color: #cdd6e6; --edge: #1d2430; font-size: clamp(1rem, 3.6cqw, 1.9rem); }
+.arena-pop.heal { color: #b9ffe2; --edge: #06402f; }
+.arena-pop.banner { top: 42%; padding: .1em .7em; background: linear-gradient(90deg, transparent, #1a0803d9 18% 82%, transparent); color: #ffd27a; font-size: clamp(1.35rem, 5.6cqw, 3rem); letter-spacing: .04em; animation: arena-banner calc(.62s / var(--pace)) both; }
+.arena-pop.banner.critical { color: #ffe95c; }
 
 /* Weather and terrain stay as long as they last, so they are plain CSS layers. */
 .arena-weather, .arena-terrain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -165,11 +192,32 @@
 .arena-terrain[data-terrain='psychicterrain'] { background: radial-gradient(ellipse at 50% 90%, #ff9fe0e6, #a03fd180 55%, transparent 80%); }
 .arena-terrain[data-terrain='mistyterrain'] { background: radial-gradient(ellipse at 50% 90%, #ffe3f6e6, #ef9dcf80 55%, transparent 80%); }
 
-@keyframes arena-lunge {
-  0% { transform: none; }
-  30% { transform: translate(calc(var(--attack-x) * -.55), calc(var(--attack-y) * -.55)) scale(.97); }
-  56% { transform: translate(calc(var(--attack-x) * 5), calc(var(--attack-y) * 4)) scale(1.07); }
-  70% { transform: translate(calc(var(--attack-x) * 4.2), calc(var(--attack-y) * 3.4)) scale(1.04); }
+/* Crouches, then is at its target in an instant, and springs back. */
+@keyframes arena-dash {
+  0% { transform: none; animation-timing-function: ease-out; }
+  30% { transform: translate(calc(var(--attack-x) * -.8), calc(var(--attack-y) * -.35)) scale(1.05, .92); filter: brightness(1.25) drop-shadow(0 0 .5em var(--aura)); }
+  40% { transform: translate(calc(var(--attack-x) * -1), calc(var(--attack-y) * -.4)) scale(1.06, .9); filter: brightness(1.35) drop-shadow(0 0 .5em var(--aura)); animation-timing-function: cubic-bezier(.5,0,.8,.7); }
+  56% { transform: translate(var(--dash-x, 200%), var(--dash-y, -40%)) scale(var(--depth)); filter: brightness(1.2) drop-shadow(0 0 .5em var(--aura)); }
+  67% { transform: translate(calc(var(--dash-x, 200%) * .97), var(--dash-y, -40%)) scale(var(--depth)); filter: none; animation-timing-function: ease-in-out; }
+  92% { transform: translate(calc(var(--attack-x) * -.15), 0); }
+  100% { transform: none; }
+}
+/* Jumps and comes down with all its weight; the ground does the rest. */
+@keyframes arena-stomp {
+  0% { transform: none; animation-timing-function: ease-out; }
+  12% { transform: translateY(4%) scale(1.09, .88); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+  28% { transform: translateY(-34%) scale(.97, 1.05); filter: brightness(1.25) drop-shadow(0 0 .5em var(--aura)); animation-timing-function: cubic-bezier(.7,0,1,.6); }
+  37.2% { transform: translateY(0) scale(1.16, .8); filter: brightness(1.4) drop-shadow(0 0 .5em var(--aura)); animation-timing-function: ease-out; }
+  52% { transform: scale(.98, 1.03); filter: none; }
+  66%, 100% { transform: none; }
+}
+/* Draws itself up, thrusts forward as the energy leaves it, and is pushed back. */
+@keyframes arena-cast {
+  0% { transform: none; animation-timing-function: ease-out; }
+  26% { transform: translate(calc(var(--attack-x) * -.6), 0) scale(1.02, .96); filter: brightness(1.2) drop-shadow(0 0 .5em var(--aura)); }
+  32% { transform: translate(calc(var(--attack-x) * -.75), 0) scale(1.03, .95); filter: brightness(1.45) drop-shadow(0 0 .5em var(--aura)); animation-timing-function: cubic-bezier(.2,.9,.3,1); }
+  38% { transform: translate(calc(var(--attack-x) * .85), calc(var(--attack-y) * .3)) scale(1.06); filter: brightness(1.6) drop-shadow(0 0 .5em var(--aura)); }
+  58% { transform: translate(calc(var(--attack-x) * .35), 0) scale(1.03); filter: brightness(1.25) drop-shadow(0 0 .5em var(--aura)); }
   100% { transform: none; }
 }
 @keyframes arena-shiver {
@@ -182,23 +230,29 @@
   45% { transform: translateY(-5%) scale(1.05); filter: brightness(1.35); }
 }
 @keyframes arena-mega {
-  0% { transform: none; filter: none; }
-  45% { transform: scale(.94); filter: brightness(3.2) saturate(0); }
-  53% { transform: scale(1.02); filter: brightness(6) saturate(0); }
-  64% { transform: scale(1.22); filter: brightness(1.7); }
-  100% { transform: none; filter: none; }
+  0% { transform: none; filter: brightness(1) invert(0); }
+  18% { transform: translateY(-2%); filter: brightness(1.5) invert(0); }
+  34% { transform: translateY(-3%) scale(.98); filter: brightness(4) invert(0); }
+  39.9% { filter: brightness(8) invert(0); }
+  40%, 51% { transform: translateY(-3%) scale(.94); filter: brightness(0) invert(1); }
+  56% { transform: scale(1.24); filter: brightness(0) invert(1); }
+  56.1% { transform: scale(1.24); filter: brightness(5) invert(0); animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+  70% { transform: scale(1.05); filter: brightness(1.6) invert(0); }
+  100% { transform: none; filter: brightness(1) invert(0); }
 }
 @keyframes arena-pop {
-  0% { opacity: 0; transform: translate(-50%, 40%) scale(.5); }
-  22% { opacity: 1; transform: translate(-50%, -30%) scale(1.25); }
-  40% { transform: translate(-50%, -30%) scale(1); }
-  78% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -90%) scale(1); }
+  0% { opacity: 1; transform: translate(-50%, -20%) scale(1.7); animation-timing-function: cubic-bezier(.2,.9,.3,1); }
+  16% { transform: translate(-50%, -30%) scale(.9); }
+  26% { transform: translate(-50%, -30%) scale(1.06); }
+  36% { transform: translate(-50%, -30%) scale(1); }
+  76% { opacity: 1; transform: translate(-50%, -38%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(.96); }
 }
 @keyframes arena-banner {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.1) rotate(-7deg); }
-  40%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-5deg); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.06) rotate(-5deg); }
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-5deg) scale(2.6); animation-timing-function: cubic-bezier(.3,0,.6,1); }
+  22% { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(.94); }
+  32%, 80% { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(1); }
+  100% { opacity: 0; transform: translate(-30%, -58%) rotate(-5deg) scale(1.04, .8); }
 }
 @keyframes arena-rain { to { transform: translate(-18.7px, 96px); } }
 @keyframes arena-sand { to { transform: translateX(-9%); } }
@@ -207,23 +261,57 @@
 @keyframes arena-terrain { from { opacity: .42; } to { opacity: .72; } }
 @keyframes arena-charge {
   0%, 100% { transform: none; }
-  44% { transform: scale(1.07); filter: brightness(1.26); }
+  44% { transform: scale(1.07); filter: brightness(1.26) drop-shadow(0 0 .5em var(--aura)); }
 }
+/* The first moment is the one that is held: white, and already thrown back. */
 @keyframes arena-hit {
-  0%, 100% { transform: none; opacity: 1; }
-  10% { transform: translate(calc(var(--attack-x) * -.7 * var(--hit, 1)), 0) scale(.96); filter: brightness(3) saturate(.3); }
-  30% { transform: translate(calc(var(--attack-x) * .4 * var(--hit, 1)), 0); opacity: .35; }
-  45% { transform: translate(calc(var(--attack-x) * -.3 * var(--hit, 1)), 0); opacity: 1; }
-  60% { transform: translate(calc(var(--attack-x) * .16 * var(--hit, 1)), 0); opacity: .5; }
-  75% { opacity: 1; }
+  0% { transform: translate(calc(var(--attack-x) * -.45 * var(--force, 1)), 0) skewX(calc(var(--force, 1) * 3deg)) scale(1.05, .95); filter: brightness(0) invert(1); }
+  9% { transform: translate(calc(var(--attack-x) * -1.15 * var(--force, 1)), calc(var(--force, 1) * -3%)) skewX(calc(var(--force, 1) * 4deg)); filter: brightness(0) invert(1); }
+  10% { filter: brightness(1.9) invert(0); }
+  34% { transform: translate(calc(var(--attack-x) * -.8 * var(--force, 1)), 0); filter: brightness(1.25) invert(0); }
+  58% { transform: translate(calc(var(--attack-x) * .18), 0); }
+  76% { transform: translate(calc(var(--attack-x) * -.08), 0); }
+  100% { transform: none; filter: brightness(1) invert(0); }
 }
+/* The effects take it apart from here on. */
 @keyframes arena-faint {
-  0% { opacity: 1; transform: none; }
-  100% { opacity: 0; transform: translateY(28%) scale(.94); }
+  0%, 40% { opacity: 1; filter: brightness(0) invert(1); }
+  41%, 100% { opacity: 0; }
 }
+/* Falls in as a shape of light and takes the landing with its knees. */
 @keyframes arena-arrive {
-  0% { opacity: 0; transform: translateY(16%) scale(.45); filter: brightness(2.4); }
-  100% { opacity: 1; transform: none; }
+  0% { opacity: 0; transform: translateY(-120%) scale(.7, 1.3); filter: brightness(0) invert(1); animation-timing-function: cubic-bezier(.6,0,1,.7); }
+  12% { opacity: 1; }
+  37% { opacity: 1; transform: none; filter: brightness(0) invert(1); animation-timing-function: ease-out; }
+  37.1% { filter: brightness(5) invert(0); }
+  46% { transform: scale(1.14, .82); filter: brightness(1.8) invert(0); }
+  66% { transform: scale(.97, 1.04); }
+  100% { transform: none; filter: brightness(1) invert(0); }
+}
+/* Comes up out of the dark, black at first. */
+@keyframes arena-loom {
+  0% { opacity: 0; transform: translateY(34%) scale(.8); filter: brightness(0); }
+  14% { opacity: 1; }
+  52% { transform: translateY(0) scale(1); filter: brightness(.06); }
+  56% { transform: scale(1.2); filter: brightness(2.6); animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+  70% { transform: scale(1.08) rotate(-1deg); filter: brightness(1.3); }
+  76% { transform: scale(1.1) rotate(1deg); }
+  100% { transform: none; filter: brightness(1); }
+}
+@keyframes arena-change {
+  0% { transform: scale(.8); filter: brightness(0) invert(1); }
+  40% { transform: scale(1.1); filter: brightness(0) invert(1); }
+  40.1% { filter: brightness(5) invert(0); }
+  100% { transform: none; filter: brightness(1) invert(0); }
+}
+@keyframes arena-brace {
+  0%, 100% { transform: none; }
+  20% { transform: translate(calc(var(--attack-x) * -.35), 0) scale(1.04, .94); filter: brightness(1.4); }
+  60% { transform: translate(calc(var(--attack-x) * -.12), 0); }
+}
+@keyframes arena-dodge {
+  0%, 100% { transform: none; opacity: 1; }
+  28%, 58% { transform: translate(calc(var(--attack-x) * -3), 0) skewX(6deg); opacity: .8; }
 }
 
 /* Dark glass, so that the names and HP read the same on every stage. */
@@ -236,7 +324,10 @@
   font-size: clamp(.65rem, 2.1cqw, 1.05rem);
   line-height: 1.3;
 }
-.arena-huds { position: absolute; z-index: 2; display: flex; gap: 1cqw; }
+.arena-huds { position: absolute; z-index: 2; display: flex; gap: 1cqw; transition: opacity .18s; }
+.arena-turn { transition: opacity .18s; }
+/* A cut-in, or a change of form, has the stage to itself. */
+.arena-landscape[data-cinema] :is(.arena-huds, .arena-turn) { opacity: 0; }
 .arena-huds.opponent { top: 8%; left: 3.5%; }
 .arena-huds.player { right: 3.5%; bottom: 8%; align-items: flex-end; }
 
@@ -246,8 +337,10 @@
 .arena-hud-foot { margin-top: .4em; min-height: 1.35em; }
 .arena-hp-number { margin-left: auto; color: var(--text); font-weight: 700; }
 .arena-hp { justify-content: flex-start; margin-top: .45em; color: var(--text-2); font-size: .7em; font-weight: 700; line-height: 1; }
-.arena-hp-track { flex: 1; height: .78em; border-radius: 1em; background: var(--hp-empty); overflow: hidden; }
-.arena-hp-fill { height: 100%; border-radius: 1em; background: var(--hp-high); transition: width calc(.22s / var(--pace)) linear, background .2s; }
+.arena-hp-track { position: relative; flex: 1; height: .78em; border-radius: 1em; background: var(--hp-empty); overflow: hidden; }
+/* What was just lost stays white for a moment before it runs out. */
+.arena-hp-lost { position: absolute; inset: 0 auto 0 0; border-radius: 1em; background: #fff; transition: width calc(.42s / var(--pace)) calc(.34s / var(--pace)) ease-in; }
+.arena-hp-fill { position: relative; height: 100%; border-radius: 1em; background: var(--hp-high); transition: width calc(.12s / var(--pace)) ease-out, background .2s; }
 .arena-hp-fill.mid { background: var(--hp-mid); }
 .arena-hp-fill.low { background: var(--hp-low); }
 
@@ -422,5 +515,5 @@
 @media (prefers-reduced-motion: reduce) {
   .arena-figure, .arena-figure img, .arena-model.terastallized::before, .arena-weather, .arena-weather::before, .arena-terrain { animation: none !important; }
   .arena-pop, .arena-pop.banner { animation: none; transform: translate(-50%, -30%); }
-  .arena-hp-fill { transition: none; }
+  .arena-hp-fill, .arena-hp-lost { transition: none; }
 }

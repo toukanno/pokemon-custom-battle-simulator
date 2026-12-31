@@ -1,4 +1,5 @@
 import Band from './band.js';
+import { pace } from '../utils/pace.js';
 import { soundsFor } from './effects.js';
 import { Samples } from './samples.js';
 import { TRACKS, lateBy, notesAt } from './tracks.js';
@@ -185,7 +186,7 @@ export default class SoundPlayer {
       this.bus.connect(this.effectLevel);
     }
     const start = this.context.currentTime + 0.01;
-    for (const part of soundsFor(cue)) this.sound(this.bus, part, start + part.at);
+    for (const part of soundsFor(cue)) this.sound(this.bus, part, start + part.at / pace.current);
   }
 
   hush() {

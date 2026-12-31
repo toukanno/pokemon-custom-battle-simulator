@@ -30,6 +30,9 @@ export function emptyBelow(image) {
   return measured.get(url);
 }
 
+/** The same for a picture that was here before, by its address. */
+export const knownEmptyBelow = (url) => (url && measured.get(new URL(url, document.baseURI).href)) ?? 0;
+
 function measure(image) {
   try {
     const canvas = document.createElement('canvas');

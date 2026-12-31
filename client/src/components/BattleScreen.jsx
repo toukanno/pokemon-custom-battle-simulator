@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import BattleDetails, { FieldSummary } from './BattleDetails';
 import CopyButton from './CopyButton';
 import ReviewControls from './ReviewControls';
@@ -8,9 +9,9 @@ import PokemonSprite, { ItemSprite } from './PokemonSprite';
 import { sound } from '../audio/player';
 import { fetchAdvice, playTurn } from '../utils/api';
 import BattleFx from '../utils/battleFx';
-import { BOOST_LABELS, activeMembers, effectivenessInfo, megaForms } from '../utils/champions';
+import { BOOST_LABELS, activeMembers, effectivenessInfo, megaForms, spriteUrls } from '../utils/champions';
 import { fetchBackView } from '../utils/pictures';
-import { arrange, cueFor } from '../utils/cues';
+import { CUT_IN, REVEAL, arrange, cueFor } from '../utils/cues';
 import { categoryJa, statusJa, typeJa } from '../utils/ja';
 import { pace } from '../utils/pace';
 import { writeReport } from '../utils/report';
@@ -33,8 +34,6 @@ const NOTHING_BLOCKED = { trapped: false, moves: [] };
 const MAX_PLAYBACK = 60_000;
 // A second tap this soon was meant for the button that was there before.
 const DOUBLE_TAP = 250;
-// When the light of a Mega Evolution, or the crystal around a Pokémon, bursts and the new form can be seen.
-const REVEAL = 900;
 const CHANGES = new Set(['mega', 'tera']);
 const TERRAINS = ['electricterrain', 'grassyterrain', 'psychicterrain', 'mistyterrain'];
 
@@ -60,6 +59,24 @@ function withoutBlocked(options, { trapped, moves }) {
     ...(trapped && { trapped, switches: [] }),
     ...(options.moves && { moves: options.moves.map((move) => (moves.includes(move.id) ? { ...move, disabled: true } : move)) }),
   };
+}
+
+const placeKey = ({ side, position = 0 }) => `${side}${position}`;
+const memberAt = (state, { side, position = 0 }) => state?.[side]?.team[state[side].actives?.[position] ?? state[side].active];
+
+/** What the effects need to know about whoever a cue is about. `beasts` are the monsters that came in before. */
+function dress(cue, state, monsters, beasts) {
+  const member = cue.side && memberAt(state, cue);
+  if (!member) return cue;
+  if (cue.kind === 'mega') return { ...cue, name: member.ja };
+  if (cue.kind === 'tera') return { ...cue, name: `テラスタル・${typeJa(cue.element)}` };
+  if (cue.big) return { ...cue, face: spriteUrls(member.sprite) };
+  // Only the opponent's originals are the ones let loose, and they do it once.
+  if (cue.kind === 'switch' && monsters && cue.side === 'opponent' && typeof member.sprite === 'string' && !beasts.has(member.ja)) {
+    beasts.add(member.ja);
+    return { ...cue, beast: true, element: member.types[0], name: member.ja, time: 1700 };
+  }
+  return cue;
 }
 
 const prefersStillness = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -101,7 +118,8 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
   const [panel, setPanel] = useState('menu');
   const [message, setMessage] = useState('');
   const [history, setHistory] = useState(initialMatch.history ?? []);
-  const [effect, setEffect] = useState(null);
+  // What goes on at each place of the field. It stays until something else happens there, so that nobody stops halfway.
+  const [effects, setEffects] = useState({});
   const [phase, setPhase] = useState('showing'); // showing -> choosing -> sending -> showing
   const [skipped, setSkipped] = useState(false);
   const [mega, setMega] = useState(false);
@@ -121,8 +139,11 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
   const openedAt = useRef(0);
   const onExpire = useRef(null);
   const givingUp = useRef(false);
+  const camera = useRef(null);
   const canvas = useRef(null);
+  const backdrop = useRef(null);
   const fx = useRef(null);
+  const beasts = useRef(new Set());
 
   const isReview = Boolean(review);
   // What the CPU would do now, and how often it has been asked.
@@ -145,10 +166,15 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
     const events = arrange(response.events);
     for (const [index, event] of events.entries()) {
       if (!fastForward.current) {
-        const cue = cueFor(events, index, (id) => moveInfo(data, id));
-        if (!CHANGES.has(cue.kind) || still) setScene(event.state);
-        setEffect(cue.kind && { ...cue, key: `${response.revision}-${index}` });
-        if (event.type !== 'turn') setMessage(event.text);
+        const cue = dress(cueFor(events, index, (id) => moveInfo(data, id), { ending: Boolean(response.result) }), event.state, response.monsters, beasts.current);
+        const shown = cue.kind && { [placeKey(cue)]: { ...cue, key: `${response.revision}-${index}` } };
+        // On the page before anything is drawn over it: the effects look up who stands where.
+        flushSync(() => {
+          if (!CHANGES.has(cue.kind) || still) setScene(event.state);
+          if (still) setEffects(shown ?? {});
+          else if (shown) setEffects((now) => ({ ...now, ...shown }));
+          if (event.type !== 'turn') setMessage(event.text);
+        });
         if (!still) fx.current?.play(cue);
         sound.cue(cue);
         if (CHANGES.has(cue.kind) && !still) {
@@ -167,7 +193,7 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
     }
     setMatch(response);
     setScene(response.view);
-    setEffect(null);
+    setEffects({});
     setMega(false);
     setTera(false);
     const giveUp = givingUp.current && !response.result;
@@ -188,13 +214,20 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
 
   useEffect(() => {
     if (!canvas.current?.getContext) return undefined;
-    const effects = new BattleFx(canvas.current);
-    fx.current = effects;
+    const drawing = new BattleFx({ front: canvas.current, back: backdrop.current, camera: camera.current });
+    fx.current = drawing;
     return () => {
-      effects.clear();
+      drawing.clear();
       fx.current = null;
     };
   }, []);
+
+  // A cut-in shows a Pokémon from the front, larger than anywhere else.
+  useEffect(() => {
+    const own = (match.options?.slots ?? [match.options]).flatMap((slot) => slot?.moves ?? []).map(({ type }) => type);
+    const known = [scene.player, scene.opponent].flatMap(({ team }) => team).filter(({ seen, fainted }) => seen && !fainted);
+    fx.current?.prepare(known.map(({ sprite }) => spriteUrls(sprite)), ['normal', ...known.flatMap(({ types, moves }) => [...types, ...(moves ?? []).map((move) => moveInfo(data, move).type)]), ...own]);
+  }, [scene, data, match]);
 
   // After a selection these are here already, but not when a match is taken up again.
   useEffect(() => initialMatch.view.player.team.forEach(({ sprite }) => fetchBackView(sprite)), [initialMatch]);
@@ -361,6 +394,7 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
     : options.type === 'switch' && panel !== 'details' ? 'switch' : panel;
 
   const terrain = scene.fields.find(({ id }) => TERRAINS.includes(id));
+  const fighters = ['opponent', 'player'].flatMap((side) => shownOn(scene[side]).flatMap((member, position) => (member ? { side, position, member } : [])));
   const own = activeMembers(match.view.player)[place];
   const onField = { player: activeMembers(match.view.player), opponent: activeMembers(match.view.opponent) };
   // テラバースト becomes a move of the Tera type once the change is chosen.
@@ -379,23 +413,26 @@ export default function BattleScreen({ data, stage, initialMatch, review = null,
       </header>
 
       <div className="arena-frame">
-        <div className={`arena-landscape ${stageOf(stage).dark ? 'dark' : ''} ${places > 1 ? 'pair' : ''}`} style={{ backgroundImage: `url('${stageImage(stage)}')` }}>
+        <div className={`arena-landscape ${stageOf(stage).dark ? 'dark' : ''} ${places > 1 ? 'pair' : ''}`}>
+          <div className="arena-camera" ref={camera} aria-hidden="true">
+            <div className="arena-scenery" style={{ backgroundImage: `url('${stageImage(stage)}')` }} />
+            {scene.weather && <div className="arena-weather" data-weather={scene.weather.id} />}
+            {terrain && <div className="arena-terrain" data-terrain={terrain.id} />}
+            <canvas ref={backdrop} className="arena-canvas behind" />
+            {fighters.map(({ side, position, member }) => <Combatant key={`${side}${position}`} member={member} side={side} position={position} effect={effects[`${side}${position}`]} />)}
+            <canvas ref={canvas} className="arena-canvas" />
+            {fighters.map(({ side, position }) => <Remark key={`${side}${position}`} side={side} position={position} effect={effects[`${side}${position}`]} />)}
+          </div>
           <span className="arena-turn">TURN <b>{String(Math.max(1, scene.turn)).padStart(2, '0')}</b></span>
-          {scene.weather && <div className="arena-weather" data-weather={scene.weather.id} aria-hidden="true" />}
-          {terrain && <div className="arena-terrain" data-terrain={terrain.id} aria-hidden="true" />}
           {['opponent', 'player'].map((side) => {
-            const members = (scene[side].shownActives ?? (scene[side].shown ? [scene[side].shown] : activeMembers(scene[side])));
+            const members = shownOn(scene[side]);
             return (
-              <section key={side} aria-label={side === 'player' ? '自分のポケモン' : '相手のポケモン'}>
-                {members.map((member, i) => member && <Combatant key={i} member={member} side={side} position={i} effect={effect?.side === side && (effect.position ?? 0) === i ? effect : null} />)}
-                <div className={`arena-huds ${side}`}>
-                  {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'} choosing={places > 1 && phase === 'choosing' && !result && !review && side === 'player' && i === place}
-                    party={i === members.findIndex(Boolean) ? partyOf(scene[side], picks, side === 'player' && match.view.player.team) : null} />)}
-                </div>
+              <section key={side} className={`arena-huds ${side}`} aria-label={side === 'player' ? '自分のポケモン' : '相手のポケモン'}>
+                {members.map((member, i) => member && <Hud key={i} member={member} isPlayer={side === 'player'} choosing={places > 1 && phase === 'choosing' && !result && !review && side === 'player' && i === place}
+                  party={i === members.findIndex(Boolean) ? partyOf(scene[side], picks, side === 'player' && match.view.player.team) : null} />)}
               </section>
             );
           })}
-          <canvas ref={canvas} className="arena-canvas" aria-hidden="true" />
         </div>
         <FieldSummary state={scene} />
 
@@ -531,17 +568,33 @@ function describeOrder(action, data, onField, place, team) {
   return `${name}：${action.mega ? 'メガシンカして' : action.tera ? 'テラスタルして' : ''}${target ?? ''}${moveInfo(data, action.move).ja}`;
 }
 
+/** Who is seen at the places of one side. */
+const shownOn = (side) => side.shownActives ?? (side.shown ? [side.shown] : activeMembers(side));
+
 function Combatant({ member, side, position, effect: current }) {
-  const isPlayer = side === 'player';
+  const lead = current?.big ? CUT_IN : 0;
   return (
     <div className={`arena-combatant ${side} place-${position}`}>
-      <div className="arena-platform" aria-hidden="true" />
-      <div className={`arena-model ${member.tera && !member.fainted ? 'terastallized' : ''}`} data-status={member.status ?? undefined} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined} aria-hidden="true">
-        <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-strong={current?.big || current?.strength >= 1.7} data-fainted={member.fainted && current?.kind !== 'faint'}>
-          <PokemonSprite sprite={member.sprite} size={128} back={isPlayer} standing />
+      <div className="arena-platform" />
+      <div className={`arena-model ${member.tera && !member.fainted ? 'terastallized' : ''}`} data-status={member.status ?? undefined} style={member.tera ? { '--tera': TYPE_COLORS[member.tera] } : undefined}>
+        <div key={current?.key ?? member.species} className={`arena-figure ${current?.kind ?? ''}`} data-element={current?.element} data-beast={current?.beast} data-fainted={member.fainted && current?.kind !== 'faint'}
+          style={current?.contact ? { '--aura': TYPE_COLORS[current.element], '--lead': `${lead}ms`, '--contact': `${current.contact - lead}ms` } : current?.strength ? { '--force': Math.min(2.2, current.strength) } : undefined}>
+          <PokemonSprite sprite={member.sprite} size={128} back={side === 'player'} standing />
         </div>
-        {current?.amount > 0 && <b key={`amount-${current.key}`} className={`arena-pop ${current.kind === 'heal' ? 'heal' : current.critical ? 'critical' : ''}`}>{current.kind === 'heal' ? '+' : '−'}{current.amount}{!isPlayer && '%'}</b>}
-        {current?.kind === 'banner' && <b key={`banner-${current.key}`} className={`arena-pop banner ${current.tone}`}>{current.text}</b>}
+      </div>
+    </div>
+  );
+}
+
+/** The number, or the word, that comes with a hit. It lies over the effects. */
+function Remark({ side, position, effect: current }) {
+  const { kind, amount, key } = current ?? {};
+  const tone = kind === 'heal' ? 'heal' : current?.critical ? 'critical' : current?.effectiveness >= 2 ? 'great' : kind === 'hurt' || current?.effectiveness < 1 ? 'slight' : '';
+  return (
+    <div className={`arena-combatant ${side} place-${position}`}>
+      <div className="arena-remark">
+        {amount > 0 && <b key={`amount-${key}`} className={`arena-pop ${tone}`} style={{ '--force': Math.min(2, current.strength ?? 1) }}>{kind === 'heal' ? '+' : '−'}{amount}{side === 'opponent' && '%'}</b>}
+        {kind === 'banner' && <b key={`banner-${key}`} className={`arena-pop banner ${current.tone}`}>{current.text}</b>}
       </div>
     </div>
   );
@@ -561,6 +614,7 @@ function Hud({ member, isPlayer, choosing, party }) {
       <div className="arena-hp">
         <span>HP</span>
         <div className="arena-hp-track" role="progressbar" aria-label={`${member.ja}のHP`} aria-valuenow={Math.ceil(percent)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="arena-hp-lost" style={{ width: `${percent}%` }} />
           <div className={`arena-hp-fill ${health}`} style={{ width: `${percent}%` }} />
         </div>
       </div>

@@ -5,11 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>技の演出の見本</title>
-  <link rel="stylesheet" href="../src/components/BattleScreen.css">
+  <link rel="stylesheet" href="../src/styles/base.css">
+  <link rel="stylesheet" href="../src/styles/battle.css">
   <style>
     * { box-sizing: border-box; margin: 0; }
     body { background: #18211c; color: #e6f0dc; font-family: system-ui, sans-serif; }
-    .arena-landscape { background-image: url('../public/battle/coastal-arena.webp'); }
+    .arena-scenery { background-image: url('../public/battle/coastal-arena.webp'); }
     .buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
     .buttons button, .buttons select { min-height: 40px; padding: 0 .9em; border: 1px solid #6c8c74; border-radius: 4px; background: #334b3d; color: #f1f5de; font: inherit; font-weight: 700; }
     h1 { padding: 14px 12px 0; font-size: 1.05rem; }
@@ -27,10 +28,16 @@
     </div>
     <div class="arena-frame">
       <div class="arena-landscape" id="arena">
-        <div class="arena-weather" id="sky" hidden></div>
-        <section class="arena-combatant opponent"><div class="arena-platform"></div><div class="arena-model"><div class="arena-figure"><img class="pokemon-art" alt="" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png"></div></div></section>
-        <section class="arena-combatant player"><div class="arena-platform"></div><div class="arena-model"><div class="arena-figure"><img class="pokemon-art" alt="" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/6.png"></div></div></section>
-        <canvas class="arena-canvas"></canvas>
+        <div class="arena-camera">
+          <div class="arena-scenery"></div>
+          <div class="arena-weather" id="sky" hidden></div>
+          <canvas class="arena-canvas behind"></canvas>
+          <section class="arena-combatant opponent place-0"><div class="arena-platform"></div><div class="arena-model"><div class="arena-figure"><img class="pokemon-art" alt="" crossorigin="anonymous" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png"></div></div></section>
+          <section class="arena-combatant player place-0"><div class="arena-platform"></div><div class="arena-model"><div class="arena-figure"><img class="pokemon-art" alt="" crossorigin="anonymous" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/6.png"></div></div></section>
+          <canvas class="arena-canvas front"></canvas>
+          <div class="arena-combatant opponent"><div class="arena-remark"></div></div>
+          <div class="arena-combatant player"><div class="arena-remark"></div></div>
+        </div>
       </div>
     </div>
     <div class="buttons" id="types"></div>
@@ -38,31 +45,39 @@
   </main>
   <script type="module">
     import BattleFx from '../src/utils/battleFx.js';
-    import { arrange, cueFor } from '../src/utils/cues.js';
+    import { CUT_IN, arrange, cueFor } from '../src/utils/cues.js';
+    import { pace } from '../src/utils/pace.js';
 
     const TYPES = { normal: 'ノーマル', fire: 'ほのお', water: 'みず', electric: 'でんき', grass: 'くさ', ice: 'こおり', fighting: 'かくとう', poison: 'どく', ground: 'じめん', flying: 'ひこう', psychic: 'エスパー', bug: 'むし', rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン', dark: 'あく', steel: 'はがね', fairy: 'フェアリー' };
     const OTHERS = { mega: 'メガシンカ', tera: 'テラスタル', faint: 'ひんし', switch: '交代', heal: '回復', raise: '能力アップ', lower: '能力ダウン', guard: 'まもる', brn: 'やけど', par: 'まひ', psn: 'どく', frz: 'こおり', slp: 'ねむり' };
     const value = (id) => document.getElementById(id).value;
-    const effects = new BattleFx(document.querySelector('canvas'));
+    pace.change(1);
+    const effects = new BattleFx({ front: document.querySelector('.front'), back: document.querySelector('.behind'), camera: document.querySelector('.arena-camera') });
+    const FACES = { player: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png'], opponent: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png'] };
+    effects.prepare(Object.values(FACES), Object.keys(TYPES));
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     let run = 0;
 
     function show(cue) {
-      for (const side of ['player', 'opponent']) {
-        const model = document.querySelector(`.arena-combatant.${side} .arena-model`);
-        model.querySelectorAll('.arena-pop').forEach((entry) => entry.remove());
-        const figure = model.querySelector('.arena-figure');
-        const next = figure.cloneNode(true);
-        next.className = `arena-figure ${cue.side === side ? cue.kind ?? '' : ''}`;
-        next.dataset.strong = Boolean(cue.big || cue.strength >= 1.7);
-        figure.replaceWith(next);
-        if (cue.side !== side || !(cue.amount > 0 || cue.kind === 'banner')) continue;
+      // As in the battle: whoever isn't in this cue finishes what it was doing.
+      if (!cue.kind) return;
+      const model = document.querySelector(`.arena-combatant.${cue.side} .arena-model`);
+      const remark = document.querySelector(`.arena-combatant.${cue.side} .arena-remark`);
+      const figure = model.querySelector('.arena-figure');
+      const next = figure.cloneNode(true);
+      const lead = cue.big ? CUT_IN : 0;
+      next.className = `arena-figure ${cue.kind}`;
+      next.dataset.element = cue.element ?? '';
+      next.style.cssText = cue.contact ? `--lead: ${lead}ms; --contact: ${cue.contact - lead}ms` : `--force: ${Math.min(2.2, cue.strength ?? 1)}`;
+      figure.replaceWith(next);
+      remark.replaceChildren();
+      if (cue.amount > 0 || cue.kind === 'banner') {
         const pop = document.createElement('b');
-        pop.className = `arena-pop ${cue.kind === 'banner' ? `banner ${cue.tone}` : cue.critical ? 'critical' : ''}`;
+        pop.className = `arena-pop ${cue.kind === 'banner' ? `banner ${cue.tone}` : cue.critical ? 'critical' : cue.effectiveness >= 2 ? 'great' : ''}`;
         pop.textContent = cue.text ?? `−${cue.amount}`;
-        model.append(pop);
+        remark.append(pop);
       }
-      effects.play(cue);
+      effects.play({ ...cue, face: FACES[cue.side] });
     }
 
     async function play(events, move) {
@@ -81,7 +96,7 @@
     function attack(type) {
       const side = value('side');
       const foe = side === 'player' ? 'opponent' : 'player';
-      const move = { type, category: value('category'), power: Number(value('power')) };
+      const move = { ja: TYPES[type], type, category: value('category'), power: Number(value('power')) };
       const state = { [foe]: { active: 0, team: [{ maxHp: 180 }] } };
       const result = value('result');
       if (move.category === 'status') return play([{ type: 'move', side }, { type: 'stat', side, stages: 1 }], move);
