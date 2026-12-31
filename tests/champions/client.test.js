@@ -215,24 +215,30 @@ test('the band can play every note, and lets go of all of them', () => {
 });
 
 test('every place and occasion has a tune of its own, long enough not to tire', () => {
-  const { short, same, missing, tunes } = runInClient(`
+  const { short, same, homeless, tunes, occasions } = runInClient(`
     const { STAGES } = client;
-    return Promise.all([import(input.tracks), import(input.tunes)]).then(([{ TRACKS }, { TUNES, tuneFor }]) => {
+    return Promise.all([import(input.tracks), import(input.tunes)]).then(([{ TRACKS }, { TUNES, occasionOf, tuneFor }]) => {
       const seconds = ({ bars, tempo }) => (bars.length * 16 * 60) / tempo / 4;
-      const names = [...STAGES.map(({ id }) => id), 'challenge', 'decider'];
+      const names = TUNES.map(({ id }) => id);
       const melodies = names.map((name) => TRACKS[name].bars.map(({ melody }) => melody).join());
       const wins = (player, opponent) => ({ player, opponent });
       return {
-        short: names.filter((name) => seconds(TRACKS[name]) < 60),
+        // The last Pokémon of a side is hardly there for a minute.
+        short: names.filter((name) => name !== 'lastStand' && seconds(TRACKS[name]) < 60),
         same: melodies.length - new Set(melodies).size,
-        missing: TUNES.filter(({ id }) => !TRACKS[id]),
+        homeless: STAGES.filter(({ id }) => !TRACKS[id]),
         tunes: [
-          { stage: 'snow' }, { stage: 'snow', wins: wins(1, 0) }, { stage: 'snow', challenge: true }, { stage: 'snow', challenge: true, tight: true }, { stage: 'snow', wins: wins(1, 1), tight: true },
+          { stage: 'snow' }, { stage: 'snow', wins: wins(1, 0) }, { stage: 'snow', occasion: 'challenge' }, { stage: 'snow', occasion: 'cage', tight: true }, { stage: 'snow', wins: wins(1, 1), tight: true },
         ].map(tuneFor),
+        occasions: [
+          { stage: 'snow' }, { challenge: true }, { challenge: true, won: 4 }, { challenge: true, won: 5 }, { hunt: true, won: 5 }, { hunt: true, won: 6 },
+          { monsters: true, invite: {} }, { invite: {} }, { daily: '2026-12-31' },
+        ].map(occasionOf),
       };
     });`, { tracks: url('audio/tracks.js'), tunes: url('audio/tunes.js') }, 'stages.js');
-  expect([short, same, missing]).toEqual([[], 0, []]);
+  expect([short, same, homeless]).toEqual([[], 0, []]);
   expect(tunes).toEqual(['snow', 'snow', 'challenge', 'lastStand', 'decider']);
+  expect(occasions).toEqual([null, 'challenge', 'challenge', 'streak', 'challenge', 'prowl', 'cage', 'letter', 'luck']);
 });
 
 test('every cue that is drawn has a sound', () => {

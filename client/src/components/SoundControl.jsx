@@ -52,7 +52,7 @@ export default function SoundControl({ stage }) {
               {TUNES.map(({ id, ja }) => <option key={id} value={id}>{ja}{PLACES[id] && `（${PLACES[id]}）`}</option>)}
             </select>
           </label>
-          <p>{settings.tune === AUTO_TUNE ? '勝ち抜きや決着の試合、残り1匹では曲が変わる' : 'この曲が対戦の最後まで流れる'}</p>
+          <p>{settings.tune === AUTO_TUNE ? '特別な対戦や決着の試合、残り1匹では曲が変わる' : 'この曲が対戦の最後まで流れる'}</p>
           <label>
             演出
             <select value={speed} aria-label="演出の速さ" onChange={({ target }) => { pace.change(Number(target.value)); setSpeed(pace.current); }}>

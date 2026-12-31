@@ -1,4 +1,5 @@
 import { BATTLE_TUNES } from './battleTunes.js';
+import { OCCASION_TUNES } from './occasionTunes.js';
 import { BASS, DRUMS, FILLS, SHAPES } from './grooves.js';
 import { bars, compose } from './score.js';
 
@@ -125,7 +126,7 @@ const defeat = compose({
   form: [['a'], ['a', { voice: 'strings', harmony: true, pad: 'warm' }]],
 });
 
-export const TRACKS = { setup, selection, victory, defeat, ...BATTLE_TUNES };
+export const TRACKS = { setup, selection, victory, defeat, ...BATTLE_TUNES, ...OCCASION_TUNES };
 
 const LETTERS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 const CHORDS = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11] };
@@ -182,6 +183,11 @@ function riffAt(pattern, at) {
   return mark === 'X' ? { offset: 0, length, muted: false } : { offset: OFFSETS.indexOf(mark), length: Math.min(3, length), muted: false };
 }
 
+const toneOf = (mark, intervals) => intervals[mark % intervals.length] + Math.floor(mark / intervals.length) * 12;
+
+/** A step of a bass that walks: `[semitones above the root, length]`. */
+const stepOf = (pattern, at, intervals) => (pattern[at] === '.' ? null : [toneOf(Number(pattern[at]), intervals), until(pattern, at)]);
+
 /** How far a build has come, from 0 to 1. */
 const buildUp = ([passed, length], at) => (passed * 16 + at) / (length * 16);
 
@@ -199,6 +205,9 @@ function drumsAt(bar, at) {
     return mark === '.' ? [] : [{ part, level: LOUD[mark] }];
   });
 }
+
+/** How much later than its place a step is played, in steps: a tune that swings drags every second one. */
+export const lateBy = ({ swing = 0 }, step) => (step % 2 ? swing : 0);
 
 const STEADY = ['melody', 'harmony', 'crash', 'boom'];
 
@@ -255,15 +264,15 @@ function partsAt(track, step) {
   if (bar.bass === 'riff') {
     if (riff) notes.push({ part: 'bass', note: low + riff.offset, length: held(riff.length), voice: bar.bassVoice ?? 'pick' });
   } else {
-    const bass = BASS[bar.bass]?.[at];
+    const line = BASS[bar.bass];
+    const bass = Array.isArray(line) ? stepOf(turnOf(line, bar.turn), at, intervals) : line?.[at];
     if (bass) notes.push({ part: 'bass', note: low + bass[0], length: held(bass[1]), voice: bar.bassVoice ?? 'pick' });
   }
   if (bar.arpeggio) {
     const [instrument, shape] = bar.arpeggio;
     const mark = SHAPES[shape][at];
     if (mark !== '.') {
-      const tone = intervals[mark % intervals.length] + Math.floor(mark / intervals.length) * 12;
-      notes.push({ part: 'arpeggio', note: 60 + root - (root > 7 ? 12 : 0) + tone, length: 1, voice: instrument, side: at % 4 < 2 ? -1 : 1, level: at % 4 ? 0.8 : 1 });
+      notes.push({ part: 'arpeggio', note: 60 + root - (root > 7 ? 12 : 0) + toneOf(mark, intervals), length: 1, voice: instrument, side: at % 4 < 2 ? -1 : 1, level: at % 4 ? 0.8 : 1 });
     }
   }
   if (bar.stab) {

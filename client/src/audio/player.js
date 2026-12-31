@@ -1,7 +1,7 @@
 import Band from './band.js';
 import { soundsFor } from './effects.js';
 import { Samples } from './samples.js';
-import { TRACKS, notesAt } from './tracks.js';
+import { TRACKS, lateBy, notesAt } from './tracks.js';
 import { AUTO_TUNE, isTune } from './tunes.js';
 
 /**
@@ -139,7 +139,8 @@ export default class SoundPlayer {
     // After a gap there is no point in catching up.
     if (song.at < context.currentTime - 0.1) song.at = context.currentTime + 0.05;
     while (song.at < context.currentTime + AHEAD) {
-      for (const note of notesAt(song.track, song.step)) song.band.play(note, song.at, length);
+      const at = song.at + lateBy(song.track, song.step) * length;
+      for (const note of notesAt(song.track, song.step)) song.band.play(note, at, length);
       song.step += 1;
       song.at += length;
     }

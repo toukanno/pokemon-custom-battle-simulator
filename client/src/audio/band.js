@@ -16,6 +16,8 @@ const VOICES = {
   strings: { bus: 'lead', level: 0.22, attack: 0.045, tone: [1400, 4200, 3300, 0.2], vibrato: 17, release: 0.06, sides: [[-1, ['sawtooth', -9, 1], ['sawtooth', 4, 0.7]], [1, ['sawtooth', 9, 1], ['sawtooth', -1204, 0.6]]] },
   bell: { bus: 'lead', level: 0.2, attack: 0.002, ring: 0.95, sides: [[0, ['sine', 0, 1], ['sine', 1902, 0.42], ['sine', 3480, 0.12]], [-1, ['triangle', 6, 0.3]], [1, ['triangle', -6, 0.3]]] },
   flute: { bus: 'lead', level: 0.2, attack: 0.035, scoop: -130, vibrato: 30, breath: 0.4, sides: [[0, ['sine', 0, 1], ['triangle', 2, 0.42], ['sine', 1200, 0.16]]] },
+  organ: { bus: 'lead', level: 0.15, attack: 0.006, vibrato: 14, sides: [[0, ['sine', 0, 1], ['sine', -1200, 0.6]], [-1, ['sine', 702, 0.5], ['sine', 1206, 0.7]], [1, ['sine', 1902, 0.45], ['sine', 2394, 0.4]]] },
+  chant: { bus: 'choir', level: 0.78, attack: 0.05, release: 0.08, vibrato: 20, scoop: -60, sides: [[-1, ['sawtooth', -10, 1], ['sawtooth', -1200, 0.8]], [1, ['sawtooth', 10, 1], ['sawtooth', -1204, 0.8]]] },
   koto: { bus: 'lead', level: 0.92, string: 'koto' },
   soft: { bus: 'lead', level: 0.3, attack: 0.03, vibrato: 8, sides: [[0, ['triangle', 0, 1], ['sine', 1200, 0.12]]] },
   pluck: { bus: 'lead', level: 0.32, attack: 0.003, ring: 0.32, tone: [5200, 5200, 700, 0.09], sides: [[0, ['triangle', 0, 1], ['sawtooth', 4, 0.4]]] },
@@ -28,6 +30,7 @@ const ARPEGGIOS = {
 };
 const STABS = {
   brass: { level: 0.085, attack: 0.008, tone: [700, 4600, 1900, 0.09], sides: [[-1, ['sawtooth', -9, 1]], [1, ['sawtooth', 9, 1]]] },
+  organ: { level: 0.08, attack: 0.003, release: 0.012, sides: [[-1, ['sine', 0, 1], ['sine', 1200, 0.7]], [1, ['sine', 0, 0.8], ['sine', 1902, 0.5], ['square', 1200, 0.12]]] },
   synth: { level: 0.099, attack: 0.004, tone: [6500, 6500, 1500, 0.08], sides: [[-1, ['sawtooth', -13, 1], ['sawtooth', 4, 0.8]], [1, ['sawtooth', 13, 1], ['sawtooth', -4, 0.8]]] },
 };
 const PADS = {
@@ -203,7 +206,7 @@ export default class Band {
   play({ part, note, length = 1, voice, level = 1, ...rest }, at, step) {
     const time = length * step;
     if (part === 'melody') this.sing(VOICES[voice], note, at, time, level);
-    else if (part === 'harmony') this.sing(VOICES[voice], note, at + 0.006, time, level, { solo: this.buses.harmonySolo }[VOICES[voice].bus] ?? this.buses.harmony);
+    else if (part === 'harmony') this.sing(VOICES[voice], note, at + 0.006, time, level, { solo: this.buses.harmonySolo, choir: this.buses.choir }[VOICES[voice].bus] ?? this.buses.harmony);
     else if (part === 'arpeggio') this.sing(ARPEGGIOS[voice], note, at, time, level, { 0: this.buses.arpeggio[rest.side] });
     else if (part === 'stab') this.sing(STABS[voice], note, at, time, level, this.buses.stab);
     else if (part === 'pad') this.sing(PADS[voice], note, at, time, level);
