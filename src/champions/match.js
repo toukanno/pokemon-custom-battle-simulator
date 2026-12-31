@@ -8,6 +8,8 @@ const { describeSlots, writeChoice, plainChoices } = require('./doubles');
 const { LIMITS, readTime, measure, readClock, describeClock, judgeClock } = require('./clock');
 const { IMMUNE, ONLY_WEAKNESSES, typeOf, typeMultiplier, effectivenessOf, isBlocked } = require('./matchup');
 const { damageHint } = require('./hint');
+const { isOriginal } = require('./originals');
+const { createMonsterTeam, hasMonsters } = require('./monsters');
 const cpu = require('./cpu');
 const cpuDoubles = require('./cpuDoubles');
 
@@ -52,6 +54,7 @@ function decode(token) {
   const valid = match?.version === VERSION &&
     Array.isArray(match.seed) && match.seed.length === 4 && match.seed.every((part) => Number.isInteger(part) && part >= 0 && part < 65536) &&
     (match.pool === undefined || isPool(match.pool)) && (match.without === undefined || areKinds(match.without)) && cpu.isDifficulty(match.difficulty) && [undefined, true].includes(match.forfeited) &&
+    (match.monsters === undefined || (match.monsters === true && match.pool === 'all')) &&
     Array.isArray(match.turns) && match.turns.every(isTurn) &&
     match.turns.reduce((sum, turn) => sum + turn.choices.length, 0) <= MAX_CHOICES;
   if (!valid) return null;
@@ -119,6 +122,11 @@ class Table {
   /** Position in the simulator's current order of the Pokémon at a team index. */
   slotOf(sideId, index) {
     return this.side(sideId).pokemon.findIndex((pokemon) => pokemon.name === String(index)) + 1;
+  }
+
+  /** The Pokémon the CPU never leaves behind, by their place in its team. */
+  mustBring(sideId) {
+    return this.match.monsters && sideId === 'p2' ? this.match.opponent.flatMap(({ species }, index) => (isOriginal(species) ? [index] : [])) : [];
   }
 
   /** What the CPU wants to do now. */
@@ -251,6 +259,7 @@ function respond(match, table, events = [], sideId = 'p1') {
     difficulty: match.difficulty,
     pool: match.pool ?? DEFAULT_POOL,
     without: match.without ?? [],
+    ...(match.monsters && { monsters: true }),
     style: table.style,
     view: {
       turn: state.turn,
@@ -277,19 +286,31 @@ function respond(match, table, events = [], sideId = 'p1') {
 // The stronger the CPU, the closer its team is to what ranked matches look like.
 const TEAM_LIKENESS = { easy: 0.3, normal: 1, hard: 1.5 };
 
-function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = [] } = {}, random = Math.random, seed = Array.from({ length: 4 }, () => randomInt(65536))) {
+/** The CPU's own team for a match, with two monsters in it if they are let loose. */
+const createCpuTeam = (random, difficulty, pool, style, without, monsters) => (monsters ? createMonsterTeam(random, TEAM_LIKENESS[difficulty], style, without)
+  : createRandomTeam(random, TEAM_LIKENESS[difficulty], pool, style, without));
+
+/** Says why the monsters can't be let loose, if they can't. */
+function checkMonsters(monsters, pool, without) {
+  if (typeof monsters !== 'boolean') throw new MatchError(400, 'バケモノ解禁戦の選び方が正しくありません。');
+  if (monsters && pool !== 'all') throw new MatchError(400, 'バケモノ解禁戦は「全ポケモン」でだけ遊べます。');
+  if (monsters && !hasMonsters(without)) throw new MatchError(400, 'バケモノ解禁戦では、オリジナルを「なし」にできません。');
+}
+
+function startMatch({ team, opponentTeam, difficulty = cpu.DEFAULT_DIFFICULTY, pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = [], monsters = false } = {}, random = Math.random, seed = Array.from({ length: 4 }, () => randomInt(65536))) {
   if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
   if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
   if (!areKinds(without)) throw new MatchError(400, '使わないポケモンの分類が正しくありません。');
   if (!cpu.isDifficulty(difficulty)) throw new MatchError(400, '難易度が正しくありません。');
+  checkMonsters(monsters, pool, without);
   const player = checkTeam(team, pool, style, without);
   if (player.errors) throw new MatchError(400, player.errors[0], player.errors);
-  const opponent = opponentTeam === undefined ? { team: createRandomTeam(random, TEAM_LIKENESS[difficulty], pool, style, without) } : checkTeam(opponentTeam, pool, style, without);
+  const opponent = opponentTeam === undefined ? { team: createCpuTeam(random, difficulty, pool, style, without, monsters) } : checkTeam(opponentTeam, pool, style, without);
   if (opponent.errors) throw new MatchError(400, opponent.errors[0], opponent.errors);
 
   const match = {
     version: VERSION, seed, difficulty,
-    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }), ...(style !== DEFAULT_STYLE && { style }), ...(without.length > 0 && { without }),
+    player: player.team, opponent: opponent.team, turns: [], ...(pool !== DEFAULT_POOL && { pool }), ...(style !== DEFAULT_STYLE && { style }), ...(without.length > 0 && { without }), ...(monsters && { monsters }),
   };
   return respond(match, new Table(match));
 }
@@ -418,11 +439,11 @@ function reviewMatch({ battleId, step } = {}) {
   const total = match.turns.length;
   if (!Number.isInteger(step) || step < 1 || step > total) throw new MatchError(400, '見返す場面が正しくありません。');
   const upTo = (count) => ({ version: match.version, seed: match.seed, difficulty: match.difficulty, player: match.player, opponent: match.opponent, turns: match.turns.slice(0, count),
-    ...(match.pool && { pool: match.pool }), ...(match.style && { style: match.style }), ...(match.without && { without: match.without }) });
+    ...(match.pool && { pool: match.pool }), ...(match.style && { style: match.style }), ...(match.without && { without: match.without }), ...(match.monsters && { monsters: true }) });
   const before = new Table(upTo(step - 1)).logs.p1.events.length;
   const past = upTo(step);
   const table = new Table(past);
   return { ...respond(past, table, table.logs.p1.events.slice(before)), total };
 }
 
-module.exports = { respond, toChoice, enterPlayerChoice, startMatch, playTurn, reviewMatch, MatchError, VERSION, Table, encode, decode };
+module.exports = { checkMonsters, respond, toChoice, enterPlayerChoice, startMatch, playTurn, reviewMatch, MatchError, VERSION, Table, encode, decode };

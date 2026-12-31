@@ -30,6 +30,7 @@ export default function ResultScreen({ match, shared = false, daily = null, days
       <h2 className={outcome.style}>{outcome.title}</h2>
       {series && <p className="series-count">{seriesWinner(series) ? `二本先取は${countOf(series)}で${seriesWinner(series) === 'player' ? '勝ち！' : '負け。'}` : `二本先取 ${countOf(series)}。先に2勝した方の勝ち。`}</p>}
       {REASONS[result.reason] && <p>{shared ? '相手がギブアップしました。' : REASONS[result.reason]}</p>}
+      {match.monsters && <p>バケモノ解禁戦{result.winner === 'player' ? '、制覇！' : ''}</p>}
       <div className="result-stats">
         <p>{shared ? '遊び方' : 'CPUの強さ'} <strong>{shared ? '二人で' : difficultyJa(difficulty)}</strong></p>
         <p>ターン数 <strong>{view.turn}</strong></p>
