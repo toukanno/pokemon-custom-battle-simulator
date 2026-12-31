@@ -110,7 +110,7 @@ main:focus, .editor-panel:focus { outline: none; }
 }
 @media (hover: hover) { .quick-match:hover:not(:disabled), .start-match:hover:not(:disabled), .play-again-btn:hover:not(:disabled), .selection-actions .decide:hover:not(:disabled) { background: var(--accent-hover); } }
 
-.secondary, .result-return, .strip-heading button, .editor-heading button, .point-row button, .editor-jumps button, .team-text-buttons button {
+.secondary, .result-return, .strip-heading button, .editor-heading button, .point-row button, .editor-jumps button, .team-text-buttons button, .party-bar button {
   min-height: 44px;
   padding: .5em 1em;
   border-radius: var(--radius-s);
@@ -120,7 +120,7 @@ main:focus, .editor-panel:focus { outline: none; }
   font-weight: 600;
   transition: background .15s;
 }
-@media (hover: hover) { .secondary:hover:not(:disabled), .result-return:hover:not(:disabled), .strip-heading button:hover:not(:disabled), .editor-heading button:hover:not(:disabled), .point-row button:hover:not(:disabled), .editor-jumps button:hover:not(:disabled), .team-text-buttons button:hover:not(:disabled) { background: var(--surface-4); } }
+@media (hover: hover) { .secondary:hover:not(:disabled), .result-return:hover:not(:disabled), .strip-heading button:hover:not(:disabled), .editor-heading button:hover:not(:disabled), .point-row button:hover:not(:disabled), .editor-jumps button:hover:not(:disabled), .team-text-buttons button:hover:not(:disabled), .party-bar button:hover:not(:disabled) { background: var(--surface-4); } }
 button:disabled { cursor: default; }
 .quick-match:disabled, .play-again-btn:disabled, .result-return:disabled, .secondary:disabled { opacity: .6; }
 
@@ -174,7 +174,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); 
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .filter-bar input[type='search'] { flex: 1; min-width: 200px; }
 .filter-bar input::placeholder { color: var(--text-3); opacity: 1; }
-.filter-bar input[type='search'], .filter-bar select, .cpu-team select, .editor-fields select, .editor-own input[type='text'], .team-text textarea {
+.filter-bar input[type='search'], .filter-bar select, .cpu-team select, .editor-fields select, .editor-own input[type='text'], .party-bar input[type='text'], .team-text textarea {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line-strong);
