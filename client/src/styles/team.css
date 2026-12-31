@@ -235,6 +235,15 @@
 .hunter-status small { display: block; color: var(--text-2); font-size: var(--size-xs); }
 .hunt-card .hunter-status { flex: 1 1 260px; }
 .hunt-hunter { padding: 16px 20px; border-radius: var(--radius-l); background: var(--surface); }
+/* ---- The ad below everything ---- */
+.shop-ad { margin-top: 40px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); color: var(--text-2); font-size: var(--size-s); }
+.shop-ad-mark { color: var(--text); font-weight: 700; }
+.shop-ad-mark span { display: inline-block; margin-right: .4em; padding: 1px 8px; border: 1px solid currentcolor; border-radius: 6px; }
+.shop-ad h3 { margin: 10px 0 4px; color: var(--text); font-size: var(--size-m); }
+.shop-ad a { color: var(--accent-ink); text-underline-offset: 4px; }
+.shop-ad div a { display: inline-block; padding: 10px 0; font-weight: 700; }
+.shop-ad-notice { font-size: var(--size-xs); }
+
 /* ---- 挑戦状リンク ---- */
 .share-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .share-buttons button { flex: 1 1 10em; }
