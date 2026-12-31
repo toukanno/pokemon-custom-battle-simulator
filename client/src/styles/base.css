@@ -147,6 +147,10 @@ button:disabled { cursor: default; }
 .sound-levels output { text-align: right; font-variant-numeric: tabular-nums; }
 input[type='range'], input[type='checkbox'] { accent-color: var(--accent-line); }
 
+/* ---- Footer ---- */
+.app-footer { margin-top: auto; padding: 0 20px 20px; text-align: center; font-size: var(--size-s); }
+.app-footer a { display: inline-block; padding: 12px; color: var(--text-2); text-underline-offset: 4px; }
+
 /* ---- Small shared parts ---- */
 .pokemon-art { flex-shrink: 0; object-fit: contain; vertical-align: middle; image-rendering: var(--art); }
 .type-badges { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 4px; }

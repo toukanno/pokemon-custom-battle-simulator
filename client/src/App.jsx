@@ -625,6 +625,11 @@ export default function App() {
       {screen === 'result' && !setting.challenge && (
         <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} series={setting.series} invite={setting.invite} busy={busy} onWatch={() => watch(past[0])} onNextGame={nextGame} onRematch={() => (setting.daily ? playDaily() : rematch({ going: setting.series ? newSeries() : null }))} onReturnToSetup={() => show('setup')} />
       )}
+
+      {/* Not during a match, where every line of a phone's screen counts. */}
+      {['setup', 'failed', 'result'].includes(screen) && (
+        <footer className="app-footer"><a href="/privacy">プライバシーポリシー</a></footer>
+      )}
     </div>
   );
 }
