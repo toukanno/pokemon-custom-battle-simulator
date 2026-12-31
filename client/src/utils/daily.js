@@ -18,5 +18,5 @@ export function describeDay(date, { winner, turn, left }, days) {
   const [, month, day] = date.split('-').map(Number);
   const outcome = { player: `${turn}ターンで勝ち、残り${left}匹`, opponent: `${turn}ターンで負け`, draw: `${turn}ターンで引き分け` }[winner];
   const row = winsInRow(days, date);
-  return `今日の一戦 ${month}/${day} ${MARKS[winner]} ${outcome}${row > 1 ? `（${row}日連続）` : ''}\nhttps://pokemon-custom-battle-simulator.vercel.app`;
+  return `今日の一戦 ${month}/${day} ${MARKS[winner]} ${outcome}${row > 1 ? `（${row}日連続）` : ''}\nhttps://battle.toukanno.com/`;
 }
