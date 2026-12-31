@@ -61,12 +61,14 @@ function withoutBlocked(options, { trapped, moves }) {
   };
 }
 
+/** Who is seen at the places of one side. */
+const shownOn = (side) => side.shownActives ?? (side.shown ? [side.shown] : activeMembers(side));
 const placeKey = ({ side, position = 0 }) => `${side}${position}`;
-const memberAt = (state, { side, position = 0 }) => state?.[side]?.team[state[side].actives?.[position] ?? state[side].active];
 
 /** What the effects need to know about whoever a cue is about. `beasts` are the monsters that came in before. */
 function dress(cue, state, monsters, beasts) {
-  const member = cue.side && memberAt(state, cue);
+  // As it is seen: a disguise has to hold here too.
+  const member = cue.side && shownOn(state[cue.side])[cue.position ?? 0];
   if (!member) return cue;
   if (cue.kind === 'mega') return { ...cue, name: member.ja };
   if (cue.kind === 'tera') return { ...cue, name: `テラスタル・${typeJa(cue.element)}` };
@@ -567,9 +569,6 @@ function describeOrder(action, data, onField, place, team) {
   const target = action.target && `${action.target.side === 'player' ? '味方の' : ''}${onField[action.target.side][action.target.position]?.ja}に`;
   return `${name}：${action.mega ? 'メガシンカして' : action.tera ? 'テラスタルして' : ''}${target ?? ''}${moveInfo(data, action.move).ja}`;
 }
-
-/** Who is seen at the places of one side. */
-const shownOn = (side) => side.shownActives ?? (side.shown ? [side.shown] : activeMembers(side));
 
 function Combatant({ member, side, position, effect: current }) {
   const lead = current?.big ? CUT_IN : 0;
