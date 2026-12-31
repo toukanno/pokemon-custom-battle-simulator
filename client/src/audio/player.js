@@ -47,12 +47,17 @@ export default class SoundPlayer {
 
   build(context) {
     this.context = context;
+    // Without this an iPhone whose ring switch is off plays nothing.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     const limiter = context.createDynamicsCompressor();
     limiter.threshold.value = -14;
     limiter.ratio.value = 6;
     this.output = context.createGain();
     this.output.gain.value = 0.8;
-    this.output.connect(limiter).connect(context.destination);
+    // What goes out to the speaker is also measured, for the meter of the sound panel.
+    this.meter = context.createAnalyser();
+    this.meter.fftSize = 1024;
+    this.output.connect(limiter).connect(this.meter).connect(context.destination);
     this.musicLevel = context.createGain();
     this.effectLevel = context.createGain();
     this.musicLevel.connect(this.output);
@@ -61,6 +66,24 @@ export default class SoundPlayer {
     this.samples = new Samples(context);
     this.noise = this.samples.noise;
     this.applyLevels();
+  }
+
+  /** What stands in the way of sound, if anything does. */
+  get state() {
+    if (!(window.AudioContext ?? window.webkitAudioContext)) return 'unsupported';
+    if (this.settings.muted) return 'muted';
+    if (this.context?.state !== 'running') return 'waiting';
+    return this.settings.music === 0 && this.settings.effects === 0 ? 'zero' : 'running';
+  }
+
+  /** How loud it is right now, from 0 to 1, taken from the way out. */
+  get loudness() {
+    if (this.state !== 'running') return 0;
+    const samples = new Uint8Array(this.meter.fftSize);
+    this.meter.getByteTimeDomainData(samples);
+    const power = samples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / samples.length;
+    // From -48 dB, which is about nothing, up to -6 dB.
+    return Math.max(0, Math.min(1, (10 * Math.log10(power + 1e-9) + 48) / 42));
   }
 
   applyLevels() {

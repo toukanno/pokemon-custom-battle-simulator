@@ -6,6 +6,32 @@ import { PACES, pace } from '../utils/pace';
 
 const PLACES = Object.fromEntries(STAGES.map(({ id, ja }) => [id, ja]));
 
+const HINTS = {
+  unsupported: 'このブラウザでは音を出せない',
+  muted: '「音なし」になっている。左のボタンで音が出る',
+  waiting: '画面を1回押すと音が出る',
+  zero: '音楽も効果音も0になっている',
+  running: 'バーが動いているのに聞こえないときは、端末の音量と音の出力先を確認',
+};
+
+/** Shows what the page sends to the speaker, so that silence can be told from a device that is turned down. */
+function OutputMeter() {
+  const [{ state, loudness }, setOutput] = useState({ state: sound.state, loudness: 0 });
+  useEffect(() => {
+    const timer = setInterval(() => setOutput({ state: sound.state, loudness: sound.loudness }), 120);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <div className="sound-output">
+        <span>出ている音</span>
+        <meter min="0" max="1" value={loudness} aria-label="いま出ている音の大きさ">{Math.round(loudness * 100)}</meter>
+      </div>
+      <p>{HINTS[state]}</p>
+    </>
+  );
+}
+
 /** Mute, how loud the music and the effects are, the tune of the battles, and how fast a turn is shown. */
 export default function SoundControl() {
   const [settings, setSettings] = useState(sound.settings);
@@ -44,6 +70,7 @@ export default function SoundControl() {
               <output>{Math.round(settings[id] * 100)}</output>
             </label>
           ))}
+          <OutputMeter />
           <label>
             対戦の曲
             <select value={settings.tune} aria-label="対戦の曲" onChange={({ target }) => chooseTune(target.value)}>
