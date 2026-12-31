@@ -19,7 +19,7 @@
 - 演出の速さを4段階で変えられる
 - 対戦場所は6つ。選んでおくか、おまかせで毎回変える
 - [ポケモンダメージ計算](https://damage.toukanno.com/)と[メインサイト](https://toukanno.com/)へのリンク（新しいタブで開く）
-- 開始画面の一番下に、楽天市場の広告を1件。公開中の battle.toukanno.com だけに出し、対戦中の画面には出さない。`client/src/utils/shopAd.js` の `SHOP_AD_ENABLED` を `false` にすると消える
+- 開始画面の設定の上に、楽天市場の広告を1件。公開中の battle.toukanno.com だけに出し、対戦中の画面には出さない。`client/src/utils/shopAd.js` の `SHOP_AD_ENABLED` を `false` にすると消える
 - 二本先取。同じ相手と先に2勝した方の勝ち。前の試合で見えた技や持ち物は、次の試合でも確かめられる
 - 今日の一戦。毎日0時に変わる対戦を、みんなが同じチームで遊べる
 - 「この場面、どうする？」。対戦の途中から一番勝てる手を当てる問題（`node scripts/find-scenes.js` で作る）

@@ -235,14 +235,14 @@
 .hunter-status small { display: block; color: var(--text-2); font-size: var(--size-xs); }
 .hunt-card .hunter-status { flex: 1 1 260px; }
 .hunt-hunter { padding: 16px 20px; border-radius: var(--radius-l); background: var(--surface); }
-/* ---- The ad below everything ---- */
-.shop-ad { margin-top: 40px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); color: var(--text-2); font-size: var(--size-s); }
+/* ---- The ad above the settings ---- */
+/* Its gaps keep a thumb that aims for the buttons around it off the link. */
+.shop-ad { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-bottom: 24px; padding: 8px 20px 12px; border: 1px solid var(--line); border-radius: var(--radius-l); color: var(--text-2); font-size: var(--size-s); }
 .shop-ad-mark { color: var(--text); font-weight: 700; }
 .shop-ad-mark span { display: inline-block; margin-right: .4em; padding: 1px 8px; border: 1px solid currentcolor; border-radius: 6px; }
-.shop-ad h3 { margin: 10px 0 4px; color: var(--text); font-size: var(--size-m); }
 .shop-ad a { color: var(--accent-ink); text-underline-offset: 4px; }
 .shop-ad div a { display: inline-block; padding: 10px 0; font-weight: 700; }
-.shop-ad-notice { font-size: var(--size-xs); }
+.shop-ad-notice { flex-basis: 100%; font-size: var(--size-xs); }
 
 /* ---- 挑戦状リンク ---- */
 .share-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -350,6 +350,7 @@
   .setup-intro { gap: 12px; margin: 0 4px 16px; }
   .setup-intro .quick-match { width: 100%; }
   .setup-resume { margin-bottom: 12px; }
+  .shop-ad { margin-bottom: 16px; padding: 12px 14px; }
   .setup-resume, .challenge-card { padding: 12px 14px; }
   .setup-extras { gap: 8px; }
   .trial-result li { grid-template-columns: 36px minmax(0, 7em) minmax(0, 1fr) 6.6em; gap: 6px; font-size: .78rem; }
