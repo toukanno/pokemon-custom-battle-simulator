@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://battle.toukanno.com/sitemap.xml
