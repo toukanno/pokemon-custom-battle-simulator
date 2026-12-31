@@ -22,6 +22,12 @@ export const DRUMS = {
   water: { kick: 'X.........x.....', rim: ['....x..x....o..x', '..x....x....x...'], shaker: '..o...o...o...o.' },
   strut: { kick: ['X..x..x...X.....', 'X..x..x...X..x..'], snare: '....X..o.o..X...', clap: '....x.......x...', hat: 'x.oxx.oxx.oxx.ox' },
   clock: { kick: ['X.......x..x....', 'X.....x...x.....'], clap: '............x...', hat: 'x.o.x.o.x.o.x.oo', rim: '...x......x.....' },
+  crush: { kick: ['X.xX.xXx....X.xX', 'X.xX.xXx..x.X.X.'], snare: '........X.......', open: 'x...x...x...x...', taiko: '........x.......' },
+  prowl: { kick: ['X..X......X..X..', 'X..X..x...X.x...'], snare: '....X..o.o..X..o', clap: '....X.......X...', hat: 'x.x.xoxox.x.xoxo', rim: '..x.....x.x...x.' },
+  race: { kick: 'X...X...X...X...', snare: '....x.......x..o', clap: '....X.......X...', open: '..X...X...X...X.', hat: 'xo.oxo.oxo.oxo.o' },
+  swing: { kick: ['X...x..xX...x...', 'X...x..xX..xx.x.'], snare: ['..X...X..oX...X.', '..X..oX...X..oXo'], ride: 'X.xxx.xxX.xxx.xx' },
+  brushes: { kick: 'o...o...o...o...', rim: ['..x...x...x...x.', '..x...x..xx...xx'], ride: 'x.xox.xox.xox.xo' },
+  skank: { kick: ['X.......X.x.....', 'X.....x.X.x...x.'], snare: '....X.......X...', hat: 'x.x.x.x.x.x.x.x.', open: '..............x.' },
   parade: { kick: 'X.....x.x.......', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.' },
 };
 
@@ -39,6 +45,10 @@ export const BASS = {
   octave: every(2, (index) => [index % 2 ? 12 : 0, 2]),
   break: { 0: [0, 3], 3: [0, 3], 6: [12, 1], 7: [0, 3], 10: [0, 4], 14: [7, 2] },
   growl: { 0: [0, 6], 6: [0, 2], 9: [0, 3], 12: [0, 4] },
+  race: every(1, (index) => (index % 4 < 2 ? null : [index % 4 === 2 ? 0 : 12, 1])),
+  // A line of digits walks over the notes of the chord, like the shapes below.
+  walking: ['0.1.2.3.4.3.2.1.', '0.2.1.2.4.2.1.2.'],
+  skip: ['0.2.1.2.3.2.1.2.', '0.1.2.3.4.3.2.3.'],
 };
 
 // For each step the number of a note of the chord, counted upwards from its root.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sound } from './audio/player';
+import { occasionOf } from './audio/tunes';
 import BattleScreen from './components/BattleScreen';
 import ChallengeCard from './components/ChallengeCard';
 import ChallengeResult from './components/ChallengeResult';
@@ -591,7 +592,7 @@ export default function App() {
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={matchData} stage={setting.stage} series={setting.series} challenge={setting.challenge || setting.hunt} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
+        <BattleScreen data={matchData} stage={setting.stage} series={setting.series} occasion={occasionOf({ ...setting, monsters: match.monsters, won: (setting.hunt ? hunt : challenge).run?.wins })} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
       )}
 
       {screen === 'shared' && (
