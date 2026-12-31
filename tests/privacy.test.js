@@ -9,7 +9,7 @@ const sources = readdirSync(join(client, 'src'), { recursive: true }).filter((fi
 test('the policy has an address of its own that the site, the sitemap and Vercel know', () => {
   expect(page).toContain('<link rel="canonical" href="https://battle.toukanno.com/privacy" />');
   expect(read('public/sitemap.xml')).toContain('<loc>https://battle.toukanno.com/privacy</loc>');
-  expect(read('src/App.jsx')).toContain('<a href="/privacy">プライバシーポリシー</a>');
+  expect(read('src/App.jsx')).toContain('href="/privacy">プライバシーポリシー</a>');
   const { rewrites } = JSON.parse(readFileSync(join(__dirname, '../vercel.json'), 'utf8'));
   expect(rewrites).toContainEqual({ source: '/privacy', destination: '/privacy.html' });
 });
