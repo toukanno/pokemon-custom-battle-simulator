@@ -21,6 +21,7 @@ import SharedMatch from './components/SharedMatch';
 import ShopAd from './components/ShopAd';
 import SelectionScreen from './components/SelectionScreen';
 import StagePicker from './components/StagePicker';
+import SupportLink from './components/SupportLink';
 import SoundControl from './components/SoundControl';
 import TeamDiagnosis from './components/TeamDiagnosis';
 import TeamEditor from './components/TeamEditor';
@@ -41,6 +42,7 @@ import { TEAM_SLOTS, forgetMatch, keepHunter, readChallenge, readDaily, readHunt
 import { drawStage, stageOfDay } from './utils/stages';
 import { showsShopAd } from './utils/shopAd';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
+import { SUPPORT_LINK_ENABLED } from './utils/supportLink';
 
 const RIVALS = [
   { id: 'cpu', label: 'CPU', description: 'CPUと戦う' },
@@ -588,6 +590,7 @@ export default function App() {
               <HuntCard data={data} hunt={hunt} busy={busy} onStart={beginHunt} onGoOn={goOnHunting} onStop={() => endHunt(hunt.run.wins, hunterOf(hunt.run.team))} onAdopt={adopt} onForget={(at) => updateHunt({ ...hunt, kept: hunt.kept.filter((entry) => entry.at !== at) })} />
               <InviteCard team={team} slot={slot} pool={pool} style={style} min={min} busy={busy} onCheck={() => run(() => checkTeam(team, pool, style))} />
               <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
+              {SUPPORT_LINK_ENABLED && <SupportLink />}
             </section>
           </div>
         </main>
