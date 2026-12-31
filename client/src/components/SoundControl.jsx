@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { sound } from '../audio/player';
 import { AUTO_TUNE, TUNES } from '../audio/tunes';
-import { STAGES } from '../utils/stages';
+import { STAGES, drawStage } from '../utils/stages';
 import { PACES, pace } from '../utils/pace';
 
 const PLACES = Object.fromEntries(STAGES.map(({ id, ja }) => [id, ja]));
 
-/** Mute, how loud the music and the effects are, the tune of the battles, and how fast a turn is shown. */
-export default function SoundControl() {
+/** Mute, how loud the music and the effects are, the tune of the battles, and how fast a turn is shown. `stage` is the choice of place, which the open choice of tune follows. */
+export default function SoundControl({ stage }) {
   const [settings, setSettings] = useState(sound.settings);
   const [open, setOpen] = useState(false);
   const [speed, setSpeed] = useState(pace.current);
@@ -19,7 +19,8 @@ export default function SoundControl() {
 
   function chooseTune(tune) {
     change({ tune, muted: false });
-    sound.listen(tune === AUTO_TUNE ? null : tune);
+    // Left open, one of the tunes that it can turn out to be is heard.
+    sound.listen(tune === AUTO_TUNE ? drawStage(stage, null) : tune);
   }
 
   // The tune that was tried out ends with the panel.

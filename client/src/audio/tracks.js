@@ -6,66 +6,81 @@ import { bars, compose } from './score.js';
 // Bass, guitar, arpeggio, stabs and pad are made from the chord of a bar and the
 // patterns of grooves.js. A bar's own sound goes before the track's.
 
-/** While putting a team together: an afternoon with nothing to hurry for. */
+/** While putting a team together: a groove that struts, with room to think in it. */
 const setup = compose({
-  level: 0.95, tempo: 92, voice: 'soft', bass: 'walk', bassVoice: 'synth', arpeggio: ['bell', 'slow'], pad: 'warm', drums: 'calm', calm: true,
+  level: 0.9, tempo: 112, voice: 'pluck', bass: 'riff', bassVoice: 'synth', guitar: ['0..0..0.0..m7.0.', '0..0..0.0..mc.7.'], arpeggio: ['pluck', 'drops'], pad: 'warm', drums: 'strut', quiet: 0.7,
   parts: {
+    riff: bars(`
+      Am7 | r.16
+      Am7 | r.16
+      Am7 | r.16
+      Am7 | r.8 e5.2 g5.2 a5.4`),
     a: bars(`
-      Fmaj7 | r.4 a4.2 c5.2 e5.4 c5.4
-      Dm7   | d5.6 a4.2 f4.8
-      Bbmaj7| r.4 bb4.2 d5.2 f5.4 a5.4
-      C     | g5.10 r.6
-      Fmaj7 | r.4 a5.2 g5.2 e5.4 c5.4
-      Am7   | e5.6 d5.2 c5.8
-      Gm7   | r.4 d5.2 f5.2 bb5.4 a5.4
-      C     | g5.4 e5.4 c5.4 r.4`),
+      Am7 | r.4 e5.2 g5.2 a5.4 r.4
+      Am7 | r.2 c6.2 b5.2 g5.2 a5.4 r.4
+      F   | r.4 a5.2 c6.2 e6.4 d6.2 c6.2
+      G   | d6.6 b5.2 g5.4 r.4
+      Am7 | r.4 e5.2 g5.2 a5.4 r.2 c6.2
+      C   | e6.4 d6.2 c6.2 g5.4 r.4
+      Dm7 | r.2 f5.2 a5.2 c6.2 d6.4 c6.4
+      Em  | b5.6 g5.2 e5.4 r.4`),
     b: bars(`
-      Bbmaj7| d5.6 f5.2 a5.4 f5.4
-      C     | e5.6 g5.2 c6.8
-      Am7   | c5.6 e5.2 a5.4 g5.4
-      Dm7   | f5.12 r.4
-      Gm7   | bb4.4 d5.4 f5.4 g5.4
-      C     | e5.6 c5.2 g5.8
-      F     | a5.4 g5.2 f5.2 c5.8
-      F     | f5.8 r.8`),
+      F   | c6.6 a5.2 c6.4 f6.4
+      G   | d6.6 b5.2 d6.8
+      Em7 | b5.4 d6.2 e6.2 g6.6 e6.2
+      Am  | e6.4 c6.2 b5.2 a5.4 r.4
+      F   | a5.3 c6.3 f6.2 e6.4 c6.4
+      G   | d6.3 g6.3 d6.2 b5.4 d6.4
+      Am  | c6.4 b5.2 c6.2 e6.8
+      E   | b5.4 g#5.4 e5.4 r.4`),
     c: bars(`
-      Bbmaj7| d5.4 f5.4 a5.6 g5.2
-      Am7   | g5.4 e5.4 c5.8
-      Gm7   | bb4.4 d5.4 f5.6 d5.2
-      C     | e5.4 g5.4 c6.8
-      Dm7   | a5.6 f5.2 d5.4 f5.4
-      Am7   | e5.4 g5.4 c6.6 a5.2
-      Gm7   | bb5.6 a5.2 g5.4 d5.4
-      C     | e5.12 r.4`),
-  },
-  form: [['a'], ['b'], ['a', { voice: 'bell', arpeggio: ['pluck', 'tick'] }], ['c', { voice: 'flute' }], ['b', { harmony: true, arpeggio: ['pluck', 'tick'] }]],
-});
-
-/** Choosing three out of six against the clock: sparse, with a pulse under it. */
-const selection = compose({
-  level: 1, tempo: 112, voice: 'pluck', bass: 'octave', bassVoice: 'synth', arpeggio: ['pluck', 'engine'], pad: 'warm', drums: 'clock', calm: true,
-  parts: {
-    a: bars(`
-      Gm | g4.2 r.2 bb4.2 r.2 d5.4 c5.4
-      Gm | r.4 g4.2 bb4.2 f5.4 d5.4
-      Eb | eb5.2 r.2 g5.2 r.2 f5.4 eb5.4
-      F  | r.4 c5.2 f5.2 a5.8
-      Gm | g5.2 r.2 d5.2 r.2 bb5.4 a5.4
-      Cm | r.4 g5.2 eb5.2 c5.8
-      D  | f#5.6 a5.2 d5.8
-      D  | r.4 a4.4 d5.4 f#5.4`),
-    b: bars(`
-      Cm | eb5.2 r.2 g5.2 r.2 c6.4 bb5.4
-      Gm | r.4 d5.2 g5.2 bb5.8
-      Ab | c6.2 r.2 ab5.2 r.2 eb5.4 ab5.4
-      Eb | r.4 g5.2 bb5.2 eb6.8
-      Cm | c6.2 r.2 g5.2 r.2 eb5.4 g5.4
-      F  | r.4 a5.2 c6.2 f5.8
-      D  | a5.4 f#5.4 d5.4 f#5.4
-      D  | a5.12 r.4`),
+      Dm7 | f5.4 a5.4 d6.8
+      Am7 | c6.6 b5.2 a5.4 e5.4
+      F   | a5.4 c6.4 f6.6 e6.2
+      C   | e6.6 d6.2 c6.8
+      Dm7 | d6.4 f6.4 a6.8
+      Am7 | g6.6 e6.2 c6.8
+      F   | a5.4 c6.4 e6.4 c6.4
+      E   | b5.8 g#5.4 b5.4`),
   },
   form: [
-    ['a', { sweep: [500, 14000] }], ['b', { voice: 'bell' }], ['a', { voice: 'synth', harmony: true, pad: 'choir', drums: 'house' }], ['b', { voice: 'strings', harmony: true, drums: 'house' }],
+    ['riff', { guitar: ['0..0..3.0..m5.3.', '0..0..3.0..ma.7.'], sweep: [500, 15000], calm: true }],
+    ['a', { again: true, quiet: 0.6 }], ['a', { voice: 'synth', harmony: true, arpeggio: ['pluck', 'climb'] }],
+    ['b', { voice: 'lead', arpeggio: ['pluck', 'climb'], quiet: 0.9 }],
+    ['riff', { guitar: ['0..0..3.0..m5.3.', '0..0..3.0..ma.7.'], stab: ['synth', '....x.......x...'], calm: true }],
+    ['c', { voice: 'bell', drums: 'heart', bass: 'hold', guitar: null, pad: 'choir', arpeggio: ['bell', 'climb'], quiet: 0.5, calm: true, rise: 2 }],
+    ['b', { voice: 'solo', harmony: true, arpeggio: ['pluck', 'fast'], stab: ['synth', '......x.......x.'], quiet: 0.85, fill: 'stop' }],
+  ],
+});
+
+/** Choosing three out of six against the clock: something winds up under it. */
+const selection = compose({
+  level: 0.95, tempo: 132, voice: 'pluck', bass: 'eighths', bassVoice: 'synth', arpeggio: ['bow', 'engine'], pad: 'strings', drums: 'clock', quiet: 0.75,
+  parts: {
+    a: bars(`
+      Em | e5.2 r.2 g5.2 r.2 b5.3 a5.1 g5.4
+      Em | r.4 e5.2 g5.2 d6.4 b5.4
+      C  | c6.3 b5.3 g5.2 e5.4 g5.4
+      D  | a5.6 f#5.2 d5.4 a5.4
+      Em | e5.2 r.2 g5.2 r.2 b5.3 d6.1 e6.4
+      Em | r.4 b5.2 d6.2 g6.4 e6.4
+      F  | f6.4 e6.2 c6.2 a5.4 c6.4
+      B  | b5.4 d#6.4 f#6.4 r.4`),
+    b: bars(`
+      C  | e6.6 d6.2 c6.4 g5.4
+      D  | f#6.6 e6.2 d6.4 a5.4
+      Bm | d6.4 b5.4 f#5.4 b5.4
+      Em | e6.6 b5.2 g5.8
+      C  | g5.3 c6.3 e6.2 g6.4 e6.4
+      D  | f#6.3 d6.3 a5.2 d6.4 f#6.4
+      B  | d#6.2 b5.2 f#5.2 b5.2 d#6.2 f#6.2 b5.4
+      B  | f#6.6 e6.2 d#6.4 r.4`),
+  },
+  form: [
+    ['a', { only: 4, silent: true, sweep: [400, 15000], calm: true }],
+    ['a', { again: true }], ['b', { voice: 'strings', stab: ['brass', '......x.........'] }],
+    ['a', { voice: 'synth', harmony: true, drums: 'hunt', guitar: 'x..m..x..m..x.m.', stab: ['brass', 'x.....x.........'], quiet: 0.85 }],
+    ['b', { voice: 'brass', harmony: true, drums: 'drive', guitar: ['X.....X...X.....', 'X.....X...X.x.x.'], quiet: 0.9, rise: 2, fill: 'stop' }],
   ],
 });
 
