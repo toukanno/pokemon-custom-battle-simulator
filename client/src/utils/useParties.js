@@ -6,7 +6,8 @@ const NOT_KEPT = '保存できませんでした。ブラウザの空きがな�
 
 /**
  * The saved parties, what can be done with them, and what was done last:
- * { text, failed, undo }. The stored list is read again before each change,
+ * { text, failed, undo, passing }, where a passing one ends with the next change
+ * of the team. The stored list is read again before each change,
  * because another tab may have changed it.
  */
 export default function useParties() {
@@ -22,7 +23,8 @@ export default function useParties() {
       return false;
     }
     setParties(next);
-    setNotice({ text, undo: back && (() => { if (change(back, '元に戻しました。')) onUndo?.(); }) });
+    // What can't be taken back is old news once the team is changed.
+    setNotice({ text, passing: !back, undo: back && (() => { if (change(back, '元に戻しました。')) onUndo?.(); }) });
     return true;
   }
   const put = (party) => (list) => list.map((entry) => (entry.id === party.id ? party : entry));
