@@ -159,7 +159,8 @@ test('every bar of the music is full and can be played', () => {
         const steps = melody.split(' ').reduce((sum, word) => sum + Number(word.split('.')[1]), 0);
         if (steps !== 16) faults.push([name, index + 1, steps]);
       });
-      for (let step = 0; step < track.bars.length * 16; step += 1) {
+      // Once more round, to see that a tune goes on after its last bar.
+      for (let step = 0; step < track.bars.length * 32; step += 1) {
         for (const { part, note, length } of client.notesAt(track, step)) {
           if (note !== undefined && !(note >= 28 && note <= 96 && length > 0)) faults.push([name, step, part, note]);
         }
@@ -167,6 +168,50 @@ test('every bar of the music is full and can be played', () => {
     }
     return faults;`, null, '../audio/tracks.js');
   expect(faults).toEqual([]);
+});
+
+test('the band can play every note, and lets go of all of them', () => {
+  const { patterns, faults, left, played } = runInClient(`
+    return Promise.all(input.map((file) => import(file))).then(([{ TRACKS, notesAt }, { default: Band }, { Samples }, { DRUMS, SHAPES }]) => {
+      const faults = new Set();
+      const sources = [];
+      // What Web Audio would refuse, or play as silence, is written down as a fault.
+      const parameter = (kind) => {
+        const check = (method, least) => (value, at, time = 0) => {
+          if (!(Number.isFinite(value) && value > least && at >= 0 && time >= 0)) faults.add([now, kind, method, value, at].join(' '));
+        };
+        return { setValueAtTime: check('set', -Infinity), linearRampToValueAtTime: check('line', -Infinity), exponentialRampToValueAtTime: check('curve', 0), setTargetAtTime: check('target', -Infinity) };
+      };
+      const node = (kind) => () => {
+        const made = { kind, connect: (other) => { if (!other) faults.add(now + ' ' + kind + ' goes nowhere'); return other; }, disconnect() {} };
+        for (const name of ['gain', 'frequency', 'detune', 'Q', 'pan', 'delayTime', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release']) made[name] = parameter(kind);
+        made.start = (at = 0, offset = 0) => { if (!(at >= 0 && offset >= 0)) faults.add(now + ' starts at ' + at); sources.push(made); };
+        made.stop = (at) => { made.until = at; };
+        return made;
+      };
+      const buffer = (channels, length, rate) => {
+        const data = Array.from({ length: channels }, () => new Float32Array(length));
+        return { duration: length / rate, getChannelData: (channel) => data[channel] };
+      };
+      const context = { sampleRate: 8000, currentTime: 0, length: 0, createBuffer: buffer };
+      for (const kind of ['Gain', 'Oscillator', 'BiquadFilter', 'WaveShaper', 'Convolver', 'Delay', 'DynamicsCompressor', 'StereoPanner', 'BufferSource']) context['create' + kind] = node(kind);
+      let now = '';
+      const samples = new Samples(context);
+      let left = 0;
+      for (const [name, track] of Object.entries(TRACKS)) {
+        const band = new Band(context, samples, track);
+        const step = 15 / track.tempo;
+        for (let at = 0; at < track.bars.length * 16; at += 1) {
+          for (const note of notesAt(track, at)) { now = name + ' ' + at + ' ' + note.part; band.play(note, at * step, step); }
+        }
+        sources.forEach((source) => source.onended?.());
+        left += band.sources;
+      }
+      for (const [key, { buffer: made = {} }] of samples.kept) if (made.getChannelData && !made.getChannelData(0).every(Number.isFinite)) faults.add(key);
+      const written = [...Object.values(DRUMS).flatMap(Object.values).flat(), ...Object.values(SHAPES), ...Object.values(TRACKS).flatMap((track) => [track, ...track.bars]).flatMap(({ guitar, stab }) => [guitar ?? [], stab?.[1] ?? []].flat())];
+      return { patterns: written.filter((pattern) => pattern.length !== 16), faults: [...faults].slice(0, 5), left, played: sources.length > 10000 };
+    });`, ['audio/tracks.js', 'audio/band.js', 'audio/samples.js', 'audio/grooves.js'].map(url), 'stages.js');
+  expect({ patterns, faults, left, played }).toEqual({ patterns: [], faults: [], left: 0, played: true });
 });
 
 test('every place and occasion has a tune of its own, long enough not to tire', () => {
