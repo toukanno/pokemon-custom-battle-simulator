@@ -8,6 +8,8 @@ import CpuTeamPicker from './components/CpuTeamPicker';
 import DailyCard from './components/DailyCard';
 import HuntCard from './components/HuntCard';
 import HuntResult from './components/HuntResult';
+import InviteCard from './components/InviteCard';
+import InviteNotice from './components/InviteNotice';
 import KindSwitches from './components/KindSwitches';
 import MonsterSwitch from './components/MonsterSwitch';
 import PastMatches from './components/PastMatches';
@@ -24,11 +26,12 @@ import TeamTrial from './components/TeamTrial';
 import TeamText from './components/TeamText';
 import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
-import { fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, meetPrey, playTurn, startDaily, startHunt, startMatch, startShared } from './utils/api';
+import { checkTeam, fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, meetPrey, playTurn, startDaily, startHunt, startMatch, startShared } from './utils/api';
 import { beatenIn, canJoin, levelAfter } from './utils/challenge';
 import { TEAM_SIZE, cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
 import { GOAL, grown, hunterOf } from './utils/hunt';
+import { isInvite, openInvite, readInvite } from './utils/invite';
 import { barredFrom, hasOriginals, kindsJa, knownKinds } from './utils/kinds';
 import { BIG_POOL, DEFAULT_POOL, POOLS } from './utils/pools';
 import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
@@ -43,6 +46,7 @@ const RIVALS = [
 const NO_KINDS = [];
 const DAMAGE_CALCULATOR = 'https://damage.toukanno.com/';
 const PORTAL = 'https://toukanno.com/';
+const dropHash = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
 
 export default function App() {
   const [screen, setScreen] = useState('loading');
@@ -89,6 +93,8 @@ export default function App() {
   // 捕食モード, and how its last run ended.
   const [hunt, setHunt] = useState(readHunt);
   const [huntEnd, setHuntEnd] = useState(null);
+  // The 挑戦状リンク this page was opened with: { pool, style, message, team, data, tries }.
+  const [invite, setInvite] = useState(null);
   const [quiz, setQuiz] = useState(readQuiz);
   // The matches of the day, by date.
   const [days, setDays] = useState(readDaily);
@@ -102,12 +108,24 @@ export default function App() {
   const [warned, setWarned] = useState(false);
 
   useEffect(() => {
-    const chosen = readPool();
+    const { hash } = window.location;
+    const letter = readInvite(hash);
+    // An invitation brings its own pool and style, which are not kept for the next visit.
+    const chosen = letter?.pool ?? readPool();
+    const wanted = letter?.style ?? readStyle();
     // Without the bigger pool, for example when offline, the regulation is still there.
-    loadData(chosen, readStyle()).then((loaded) => [chosen, loaded, readStyle()], async () => [DEFAULT_POOL, await loadData(), DEFAULT_STYLE]).then(([usable, loaded, played]) => {
+    loadData(chosen, wanted).then((loaded) => [chosen, loaded, wanted], async () => [DEFAULT_POOL, await loadData(), DEFAULT_STYLE]).then(([usable, loaded, played]) => {
       setStyle(played);
       showPool(usable, loaded);
       setSaved(readMatch(loaded.regulation));
+      if (isInvite(hash)) {
+        const opened = letter && usable === letter.pool && played === letter.style ? openInvite(loaded, letter) : null;
+        setInvite(opened && { ...opened, data: loaded, tries: 0 });
+        if (!opened) {
+          setError('挑戦状を読み込めませんでした。リンクが途中で切れていないか確かめてください。');
+          dropHash();
+        }
+      }
       setScreen('setup');
     }).catch(() => {
       setError('データを読み込めませんでした。ページを再読み込みしてください。');
@@ -116,6 +134,13 @@ export default function App() {
   }, []);
 
   useEffect(() => (data ? watchTeams((stored) => setTeams(stored.map((entry) => cleanTeam(data, entry))), pool) : undefined), [data, pool]);
+
+  // A link opened in the same tab only changes the part behind the #. An unfinished match is there again after a reload.
+  useEffect(() => {
+    const arrive = () => { if (isInvite(window.location.hash)) window.location.reload(); };
+    window.addEventListener('hashchange', arrive);
+    return () => window.removeEventListener('hashchange', arrive);
+  }, []);
 
   // Browsers only allow sound after a press. Coming back to the tab needs none.
   useEffect(() => {
@@ -236,7 +261,7 @@ export default function App() {
     setMatchData(await loadData(saved.match.pool).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); }));
     matchId.current = saved.id;
     setMatch(saved.match);
-    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null, ...(saved.match.challenge && { challenge: true }), ...(saved.match.hunt && { hunt: true }), ...(saved.match.daily && { daily: saved.match.daily }), ...(saved.match.series && { series: saved.match.series }) });
+    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null, ...(saved.match.challenge && { challenge: true }), ...(saved.match.hunt && { hunt: true }), ...(saved.match.daily && { daily: saved.match.daily }), ...(saved.match.series && { series: saved.match.series }), ...(saved.match.invite && { invite: saved.match.invite }) });
     setMatchTeam(saved.team);
     show(saved.match.options?.type === 'select' ? 'selection' : 'battle');
     setSaved(null);
@@ -268,6 +293,10 @@ export default function App() {
       updateChallenge({ run: result.winner === 'opponent' ? null : { ...challenge.run, wins }, best: Math.max(challenge.best, wins), last: wins });
     }
     if (setting.hunt && hunt.run) endHuntMatch(finished);
+    if (setting.invite && invite && JSON.stringify(setting.cpuTeam) === JSON.stringify(invite.team)) {
+      if (result.winner === 'player') closeInvite();
+      else setInvite({ ...invite, tries: setting.invite.tries });
+    }
     if (setting.daily) setDays(storeDaily(setting.daily, { winner: result.winner, turn: view.turn, left: styleOf(as).picks - view.player.team.filter(({ fainted }) => fainted).length }));
     if (setting.series) {
       const next = { ...afterGame(setting.series, finished), cpuTeam: setting.cpuTeam };
@@ -363,7 +392,7 @@ export default function App() {
       const ready = stored.teams.map((entry) => cleanTeam(loaded, entry));
       const fits = (entry) => entry.length < TEAM_SIZE.max && canJoin(loaded, entry, member, -1);
       place = [stored.selected, ...ready.keys()].find((index) => fits(ready[index])) ?? -1;
-      if (place < 0) throw new Error('入れられるチームがありません。同じ姿のオリジナルを外すか、空きを作ってください。');
+      if (place < 0) throw new Error('入れられるチームがありません。オリジナルは1チームに2体まで、同じ姿は1体までです。どれか外して、空きを作ってください。');
       storeTeam(place, cleanTeam(loaded, [...ready[place], member]), BIG_POOL);
       storePool(BIG_POOL);
       showPool(BIG_POOL, loaded);
@@ -413,7 +442,7 @@ export default function App() {
 
   async function open(chosen, { level = difficulty, from = pool, as = style, less = without, inChallenge = false, who = inChallenge ? 'cpu' : rival, beasts = monsters && !inChallenge && who === 'cpu',
     against = !beasts && teams[cpuSlot]?.length >= min && !isBarred(teams[cpuSlot]) ? teams[cpuSlot] : null,
-    going = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
+    letter = null, going = !inChallenge && !letter && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
     if (who === 'cpu') warnOnce();
     if (who === 'person') {
       const second = against ?? await fetchRandomTeam(from, as, less);
@@ -426,7 +455,7 @@ export default function App() {
       return;
     }
     const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, without: less, monsters: beasts, opponentTeam: against ?? undefined });
-    await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: going?.team ? going.cpuTeam : against, ...(inChallenge && { challenge: true }), ...(going && { series: going }) });
+    await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: going?.team ? going.cpuTeam : against, ...(inChallenge && { challenge: true }), ...(going && { series: going }), ...(letter && { invite: letter }) });
     // From here the match itself carries the series. A new one takes the place of one that waited.
     if (going) keepSeries(null);
   }
@@ -446,8 +475,18 @@ export default function App() {
     const { date, team: borrowed, match: response } = await startDaily();
     await enter(response, borrowed, { stage: stageOfDay(date), cpuTeam: null, daily: date });
   });
+  function closeInvite() {
+    setInvite(null);
+    dropHash();
+  }
+  /** Plays against the team of a link, with a random one if none is chosen. It stays until it is beaten or put away. */
+  const acceptInvite = (chosen) => run(async () => {
+    warnOnce();
+    const { pool: from, style: as, message, team: against, tries } = invite;
+    await open(chosen ?? await fetchRandomTeam(from, as, NO_KINDS), { level: 'hard', from, as, less: NO_KINDS, beasts: false, who: 'cpu', against, letter: { message, tries: tries + 1 } });
+  });
   const begin = (chosen, options) => run(() => open(chosen, options));
-  const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, less: match.without, beasts: Boolean(match.monsters), against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', ...options });
+  const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, less: match.without, beasts: Boolean(match.monsters), against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', letter: setting.invite ? { ...setting.invite, tries: setting.invite.tries + 1 } : null, ...options });
   const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style, without, monsters)));
   // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
   const quickMatch = () => run(async () => {
@@ -495,6 +534,7 @@ export default function App() {
               {busy ? '準備中…' : 'おまかせですぐ対戦'}
             </button>
           </section>
+          {invite && <InviteNotice invite={invite} team={team} slot={slot} onAccept={acceptInvite} onDecline={closeInvite} busy={busy} />}
           {saved && (
             <section className="setup-resume" aria-label="途中の対戦">
               <p>途中の対戦があります。</p>
@@ -539,6 +579,7 @@ export default function App() {
               <DailyCard days={days} onPlay={playDaily} busy={busy} />
               <ChallengeCard data={data} challenge={challenge} busy={busy} onStart={startChallenge} onGoOn={() => nextInChallenge(challenge.run.team)} onStop={() => updateChallenge({ run: null, best: challenge.best })} />
               <HuntCard data={data} hunt={hunt} busy={busy} onStart={beginHunt} onGoOn={goOnHunting} onStop={() => endHunt(hunt.run.wins, hunterOf(hunt.run.team))} onAdopt={adopt} onForget={(at) => updateHunt({ ...hunt, kept: hunt.kept.filter((entry) => entry.at !== at) })} />
+              <InviteCard team={team} slot={slot} pool={pool} style={style} min={min} busy={busy} onCheck={() => run(() => checkTeam(team, pool, style))} />
               <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
             </section>
           </div>
@@ -577,7 +618,7 @@ export default function App() {
       )}
 
       {screen === 'result' && !setting.challenge && (
-        <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} series={setting.series} busy={busy} onWatch={() => watch(past[0])} onNextGame={nextGame} onRematch={() => (setting.daily ? playDaily() : rematch({ going: setting.series ? newSeries() : null }))} onReturnToSetup={() => show('setup')} />
+        <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} series={setting.series} invite={setting.invite} busy={busy} onWatch={() => watch(past[0])} onNextGame={nextGame} onRematch={() => (setting.daily ? playDaily() : rematch({ going: setting.series ? newSeries() : null }))} onReturnToSetup={() => show('setup')} />
       )}
     </div>
   );

@@ -78,6 +78,8 @@
   /* What belongs together stays on a line of its own. */
   .setup-resume p { flex-basis: 100%; }
   .setup-resume button { flex: 1; }
+  .setup-resume.invite-notice button { flex: 1 1 100%; }
+  .invite-notice ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .setup-settings fieldset, .setup-settings .cpu-team { grid-template-columns: 88px minmax(0, 1fr); }
   .setup-settings fieldset:has(.kind-switches) { display: block; }
   .setup-settings fieldset:has(.kind-switches) legend { float: none; margin-bottom: 4px; }
