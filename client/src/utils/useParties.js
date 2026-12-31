@@ -14,15 +14,15 @@ export default function useParties() {
   const [notice, setNotice] = useState(null);
   useEffect(() => watchParties(setParties), []);
 
-  /** `edit` turns the stored list into the new one. Returns whether that was kept. */
-  function change(edit, text, back = null) {
+  /** `edit` turns the stored list into the new one, and `back` turns it back. Returns whether it was kept. */
+  function change(edit, text, back = null, onUndo = null) {
     const next = edit(readParties());
     if (!storeParties(next)) {
       setNotice({ text: NOT_KEPT, failed: true });
       return false;
     }
     setParties(next);
-    setNotice({ text, undo: back && (() => change(back, '元に戻しました。')) });
+    setNotice({ text, undo: back && (() => { if (change(back, '元に戻しました。')) onUndo?.(); }) });
     return true;
   }
   const put = (party) => (list) => list.map((entry) => (entry.id === party.id ? party : entry));
@@ -42,10 +42,10 @@ export default function useParties() {
   }
 
   /** Puts a team in the place of what a party held. Returns its id: a new one if it was deleted meanwhile. */
-  function overwrite(party, content) {
+  function overwrite(party, content, onUndo) {
     const old = readParties().find(({ id }) => id === party.id);
     if (!old) return add([{ name: party.name, content }])?.[0] ?? null;
-    return change(put({ ...old, ...content }), `「${old.name}」に上書きしました。`, put(old)) ? old.id : null;
+    return change(put({ ...old, ...content }), `「${old.name}」に上書きしました。`, put(old), onUndo) ? old.id : null;
   }
 
   function copy(party) {

@@ -245,7 +245,13 @@ export default function App() {
     return Boolean(id);
   }
   function overwriteParty(party) {
-    const id = library.overwrite(party, contentOf(data, pool, team));
+    // Taken back, the team belongs to what it did before.
+    const before = links[slot];
+    const id = library.overwrite(party, contentOf(data, pool, team), () => {
+      if (before === party.id) return;
+      setLinks((current) => current.map((link, index) => (index === slot && link === party.id ? before : link)));
+      if (readLinks(pool)[slot] === party.id) storeTeams([{ slot, team: readTeams(pool).teams[slot], link: before }], pool);
+    });
     if (id) linkSlots([{ slot, link: id }]);
     return Boolean(id);
   }

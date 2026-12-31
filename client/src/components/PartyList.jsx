@@ -41,7 +41,7 @@ export default function PartyList({ parties, current, team, slot, notice, unsave
                 <div className="party-actions" role="group" aria-label={`${party.name}の操作`}>
                   <button type="button" disabled={busy || team.length === 0 || (isOpen && current.kept)} onClick={() => onOverwrite(party)}>チーム{slot + 1}で上書き</button>
                   <button type="button" disabled={busy} onClick={() => onCopy(party)}>コピー</button>
-                  <button type="button" disabled={busy} onClick={() => setRenaming(party.id)}>名前</button>
+                  <button type="button" disabled={busy} onClick={() => setRenaming(party.id)}>名前を変える</button>
                   <button type="button" className="delete" disabled={busy} onClick={() => onRemove(party)}>削除</button>
                 </div>
               </li>

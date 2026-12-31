@@ -70,7 +70,7 @@
 .party-look { display: grid; grid-template-columns: repeat(6, minmax(0, 48px)); min-width: 0; }
 .party-look .pokemon-art { width: 100%; height: auto; aspect-ratio: 1; }
 
-.move-dialog.party-dialog { width: min(480px, calc(100% - 16px)); height: auto; max-height: calc(100% - 16px - var(--safe-top) - var(--safe-bottom)); }
+.move-dialog.party-dialog { width: min(480px, calc(100% - 16px)); height: fit-content; max-height: calc(100% - 16px - var(--safe-top) - var(--safe-bottom)); }
 .move-dialog.party-list-dialog { width: min(680px, calc(100% - 16px)); }
 .party-bar .dialog-close { padding: 0; background: none; color: var(--text-2); font-size: 1.5rem; }
 .party-form { display: grid; gap: 14px; padding: 0 20px 20px; }
