@@ -20,7 +20,7 @@ export const DRUMS = {
   hunt: { kick: ['X..x..x.X.x...x.', 'X..x..x.X..x.xx.'], snare: '....X.......X..o', taiko: ['x.....x.....x...', 'x.....x...x.x.xx'], hat: 'x.x.x.x.x.x.x.x.' },
   march: { kick: 'X...x...X...x.x.', snare: ['X.ooX.o.X.ooXoxx', 'X.ooX.o.xoxoXxxx'], taiko: 'X.......X.....x.', ride: 'x...x...x...x...' },
   water: { kick: 'X.........x.....', rim: ['....x..x....o..x', '..x....x....x...'], shaker: '..o...o...o...o.' },
-  calm: { kick: 'x.........x.....', snare: '........o.......', hat: 'o...o...o...o.o.' },
+  strut: { kick: ['X..x..x...X.....', 'X..x..x...X..x..'], snare: '....X..o.o..X...', clap: '....x.......x...', hat: 'x.oxx.oxx.oxx.ox' },
   clock: { kick: ['X.......x..x....', 'X.....x...x.....'], clap: '............x...', hat: 'x.o.x.o.x.o.x.oo', rim: '...x......x.....' },
   parade: { kick: 'X.....x.x.......', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.' },
 };

@@ -464,7 +464,7 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1><i aria-hidden="true" /> ポケモン対戦シミュレーター</h1>
-        <SoundControl />
+        <SoundControl stage={screen === 'selection' ? setting.stage : stageChoice} />
         {/* A new tab, so a match that is under way stays open. */}
         <a className="header-link" href={DAMAGE_CALCULATOR} target="_blank" rel="noreferrer">ダメージ計算<span aria-hidden="true"> ↗</span><span className="visually-hidden">（新しいタブで開く）</span></a>
         {/* Keep the battle/selection header compact, especially sideways on a phone. */}
