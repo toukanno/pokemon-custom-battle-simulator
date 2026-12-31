@@ -49,8 +49,8 @@ function makeName(id, type, taken, random) {
 }
 
 /** Six base stats with a total from 1000 to the most there can be, more of it where the monster needs it. */
-function makeStats(physical, random) {
-  const total = TOTAL.min + Math.floor(random() * (TOTAL.max - TOTAL.min + 1));
+function makeStats(physical, random, [min, max]) {
+  const total = min + Math.floor(random() * (max - min + 1));
   const [strong, weak] = physical ? ['atk', 'spa'] : ['spa', 'atk'];
   const weights = STATS.map((stat) => ({ [strong]: 1.8, [weak]: 0.5, spe: 1.3 }[stat] ?? 1) * (0.6 + random() * 0.8));
   const values = STATS.map(() => LEAST);
@@ -81,13 +81,13 @@ function makeMoves(types, physical, ability, random) {
 }
 
 /** One monster. `ability` and `items` are for it alone; `beside` is the name of the other one. */
-function makeMonster(id, ability, items, beside, random) {
+function makeMonster(id, ability, items, beside, random, total) {
   // Nearly always two types, each with moves of its own.
   const types = shuffle(TYPES, random).slice(0, random() < 0.85 ? 2 : 1);
   // Only the attack that ちからもち makes stronger is worth anything with it.
   const physical = ability === 'hugepower' || random() < 0.5;
   return {
-    species: id, name: makeName(id, types[0], beside, random), types, baseStats: makeStats(physical, random), ability,
+    species: id, name: makeName(id, types[0], beside, random), types, baseStats: makeStats(physical, random, total), ability,
     item: items.find((item) => !(item === 'expertbelt' && ability === 'tintedlens')) ?? null,
     nature: physical ? pick(['adamant', 'jolly'], random) : pick(['modest', 'timid'], random),
     points: { hp: 2, [physical ? 'atk' : 'spa']: 32, spe: 32 },
@@ -99,21 +99,26 @@ function makeMonster(id, ability, items, beside, random) {
 const usableIds = (without) => Object.keys(ORIGINALS).filter((id) => !without.includes(all.species[id].kind));
 const hasMonsters = (without) => usableIds(without).length >= PER_TEAM;
 
+/** So many monsters to stand beside `others`, whose items they leave alone. One at least has an ability of its own, unless they are `tame`. */
+function createMonsters(count, others, random, { without = [], total = [TOTAL.min, TOTAL.max], tame = false } = {}) {
+  const items = shuffle(ITEMS.filter((id) => !others.some(({ item }) => item === id)), random);
+  const first = pick(tame ? OTHERS.filter((id) => !GUARDED.has(id)) : OWN, random);
+  const second = pick([...(tame ? [] : OWN), ...OTHERS].filter((id) => id !== first && !(GUARDED.has(first) && GUARDED.has(id))), random);
+  const abilities = count === 1 ? [first] : shuffle([first, second], random);
+  const monsters = [];
+  for (const [index, id] of shuffle(usableIds(without), random).slice(0, count).entries()) {
+    monsters.push(makeMonster(id, abilities[index], items.splice(0, 1), monsters[0]?.name, random, total));
+  }
+  return monsters;
+}
+
 /** A random team as the CPU has it, with two monsters in it. */
 function createMonsterTeam(random = Math.random, likeness = 1, style = undefined, without = []) {
   const others = createRandomTeam(random, likeness, 'all', style, [...new Set([...without, 'original', 'originallegend'])]);
   // Whoever can Mega Evolve stays.
   const leaving = new Set(others.filter(({ item }) => !all.items[item]?.mega).slice(0, others.length + PER_TEAM - 6));
   const rest = others.filter((member) => !leaving.has(member));
-  const items = shuffle(ITEMS.filter((id) => !rest.some(({ item }) => item === id)), random);
-  const first = pick(OWN, random);
-  const second = pick([...OWN, ...OTHERS].filter((id) => id !== first && !(GUARDED.has(first) && GUARDED.has(id))), random);
-  const abilities = shuffle([first, second], random);
-  const monsters = [];
-  for (const [index, id] of shuffle(usableIds(without), random).slice(0, PER_TEAM).entries()) {
-    monsters.push(makeMonster(id, abilities[index], items.splice(0, 1), monsters[0]?.name, random));
-  }
-  return shuffle([...rest, ...monsters], random);
+  return shuffle([...rest, ...createMonsters(PER_TEAM, rest, random, { without })], random);
 }
 
-module.exports = { ATTACKS, WORDS, TAILS, TOTAL, createMonsterTeam, hasMonsters };
+module.exports = { ATTACKS, WORDS, TAILS, TOTAL, createMonsters, createMonsterTeam, hasMonsters };

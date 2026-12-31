@@ -42,6 +42,10 @@ export const fetchRandomTeam = async (pool, style, without, monsters = false) =>
 export const startMatch = (team, { difficulty, pool, style, without, monsters = false, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, without, monsters, opponentTeam });
 /** The match of the day, the same for everybody: { date, team, match }. */
 export const startDaily = () => post('/api/champions/daily', {});
+/** The hunter of 捕食モード in its first shape, with two borrowed Pokémon. */
+export const startHunt = async (species) => (await post('/api/champions/hunt/start', { species })).team;
+/** The match that follows after so many wins. */
+export const meetPrey = (team, wins) => post('/api/champions/hunt/next', { team, wins });
 /** A match after its first `step` decisions, and what the last of them led to. */
 export const fetchReview = (battleId, step) => post('/api/champions/review', { battleId, step });
 /** The steps of one finished match, each fetched while the one before it is shown. */

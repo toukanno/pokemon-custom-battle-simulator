@@ -6,6 +6,8 @@ import ChallengeResult from './components/ChallengeResult';
 import ChoiceRow from './components/ChoiceRow';
 import CpuTeamPicker from './components/CpuTeamPicker';
 import DailyCard from './components/DailyCard';
+import HuntCard from './components/HuntCard';
+import HuntResult from './components/HuntResult';
 import KindSwitches from './components/KindSwitches';
 import MonsterSwitch from './components/MonsterSwitch';
 import PastMatches from './components/PastMatches';
@@ -22,14 +24,15 @@ import TeamTrial from './components/TeamTrial';
 import TeamText from './components/TeamText';
 import TeamTabs from './components/TeamTabs';
 import TwoStepButton from './components/TwoStepButton';
-import { fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, playTurn, startDaily, startMatch, startShared } from './utils/api';
-import { beatenIn, levelAfter } from './utils/challenge';
-import { cleanTeam } from './utils/champions';
+import { fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, meetPrey, playTurn, startDaily, startHunt, startMatch, startShared } from './utils/api';
+import { beatenIn, canJoin, levelAfter } from './utils/challenge';
+import { TEAM_SIZE, cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
+import { GOAL, grown, hunterOf } from './utils/hunt';
 import { barredFrom, hasOriginals, kindsJa, knownKinds } from './utils/kinds';
 import { BIG_POOL, DEFAULT_POOL, POOLS } from './utils/pools';
 import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
-import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readMonsters, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeLength, storeMatch, storeMonsters, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, keepHunter, readChallenge, readDaily, readHunt, readLength, readMatch, readMonsters, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeHunt, storeLength, storeMatch, storeMonsters, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
@@ -83,6 +86,9 @@ export default function App() {
   const [review, setReview] = useState(null);
   // The run of wins with a borrowed team: { run: { wins, team, pool, style, without }, best }.
   const [challenge, setChallenge] = useState(readChallenge);
+  // 捕食モード, and how its last run ended.
+  const [hunt, setHunt] = useState(readHunt);
+  const [huntEnd, setHuntEnd] = useState(null);
   const [quiz, setQuiz] = useState(readQuiz);
   // The matches of the day, by date.
   const [days, setDays] = useState(readDaily);
@@ -129,7 +135,7 @@ export default function App() {
   // The battle screen chooses its own music.
   useEffect(() => {
     if (screen === 'setup' || screen === 'selection') sound.play(screen);
-    if (screen === 'result') sound.play(match.result.winner === 'player' ? 'victory' : 'defeat');
+    if (screen === 'result' || (screen === 'hunt' && match?.result)) sound.play(match.result.winner === 'player' ? 'victory' : 'defeat');
   }, [screen, match]);
 
   /** Opens the teams of a pool. */
@@ -230,7 +236,7 @@ export default function App() {
     setMatchData(await loadData(saved.match.pool).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); }));
     matchId.current = saved.id;
     setMatch(saved.match);
-    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null, ...(saved.match.challenge && { challenge: true }), ...(saved.match.daily && { daily: saved.match.daily }), ...(saved.match.series && { series: saved.match.series }) });
+    setSetting({ stage: saved.match.stage, cpuTeam: saved.match.cpuTeam ?? null, ...(saved.match.challenge && { challenge: true }), ...(saved.match.hunt && { hunt: true }), ...(saved.match.daily && { daily: saved.match.daily }), ...(saved.match.series && { series: saved.match.series }) });
     setMatchTeam(saved.team);
     show(saved.match.options?.type === 'select' ? 'selection' : 'battle');
     setSaved(null);
@@ -261,13 +267,14 @@ export default function App() {
       const wins = challenge.run.wins + (result.winner === 'player' ? 1 : 0);
       updateChallenge({ run: result.winner === 'opponent' ? null : { ...challenge.run, wins }, best: Math.max(challenge.best, wins), last: wins });
     }
+    if (setting.hunt && hunt.run) endHuntMatch(finished);
     if (setting.daily) setDays(storeDaily(setting.daily, { winner: result.winner, turn: view.turn, left: styleOf(as).picks - view.player.team.filter(({ fainted }) => fainted).length }));
     if (setting.series) {
       const next = { ...afterGame(setting.series, finished), cpuTeam: setting.cpuTeam };
       setSetting({ ...setting, series: next });
       keepSeries(seriesWinner(next) ? null : { team: matchTeam, difficulty: level, pool: from, style: as, without: less, ...(beasts && { monsters: true }), series: next });
     }
-    show('result');
+    show(setting.hunt && hunt.run ? 'hunt' : 'result');
   }
 
   const isBarred = (members) => barredFrom(data, members, without).length > 0;
@@ -299,6 +306,70 @@ export default function App() {
     await goOnWith(next);
     updateChallenge({ run: next, best: challenge.best });
   });
+
+  function updateHunt(next) {
+    setHunt(next);
+    storeHunt(next);
+  }
+  /** After a win there is something to take; a defeat ends the run. Whoever has won something is kept. */
+  function endHuntMatch(finished) {
+    const { wins, team: hunters } = hunt.run;
+    setHuntEnd(null);
+    if (finished.result.winner === 'draw') return;
+    if (finished.result.winner === 'player') {
+      const won = wins + 1;
+      updateHunt({ ...hunt, run: { wins: won, team: [grown(matchData, hunterOf(hunters)), ...hunters.slice(1)], prey: beatenIn(matchData, finished) }, best: Math.max(hunt.best, won) });
+    } else endHunt(wins, hunterOf(hunters));
+  }
+  function endHunt(wins, member) {
+    setHuntEnd({ wins, member });
+    updateHunt({ ...hunt, run: null, kept: wins > 0 ? keepHunter(hunt.kept, wins, member) : hunt.kept });
+  }
+  async function meetNext(going) {
+    warnOnce();
+    await enter(await meetPrey(going.team, going.wins), going.team, { stage: drawStage(stageChoice, setting.stage), cpuTeam: null, hunt: true });
+    updateHunt({ ...hunt, run: going });
+  }
+  const beginHunt = (species) => run(async () => {
+    warnOnce();
+    await meetNext({ wins: 0, team: await startHunt(species), prey: null });
+  });
+  /** Goes on with a run: to what is still to be eaten, or to the next match. */
+  const goOnHunting = () => run(async () => {
+    if (!hunt.run.prey) return meetNext(hunt.run);
+    const loaded = await loadData(BIG_POOL);
+    const { wins, team: hunters, prey } = hunt.run;
+    // Both were stored, maybe by an older version of the site.
+    const [hunter] = cleanTeam(loaded, hunters);
+    if (!hunter) throw new Error('育てている1体を読み込めませんでした。');
+    updateHunt({ ...hunt, run: { wins, team: [hunter, ...hunters.slice(1)], prey: cleanTeam(loaded, prey) } });
+    setMatchData(loaded);
+    setHuntEnd(null);
+    setMatch(null);
+    show('hunt');
+  });
+  const feast = (hunter) => {
+    const { wins, team: hunters } = hunt.run;
+    if (wins >= GOAL) return endHunt(wins, hunter);
+    return run(() => meetNext({ wins, team: [hunter, ...hunters.slice(1)], prey: null }));
+  };
+
+  /** Puts one that was raised into a saved team: the open one if it fits there, else the first that takes it. Returns its number. */
+  async function adopt(member) {
+    let place = -1;
+    await run(async () => {
+      const loaded = await loadData(BIG_POOL, style).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
+      const stored = readTeams(BIG_POOL);
+      const ready = stored.teams.map((entry) => cleanTeam(loaded, entry));
+      const fits = (entry) => entry.length < TEAM_SIZE.max && canJoin(loaded, entry, member, -1);
+      place = [stored.selected, ...ready.keys()].find((index) => fits(ready[index])) ?? -1;
+      if (place < 0) throw new Error('入れられるチームがありません。同じ姿のオリジナルを外すか、空きを作ってください。');
+      storeTeam(place, cleanTeam(loaded, [...ready[place], member]), BIG_POOL);
+      storePool(BIG_POOL);
+      showPool(BIG_POOL, loaded);
+    });
+    return place;
+  }
 
   /** Shows a finished match, from its first turn or a later one. */
   const watch = (entry, { auto = false, from = 1, back = 'setup' } = {}) => run(async () => {
@@ -402,7 +473,7 @@ export default function App() {
         )}
       </header>
 
-      {error && ['setup', 'failed', 'result'].includes(screen) && (
+      {error && ['setup', 'failed', 'result', 'hunt'].includes(screen) && (
         <div className="error-message app-error" role="alert">
           {error}
           <button type="button" aria-label="メッセージを閉じる" onClick={() => setError(null)}>×</button>
@@ -467,6 +538,7 @@ export default function App() {
             <section className="setup-extras" aria-label="ほかの遊び方">
               <DailyCard days={days} onPlay={playDaily} busy={busy} />
               <ChallengeCard data={data} challenge={challenge} busy={busy} onStart={startChallenge} onGoOn={() => nextInChallenge(challenge.run.team)} onStop={() => updateChallenge({ run: null, best: challenge.best })} />
+              <HuntCard data={data} hunt={hunt} busy={busy} onStart={beginHunt} onGoOn={goOnHunting} onStop={() => endHunt(hunt.run.wins, hunterOf(hunt.run.team))} onAdopt={adopt} onForget={(at) => updateHunt({ ...hunt, kept: hunt.kept.filter((entry) => entry.at !== at) })} />
               <QuizCard answers={quiz} onOpen={openQuiz} busy={busy} />
             </section>
           </div>
@@ -478,7 +550,7 @@ export default function App() {
       )}
 
       {screen === 'battle' && (
-        <BattleScreen data={matchData} stage={setting.stage} series={setting.series} challenge={setting.challenge} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
+        <BattleScreen data={matchData} stage={setting.stage} series={setting.series} challenge={setting.challenge || setting.hunt} initialMatch={match} onLeave={leave} onProgress={(response, history) => keep(response, matchTeam, history)} onEnd={finish} />
       )}
 
       {screen === 'shared' && (
@@ -492,6 +564,11 @@ export default function App() {
       {screen === 'review' && (
         <BattleScreen data={matchData} stage={review.entry.stage} initialMatch={review.first} replaces={Boolean(saved)}
           review={{ auto: review.auto, total: review.first.total, load: review.load, onPlay: (scene) => playFrom(scene) }} onLeave={() => show(review.back)} />
+      )}
+
+      {screen === 'hunt' && (
+        <HuntResult key={`${hunt.run?.wins}-${Boolean(huntEnd)}`} data={matchData} run={hunt.run} end={huntEnd} best={hunt.best} busy={busy} onTake={feast} onRetry={goOnHunting} onAdopt={adopt}
+          onWatch={match?.result ? () => watch(past[0], { back: 'hunt' }) : null} onReturnToSetup={() => show('setup')} />
       )}
 
       {screen === 'result' && setting.challenge && (

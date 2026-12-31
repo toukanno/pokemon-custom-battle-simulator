@@ -18,7 +18,7 @@ export default function PastMatches({ matches, onOpen, busy }) {
             <li key={entry.battleId}>
               <span className={`past-result ${tone}`}>{label}</span>
               <span className="past-text">
-                <small>{when.format(entry.at)}・{styleOf(entry.style).label}・{entry.turn}ターン・{entry.shared ? '二人で' : entry.daily ? '今日の一戦' : entry.challenge ? '勝ち抜き' : entry.series ? '二本先取' : `CPU ${difficultyJa(entry.difficulty)}`}</small>
+                <small>{when.format(entry.at)}・{styleOf(entry.style).label}・{entry.turn}ターン・{entry.shared ? '二人で' : entry.daily ? '今日の一戦' : entry.hunt ? '捕食モード' : entry.challenge ? '勝ち抜き' : entry.series ? '二本先取' : `CPU ${difficultyJa(entry.difficulty)}`}</small>
                 <span className="past-teams">
                   {entry.players.map((sprite, index) => <PokemonSprite key={index} sprite={sprite} size={32} />)}
                   <i>vs</i>
