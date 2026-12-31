@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { sound } from './audio/player';
 import { occasionOf } from './audio/tunes';
 import BattleScreen from './components/BattleScreen';
@@ -13,6 +13,7 @@ import InviteCard from './components/InviteCard';
 import InviteNotice from './components/InviteNotice';
 import KindSwitches from './components/KindSwitches';
 import MonsterSwitch from './components/MonsterSwitch';
+import PartyBar from './components/PartyBar';
 import PastMatches from './components/PastMatches';
 import QuizCard from './components/QuizCard';
 import QuizScreen from './components/QuizScreen';
@@ -35,12 +36,14 @@ import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
 import { GOAL, grown, hunterOf } from './utils/hunt';
 import { isInvite, openInvite, readInvite } from './utils/invite';
 import { barredFrom, hasOriginals, kindsJa, knownKinds } from './utils/kinds';
+import { contentOf, lostFrom, partyOf, placeFor, suggestName } from './utils/parties';
 import { BIG_POOL, DEFAULT_POOL, POOLS } from './utils/pools';
 import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
-import { TEAM_SLOTS, forgetMatch, keepHunter, readChallenge, readDaily, readHunt, readLength, readMatch, readMonsters, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeHunt, storeLength, storeMatch, storeMonsters, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, keepHunter, readChallenge, readDaily, readHunt, readLength, readLinks, readMatch, readMonsters, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeHunt, storeLength, storeMatch, storeMonsters, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
 import { showsShopAd } from './utils/shopAd';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
+import useParties from './utils/useParties';
 
 const RIVALS = [
   { id: 'cpu', label: 'CPU', description: 'CPUと戦う' },
@@ -75,6 +78,14 @@ export default function App() {
   const [teams, setTeams] = useState(() => Array.from({ length: TEAM_SLOTS }, () => []));
   const [slot, setSlot] = useState(0);
   const team = teams[slot];
+  // The teams that were saved under a name, and which of them each slot's team belongs to.
+  const { parties, notice, setNotice, ...library } = useParties();
+  const [links, setLinks] = useState(() => Array.from({ length: TEAM_SLOTS }, () => null));
+  // Counts the parties that were opened, so that the editor starts anew with each.
+  const [opened, setOpened] = useState(0);
+  const belongings = useMemo(() => teams.map((entry, index) => (data ? partyOf(data, pool, parties, entry, links[index]) : { party: null, kept: false })), [data, pool, parties, teams, links]);
+  const [partyDialog, setPartyDialog] = useState(null);
+  const unsaved = teams.flatMap((entry, index) => (entry.length > 0 && !belongings[index].party ? [index] : []));
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [match, setMatch] = useState(null);
   // The slot of the team the CPU plays with, or null for one of its own.
@@ -136,7 +147,10 @@ export default function App() {
     });
   }, []);
 
-  useEffect(() => (data ? watchTeams((stored) => setTeams(stored.map((entry) => cleanTeam(data, entry))), pool) : undefined), [data, pool]);
+  useEffect(() => (data ? watchTeams((stored, belong) => {
+    setTeams(stored.map((entry) => cleanTeam(data, entry)));
+    setLinks(belong);
+  }, pool) : undefined), [data, pool]);
 
   // A link opened in the same tab only changes the part behind the #. An unfinished match is there again after a reload.
   useEffect(() => {
@@ -172,6 +186,7 @@ export default function App() {
     setPool(next);
     setData(loaded);
     setTeams(stored.teams.map((entry) => cleanTeam(loaded, entry)));
+    setLinks(readLinks(next));
     setSlot(stored.selected);
     setCpuSlot(null);
   }
@@ -189,6 +204,7 @@ export default function App() {
     const loaded = await loadData(next, style).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
     showPool(next, loaded);
     storePool(next);
+    dropPassingNotice();
   });
 
   // The teams stay; what is usual for a Pokémon differs.
@@ -199,15 +215,98 @@ export default function App() {
     storeStyle(next);
   });
 
-  function changeTeam(next) {
-    setTeams((current) => current.map((entry, index) => (index === slot ? next : entry)));
-    storeTeam(slot, next, pool);
+  /** A team that is changed still belongs to its party; one that takes its place doesn't. */
+  function changeTeam(next, link = next.length > 0 ? belongings[slot].party?.id ?? null : null) {
+    putTeams([{ slot, team: next, link }]);
+    dropPassingNotice();
   }
+  function putTeams(entries) {
+    const entryOf = (index) => entries.findLast(({ slot: target }) => target === index);
+    setTeams((current) => current.map((entry, index) => entryOf(index)?.team ?? entry));
+    setLinks((current) => current.map((link, index) => (entryOf(index) ? entryOf(index).link ?? null : link)));
+    storeTeams(entries, pool);
+  }
+  /** What went back to an earlier team would lose what was changed since. */
+  const dropPassingNotice = () => setNotice((current) => (current?.passing ? null : current));
 
   function loadTeams(entries) {
-    setTeams((current) => current.map((entry, index) => entries.findLast(({ slot: target }) => target === index)?.team ?? entry));
-    storeTeams(entries, pool);
+    putTeams(entries);
+    dropPassingNotice();
     if (!entries.some(({ slot: target }) => target === slot)) openSlot(entries[0].slot);
+  }
+
+  function linkSlots(entries) {
+    putTeams(entries.map(({ slot: target, link }) => ({ slot: target, team: teams[target], link })));
+  }
+  /** These return whether it was kept. */
+  function saveParty(name) {
+    const [id] = library.add([{ name, content: contentOf(data, pool, team) }]) ?? [];
+    if (id) linkSlots([{ slot, link: id }]);
+    return Boolean(id);
+  }
+  function overwriteParty(party) {
+    // Taken back, the team belongs to what it did before.
+    const before = links[slot];
+    const id = library.overwrite(party, contentOf(data, pool, team), () => {
+      if (before === party.id) return;
+      setLinks((current) => current.map((link, index) => (index === slot && link === party.id ? before : link)));
+      if (readLinks(pool)[slot] === party.id) storeTeams([{ slot, team: readTeams(pool).teams[slot], link: before }], pool);
+    });
+    if (id) linkSlots([{ slot, link: id }]);
+    return Boolean(id);
+  }
+  const { party: belonging, kept } = belongings[slot];
+  const saving = kept ? { label: '保存ずみ', done: true } : belonging ? { label: '上書き保存', onPress: () => overwriteParty(belonging) } : { label: '保存', onPress: () => setPartyDialog('save') };
+  /** Saves every team that isn't in the list yet, each under the name of its first Pokémon. */
+  function saveAllParties() {
+    const named = unsaved.reduce((list, index) => [...list, { name: suggestName(data, teams[index], [...parties, ...list]), content: contentOf(data, pool, teams[index]) }], []);
+    const ids = library.add(named);
+    if (ids) linkSlots(ids.map((id, index) => ({ slot: unsaved[index], link: id })));
+  }
+
+  /** Opens a saved party to play with or to change. A team that isn't saved keeps its slot as long as there is another. */
+  async function placeParty(party) {
+    const next = party.pool === DEFAULT_POOL ? pool : party.pool;
+    const loaded = next === pool ? data : await loadData(next, style).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
+    const chosen = cleanTeam(loaded, party.team);
+    if (chosen.length === 0) throw new Error('今のルールで使えるポケモンがいないので、開けませんでした。');
+    const stored = next === pool ? { teams, selected: slot, links } : { ...readTeams(next), links: readLinks(next) };
+    const ready = next === pool ? teams : stored.teams.map((entry) => cleanTeam(loaded, entry));
+    const { place, loses } = placeFor(loaded, next, parties, ready, stored.selected);
+    const put = (entry, link) => {
+      setTeams(ready.with(place, entry));
+      setLinks(stored.links.with(place, link));
+      storeTeam(place, entry, next, link);
+      setOpened((count) => count + 1);
+    };
+    put(chosen, party.id);
+    setPool(next);
+    setData(loaded);
+    setSlot(place);
+    if (next !== pool) {
+      storePool(next);
+      setCpuSlot(null);
+    }
+    setNotice({
+      text: [`「${party.name}」をチーム${place + 1}に開きました。`, next !== pool && '「全ポケモン」に切り替えました。', lostFrom(party, chosen),
+        place !== stored.selected && `チーム${stored.selected + 1}は保存していないので、そのまま残してあります。`,
+        loses && `チーム${place + 1}にあった、保存していないチームと入れ替えました。`].filter(Boolean).join(''),
+      passing: true,
+      undo: loses ? () => { put(ready[place], stored.links[place]); setNotice({ text: '元に戻しました。' }); } : null,
+    });
+  }
+  /** Returns whether it was opened. What went wrong is said in the list, which covers the usual place for it. */
+  async function openParty(party) {
+    let done = false;
+    await run(async () => {
+      try {
+        await placeParty(party);
+        done = true;
+      } catch (failure) {
+        setNotice({ text: failure.message, failed: true });
+      }
+    });
+    return done;
   }
 
   function openSlot(index) {
@@ -399,6 +498,7 @@ export default function App() {
       storeTeam(place, cleanTeam(loaded, [...ready[place], member]), BIG_POOL);
       storePool(BIG_POOL);
       showPool(BIG_POOL, loaded);
+      dropPassingNotice();
     });
     return place;
   }
@@ -490,12 +590,12 @@ export default function App() {
   });
   const begin = (chosen, options) => run(() => open(chosen, options));
   const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, less: match.without, beasts: Boolean(match.monsters), against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', letter: setting.invite ? { ...setting.invite, tries: setting.invite.tries + 1 } : null, ...options });
-  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style, without, monsters)));
+  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style, without, monsters), null));
   // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
   const quickMatch = () => run(async () => {
     const chosen = rival === 'cpu' && saved && !warned ? null : await fetchRandomTeam(pool, style, without, monsters);
     await open(chosen);
-    if (team.length === 0) changeTeam(chosen);
+    if (team.length === 0) changeTeam(chosen, null);
   });
   const decide = (action) => run(async () => {
     follow(await playTurn(match.battleId, action));
@@ -574,7 +674,9 @@ export default function App() {
             </section>
             <div className="setup-team">
               <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
-              <TeamEditor key={`${pool}-${slot}`} data={data} min={min} team={team} without={without} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
+              <PartyBar data={data} team={team} slot={slot} current={belongings[slot]} parties={parties} notice={notice} unsaved={unsaved.length} shown={partyDialog} onShow={setPartyDialog} busy={busy}
+                onSave={saveParty} onOverwrite={overwriteParty} onSaveAll={saveAllParties} onOpen={openParty} onCopy={library.copy} onRename={library.rename} onRemove={library.remove} />
+              <TeamEditor key={`${pool}-${slot}-${opened}`} data={data} min={min} team={team} without={without} saving={saving} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
               <TeamDiagnosis data={data} team={team} />
               <TeamTrial key={`${pool}-${style}-${without}-${slot}-${JSON.stringify(team)}`} data={data} team={team} pool={pool} style={style} without={without} min={min} onWatch={watch} busy={busy} />
               <PastMatches matches={past} onOpen={watch} busy={busy} />

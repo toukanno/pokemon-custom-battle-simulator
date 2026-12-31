@@ -51,6 +51,48 @@
 .team-tabs button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
 .team-tabs button[aria-pressed='true'] small { color: var(--text-2); }
 
+/* ---- Saved parties ---- */
+.party-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; padding: 14px 20px; border-radius: var(--radius-l); background: var(--surface); }
+.party-bar button:disabled { opacity: .5; }
+.party-bar button.party-save { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .party-bar button.party-save:hover:not(:disabled) { background: var(--accent-hover); } }
+.party-state { color: var(--text-2); font-size: var(--size-s); overflow-wrap: anywhere; }
+.party-state b { color: var(--text); }
+.party-buttons { display: flex; gap: 8px; }
+.party-buttons button { white-space: nowrap; }
+.party-buttons button b { margin-left: .5em; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.party-notice { grid-column: 1 / -1; }
+.party-notice:empty { display: none; }
+.party-notice p { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: var(--radius-s); background: var(--accent-soft); font-size: var(--size-s); overflow-wrap: anywhere; }
+.party-notice p.failed { background: var(--danger-soft); color: var(--danger); }
+.party-notice button { flex: none; }
+.party-hint { color: var(--text-2); font-size: var(--size-s); }
+.party-look { display: grid; grid-template-columns: repeat(6, minmax(0, 48px)); min-width: 0; }
+.party-look .pokemon-art { width: 100%; height: auto; aspect-ratio: 1; }
+
+.move-dialog.party-dialog { width: min(480px, calc(100% - 16px)); height: fit-content; max-height: calc(100% - 16px - var(--safe-top) - var(--safe-bottom)); }
+.move-dialog.party-list-dialog { width: min(680px, calc(100% - 16px)); }
+.party-bar .dialog-close { padding: 0; background: none; color: var(--text-2); font-size: 1.5rem; }
+.party-form { display: grid; gap: 14px; padding: 0 20px 20px; }
+.party-form label { display: grid; gap: 6px; color: var(--text-2); font-size: var(--size-s); font-weight: 600; }
+.party-form-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.party-dialog > .party-notice { padding: 0 20px 12px; }
+.party-scroll { display: grid; gap: 10px; padding: 0 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.party-unsaved { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--text-2); font-size: var(--size-s); }
+.party-unsaved button { flex: none; }
+.party-list { display: grid; gap: 10px; list-style: none; }
+.party-list li { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-2); }
+.party-list li.is-open { box-shadow: inset 0 0 0 2px var(--accent-line); }
+.party-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.party-title strong { overflow-wrap: anywhere; }
+.party-title small { margin-left: auto; color: var(--text-2); font-size: var(--size-xs); font-variant-numeric: tabular-nums; }
+.party-mark { padding: .1em .7em; border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--size-xs); font-weight: 700; white-space: nowrap; }
+.party-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.party-row .party-save { min-width: 84px; }
+.party-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.party-actions .delete { margin-left: auto; color: var(--danger); }
+.party-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+
 .team-editor { display: grid; gap: 12px; min-width: 0; }
 .team-editor button:disabled { opacity: .5; }
 .team-strip, .member-editor, .species-picker, .team-text { padding: 20px; border-radius: var(--radius-l); background: var(--surface); }
@@ -75,9 +117,11 @@
 .team-strip .slot.empty small { font-size: .72rem; }
 
 .start-match { width: 100%; }
-.start-bar { position: sticky; z-index: 5; bottom: 0; padding: 12px 0 calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, var(--bg) 40%); }
+.start-bar { display: flex; gap: 8px; position: sticky; z-index: 5; bottom: 0; padding: 12px 0 calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, var(--bg) 40%); }
 .start-bar .start-match { min-height: 54px; font-size: 1.05rem; box-shadow: var(--shadow); }
 .start-bar .start-match:disabled { background: var(--surface-3); color: var(--text-2); opacity: 1; }
+.start-bar .start-save { flex: none; min-width: 84px; min-height: 54px; padding: .5em 1em; border-radius: var(--radius); background: var(--surface-4); color: var(--text); font-size: var(--size-m); font-weight: 700; box-shadow: var(--shadow); }
+.start-bar .start-save:disabled { background: var(--surface-3); color: var(--text-2); opacity: 1; }
 .editor-panel { min-width: 0; scroll-margin-top: 12px; }
 
 /* ---- Choosing a Pokémon ---- */
@@ -367,6 +411,13 @@
   .setup-settings .stage-picker legend { float: none; margin-bottom: 4px; }
   .stage-picker label, .stage-picker label:first-child { flex-basis: 92px; }
   .team-strip, .member-editor, .species-picker { padding: 14px; border-radius: var(--radius); }
+  .party-bar { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; border-radius: var(--radius); }
+  .party-buttons button { flex: 1 1 auto; padding-inline: .6em; }
+  .party-form, .party-scroll { padding: 0 12px 12px; }
+  .party-dialog > .party-notice { padding: 0 12px 10px; }
+  .party-actions { gap: 4px; }
+  .party-actions button { flex: 1 1 auto; padding-inline: .45em; white-space: nowrap; }
+  .party-actions .delete { margin-left: 0; }
   .team-strip ol { gap: 4px; }
   .team-strip .slot { min-height: 88px; padding: 4px 2px; }
   .team-strip .slot > .pokemon-art:not(.item-art) { width: 44px; height: 44px; }

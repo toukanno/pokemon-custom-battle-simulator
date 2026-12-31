@@ -13,12 +13,15 @@ function read(key) {
   }
 }
 
+/** Returns whether it was kept. It isn't when storage is refused or full. */
 function write(key, value) {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // See above.
+    return false;
   }
 }
 
@@ -46,19 +49,30 @@ export function readTeams(pool = DEFAULT_POOL) {
   };
 }
 
-/** Saves one slot. The others are read again first, because another tab may have changed them. */
-export function storeTeam(slot, team, pool = DEFAULT_POOL) {
-  const { teams } = readTeams(pool);
-  write(teamsKey(pool), { selected: slot, teams: teams.map((entry, index) => (index === slot ? team : entry)) });
+/** Which saved party each slot's team belongs to: its id, or null. */
+export function readLinks(pool = DEFAULT_POOL) {
+  const links = read(teamsKey(pool))?.links;
+  return Array.from({ length: TEAM_SLOTS }, (_, index) => (Array.isArray(links) && typeof links[index] === 'string' ? links[index] : null));
 }
 
-/** Saves several slots at once: [{ slot, team }]. */
-export function storeTeams(entries, pool = DEFAULT_POOL) {
+/**
+ * Saves several slots at once: [{ slot, team, link }]. The others are read again
+ * first, because another tab may have changed them.
+ */
+export function storeTeams(entries, pool = DEFAULT_POOL, selected = null) {
   const saved = readTeams(pool);
-  write(teamsKey(pool), { ...saved, teams: saved.teams.map((team, index) => entries.findLast(({ slot }) => slot === index)?.team ?? team) });
+  const entryOf = (index) => entries.findLast(({ slot }) => slot === index);
+  write(teamsKey(pool), {
+    selected: selected ?? saved.selected,
+    teams: saved.teams.map((team, index) => entryOf(index)?.team ?? team),
+    links: readLinks(pool).map((link, index) => (entryOf(index) ? entryOf(index).link ?? null : link)),
+  });
 }
 
-export const storeSelected = (selected, pool = DEFAULT_POOL) => write(teamsKey(pool), { ...readTeams(pool), selected });
+/** Saves one slot, which is the open one from then on. */
+export const storeTeam = (slot, team, pool = DEFAULT_POOL, link = null) => storeTeams([{ slot, team, link }], pool, slot);
+
+export const storeSelected = (selected, pool = DEFAULT_POOL) => storeTeams([], pool, selected);
 
 export function readPool() {
   const pool = read(POOL);
@@ -84,12 +98,26 @@ export function readStage() {
 }
 export const storeStage = (stage) => write(STAGE, stage);
 
-/** Calls back when another tab has saved a team. Returns how to stop. */
-export function watchTeams(callback, pool = DEFAULT_POOL) {
-  const listen = ({ key }) => { if (key === teamsKey(pool)) callback(readTeams(pool).teams); };
+/** Calls back when another tab has written to a key. Returns how to stop. */
+function watch(wanted, callback) {
+  // Without a key everything was cleared.
+  const listen = ({ key }) => { if (key === wanted || key === null) callback(); };
   window.addEventListener('storage', listen);
   return () => window.removeEventListener('storage', listen);
 }
+export const watchTeams = (callback, pool = DEFAULT_POOL) => watch(teamsKey(pool), () => callback(readTeams(pool).teams, readLinks(pool)));
+
+const PARTIES = 'champions-parties';
+
+/** The parties that were saved under a name, for both pools in one list. Their teams still need checking. */
+export function readParties() {
+  const saved = read(PARTIES);
+  return Array.isArray(saved) ? saved.filter((party) => typeof party?.id === 'string' && typeof party.name === 'string' && Array.isArray(party.team) && party.team.length > 0 && party.team.every((member) => typeof member?.species === 'string') &&
+    Array.isArray(party.look) && party.look.every((entry) => entry && typeof entry === 'object') && Number.isFinite(party.at) && POOLS.some(({ id }) => id === party.pool)) : [];
+}
+/** Returns whether they were kept. */
+export const storeParties = (parties) => write(PARTIES, parties);
+export const watchParties = (callback) => watch(PARTIES, () => callback(readParties()));
 
 const PAST = 'champions-past';
 const PAST_KEPT = 12;
