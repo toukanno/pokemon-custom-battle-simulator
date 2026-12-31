@@ -416,7 +416,8 @@
   .party-form, .party-scroll { padding: 0 12px 12px; }
   .party-dialog > .party-notice { padding: 0 12px 10px; }
   .party-actions { gap: 4px; }
-  .party-actions button { padding-inline: .7em; }
+  .party-actions button { flex: 1 1 auto; padding-inline: .45em; white-space: nowrap; }
+  .party-actions .delete { margin-left: 0; }
   .team-strip ol { gap: 4px; }
   .team-strip .slot { min-height: 88px; padding: 4px 2px; }
   .team-strip .slot > .pokemon-art:not(.item-art) { width: 44px; height: 44px; }
