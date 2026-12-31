@@ -1,6 +1,8 @@
 import CopyButton from './CopyButton';
+import ShareButtons from './ShareButtons';
 import { describeDay } from '../utils/daily';
 import { difficultyJa } from '../utils/difficulty';
+import { describeReply } from '../utils/invite';
 import { countOf, seriesWinner } from '../utils/series';
 import { styleOf } from '../utils/styles';
 
@@ -18,11 +20,12 @@ const REASONS = {
 
 const faintedCount = (side) => side.team.filter(({ fainted }) => fainted).length;
 
-export default function ResultScreen({ match, shared = false, daily = null, days = {}, series = null, onNextGame, onRematch, onWatch, onReturnToSetup, busy }) {
+export default function ResultScreen({ match, shared = false, daily = null, days = {}, series = null, invite = null, onNextGame, onRematch, onWatch, onReturnToSetup, busy }) {
   const { result, view, difficulty } = match;
   const { picks } = styleOf(match.style);
   const outcome = shared && result.winner !== 'draw' ? { title: `${result.winner === 'player' ? '1人目' : '2人目'}の勝ち！`, style: 'win' } : RESULTS[result.winner];
 
+  const reply = invite && describeReply(invite, { winner: result.winner, turn: view.turn, left: picks - faintedCount(view.player) });
   const goesOn = series && !seriesWinner(series);
 
   return (
@@ -42,6 +45,12 @@ export default function ResultScreen({ match, shared = false, daily = null, days
           <p>今日の一戦の記録：{describeDay(daily, days[daily], days).split('\n')[0].replace('今日の一戦 ', '')}</p>
           <CopyButton read={() => describeDay(daily, days[daily], days)}>結果をコピー</CopyButton>
         </div>
+      )}
+      {reply && (
+        <section className="result-reply" aria-label="挑戦状の返事">
+          <p>{reply}</p>
+          <ShareButtons text={reply} copyLabel="結果をコピーして返す" />
+        </section>
       )}
       <button type="button" className="play-again-btn" disabled={busy} onClick={goesOn ? onNextGame : onRematch}>
         {busy ? '対戦を準備中…' : goesOn ? '次の試合へ' : '同じチームでもう一度'}

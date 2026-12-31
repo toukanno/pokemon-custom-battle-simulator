@@ -38,6 +38,8 @@ export async function loadData(pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
 
 /** With `monsters`, two of its Pokémon are as strong as those of バケモノ解禁戦. */
 export const fetchRandomTeam = async (pool, style, without, monsters = false) => (await post('/api/champions/random-team', { pool, style, without, monsters })).team;
+/** Fails with the reason if a team can't be played with. */
+export const checkTeam = (team, pool, style) => post('/api/champions/check-team', { team, pool, style });
 /** Without `opponentTeam` the CPU gets a team of its own. */
 export const startMatch = (team, { difficulty, pool, style, without, monsters = false, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, without, monsters, opponentTeam });
 /** The match of the day, the same for everybody: { date, team, match }. */
