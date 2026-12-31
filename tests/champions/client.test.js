@@ -241,11 +241,76 @@ test('every place and occasion has a tune of its own, long enough not to tire', 
   expect(occasions).toEqual([null, 'challenge', 'challenge', 'streak', 'challenge', 'prowl', 'cage', 'letter', 'luck']);
 });
 
+test('a blow, its number and the fall of whoever it beats are one after the other, without a gap', () => {
+  const cues = (events, move, ending = false) => runInClient(`
+    const list = client.arrange(input.events);
+    return list.map((_, index) => client.cueFor(list, index, () => input.move, { ending: input.ending }));`, { events, move, ending }, 'cues.js');
+  const attack = { ja: 'かみなり', type: 'electric', category: 'special', power: 110 };
+  const state = { opponent: { active: 0, team: [{ maxHp: 100 }] } };
+  const blow = { type: 'damage', side: 'opponent', amount: 80, state };
+  const move = { type: 'move', side: 'player' };
+  const [fly, hit, fall] = cues([move, blow, { type: 'faint', side: 'opponent' }], attack, true);
+  // The next cue begins at the very moment the move arrives.
+  expect(fly).toMatchObject({ chained: true, name: 'かみなり', time: fly.contact });
+  expect(hit).toMatchObject({ ko: true, last: true });
+  expect(fall).toMatchObject({ kind: 'faint', element: 'electric', last: true });
+  // In the middle of a match nothing is the last of anything.
+  expect(cues([move, blow, { type: 'faint', side: 'opponent' }, { type: 'switch', side: 'opponent' }], attack).slice(1, 3).map(({ last }) => last)).toEqual([false, false]);
+  expect(cues([move, blow, { type: 'faint', side: 'opponent' }, { type: 'faint', side: 'player' }], attack, true).map(({ last }) => Boolean(last))).toEqual([false, false, false, true]);
+  // From the second blow on a flurry gets quicker.
+  const flurry = cues([move, blow, { type: 'critical', side: 'opponent' }, blow, blow], { ...attack, category: 'physical' });
+  expect(flurry.filter(({ kind }) => kind === 'hit').map(({ combo, blow: fist }) => [combo, fist])).toEqual([[false, true], [true, true], [true, true]]);
+  // A miss tells who used the move; it is the other one that steps aside.
+  expect(cues([move, { type: 'miss', side: 'player' }], attack)[1]).toMatchObject({ kind: 'dodge', side: 'opponent' });
+  expect(cues([move, { type: 'effectiveness', side: 'opponent', effectiveness: 0 }], attack).map(({ kind }) => kind)).toEqual(['special', 'nothing']);
+  const pair = [{ ...move, position: 0, targets: [{ side: 'opponent', position: 0 }, { side: 'opponent', position: 1 }] }, { type: 'miss', side: 'player', position: 0 }, { ...blow, position: 0 }];
+  expect(cues(pair, attack)[1]).toMatchObject({ kind: 'dodge', side: 'opponent', position: 1 });
+  expect(cues([{ ...move, position: 0, targets: [{ side: 'opponent', position: 1 }] }, { type: 'miss', side: 'player', position: 0 }], attack)[0].lands).toBe(false);
+});
+
+test('every effect can be drawn, never flashes twice in a row, and leaves the stage as it was', () => {
+  const report = runInClient(`
+    // A page with nothing but what the effects ask of it.
+    const context = () => new Proxy({}, { get: (made, key) => key in made ? made[key] : key === 'measureText' ? () => ({ width: 100 }) : key === 'getImageData' ? () => ({ data: new Uint8Array(64 * 64 * 4).fill(255) })
+      : /Gradient$/.test(String(key)) ? () => ({ addColorStop(at, color) { if (!(at >= 0 && at <= 1) || /undefined|NaN/.test(color)) throw new Error('gradient ' + at + color); } })
+      : key === 'drawImage' ? (image, ...numbers) => { if (!image || numbers.some((number) => !Number.isFinite(number))) throw new Error('drawImage ' + numbers); } : () => {}, set: (made, key, value) => { made[key] = value; return true; } });
+    const canvas = () => { const own = { width: 0, height: 0, style: {} }; const ctx = context(); ctx.canvas = own; own.getContext = () => ctx; return own; };
+    let now = 0;
+    const frames = [];
+    const box = { left: 0, top: 0, width: 390, height: 330 };
+    const image = { complete: true, naturalWidth: 96, naturalHeight: 96, src: 'x', style: { translate: '' } };
+    const model = { getBoundingClientRect: () => ({ left: 40, top: 60, width: 150, height: 150 }), querySelector: () => image, style: { setProperty() {} } };
+    Object.assign(globalThis, { window: { devicePixelRatio: 2 }, document: { createElement: canvas, documentElement: { style: { setProperty() {} } } }, requestAnimationFrame: (task) => frames.push(task), cancelAnimationFrame() {}, Image: class {} });
+    performance.now = () => now;
+    const camera = { offsetWidth: 390, offsetHeight: 330, style: { transform: '' }, getBoundingClientRect: () => box, querySelector: () => model, getAnimations: () => [], parentElement: { dataset: {}, querySelector: () => null } };
+    const fx = new client.default({ front: canvas(), back: canvas(), camera });
+    const flashes = [];
+    const flash = fx.flash;
+    fx.flash = (...rest) => { const before = fx.lastFlash; flash.apply(fx, rest); if (fx.lastFlash !== before) flashes.push(now); };
+    const types = input;
+    const cues = types.flatMap((element) => ['physical', 'special', 'status'].flatMap((kind) => [false, true].map((big) => ({ kind, side: 'player', target: 'opponent', element, big, lands: true, chained: false, contact: big ? 1240 : 760, time: 1200, name: 'わざ' })))
+      .concat({ kind: 'hit', side: 'opponent', element, blow: true, strength: 2.4, critical: true, effectiveness: 2, amount: 9, time: 700 }, { kind: 'hit', side: 'player', element, strength: 0.7, effectiveness: 0.5, time: 600 }, { kind: 'tera', side: 'player', element, name: 'テラスタル', time: 1800 }, { kind: 'faint', side: 'opponent', element, last: true, time: 1900 }))
+      .concat(['mega', 'switch', 'heal', 'raise', 'lower', 'guard', 'form', 'hurt', 'dodge', 'nothing'].map((kind) => ({ kind, side: 'player', name: 'x', time: 1800 })), { kind: 'switch', beast: true, side: 'opponent', element: 'ghost', name: 'x', time: 1700 },
+        { kind: 'hit', side: 'opponent', element: 'fire', strength: 2, ko: true, last: true, time: 1100 }, ['brn', 'par', 'slp', 'frz', 'psn', 'tox'].map((status) => ({ kind: 'ailment', side: 'player', status, time: 600 }))).flat();
+    const unfinished = [];
+    for (const cue of cues) {
+      fx.play(cue);
+      let shown = 0;
+      while (frames.length && shown < 400) { now += 16; shown += 1; frames.splice(0).forEach((task) => task(now)); }
+      if (frames.length || camera.style.transform || fx.particles.length || 'cinema' in camera.parentElement.dataset) unfinished.push(cue.kind + (cue.element ?? ''));
+      frames.length = 0;
+    }
+    return { cues: cues.length, unfinished, unknown: cues.filter(({ kind }) => typeof fx[kind] !== 'function').length, close: flashes.filter((at, i) => i && at - flashes[i - 1] < 500).length, flashes: flashes.length };`,
+  [...new Set(Object.values(data.moves).map(({ type }) => type)), 'stellar'], 'battleFx.js');
+  expect(report).toMatchObject({ unfinished: [], unknown: 0, close: 0 });
+  expect(report.flashes).toBeGreaterThan(10);
+});
+
 test('every cue that is drawn has a sound', () => {
   const { types, silent } = runInClient(`
-    const kinds = ['hurt', 'faint', 'mega', 'switch', 'form', 'heal', 'raise', 'lower', 'guard', 'press', 'hurry'];
-    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'tera', element: 'fire' }, { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'ailment', status: 'par' },
-      ...input.flatMap((element) => ['physical', 'special', 'status'].map((kind) => ({ kind, element, lands: true })))];
+    const kinds = ['hurt', 'faint', 'dodge', 'nothing', 'mega', 'switch', 'form', 'heal', 'raise', 'lower', 'guard', 'press', 'hurry'];
+    const cues = [...kinds.map((kind) => ({ kind })), { kind: 'tera', element: 'fire' }, { kind: 'hit', strength: 3, effectiveness: 2 }, { kind: 'banner', tone: 'great' }, { kind: 'faint', last: true }, { kind: 'switch', beast: true }, { kind: 'hit', strength: 2, ko: true, last: true }, { kind: 'ailment', status: 'par' },
+      ...input.flatMap((element) => ['physical', 'special', 'status'].flatMap((kind) => [{ kind, element, lands: true }, { kind, element, lands: true, big: true, contact: 1100 }]))];
     const fine = (layer) => layer.from > 0 && layer.to > 0 && layer.time > 0 && layer.gain > 0 && layer.at >= 0;
     return { types: input.length, silent: cues.filter((cue) => { const layers = client.soundsFor(cue); return !layers.length || !layers.every(fine); }) };`,
   [...new Set(Object.values(data.moves).map(({ type }) => type))], '../audio/effects.js');

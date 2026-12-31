@@ -2,6 +2,8 @@
 // layers: `wave` is an oscillator shape or `noise`; the pitch slides from
 // `from` to `to` (for noise, that is the middle of what the filter lets through).
 
+import { CUT_IN } from '../utils/cues.js';
+
 const layer = (wave, from, to, time, gain, at = 0, extra = {}) => ({ wave, from, to, time, gain, at, ...extra });
 const chime = (notes, wave, gap, time, gain, at = 0) => notes.map((pitch, i) => layer(wave, pitch, pitch, time, gain, at + i * gap));
 
@@ -27,6 +29,8 @@ const ELEMENTS = {
 };
 
 const MOVE_START = { physical: [layer('noise', 500, 2200, 0.2, 0.25)], special: [layer('sine', 260, 720, 0.24, 0.2)], status: [layer('triangle', 520, 780, 0.22, 0.2)] };
+// The strip that shoots across the stage before a very strong move.
+const SWEEP = [layer('noise', 400, 5200, 0.16, 0.45), layer('square', 196, 392, 0.12, 0.16), layer('sine', 110, 48, 0.4, 0.7, 0.1), layer('noise', 5000, 900, 0.3, 0.3, 0.1)];
 const AILMENTS = { brn: 'fire', par: 'electric', slp: 'psychic', frz: 'ice', psn: 'poison', tox: 'poison' };
 const later = (layers, seconds, gain = 1) => layers.map((entry) => ({ ...entry, at: entry.at + seconds, gain: entry.gain * gain }));
 
@@ -34,21 +38,36 @@ const later = (layers, seconds, gain = 1) => layers.map((entry) => ({ ...entry, 
 export function soundsFor(cue) {
   const { kind } = cue;
   if (kind === 'physical' || kind === 'special' || kind === 'status') {
-    const wait = kind === 'status' ? 0.1 : kind === 'physical' ? 0.4 : cue.big ? 0.34 : 0.23;
-    if (kind === 'physical' && !cue.lands) return MOVE_START.physical;
-    const strong = cue.big ? [layer('sine', 80, 32, 0.8, 0.7, wait + 0.3)] : [];
-    return [...MOVE_START[kind], ...later(ELEMENTS[cue.element] ?? ELEMENTS.normal, wait, kind === 'status' ? 0.5 : 1), ...strong];
+    const { contact = 640, big, lands, chained } = cue;
+    const lead = big ? CUT_IN / 1000 : 0;
+    // A blow is heard as it lands, energy as it leaves.
+    const wait = kind === 'status' ? 0.25 : contact / 1000 - (kind === 'special' ? 0.36 : 0.02);
+    const start = [...(big ? SWEEP : []), ...later(MOVE_START[kind], lead)];
+    if (kind === 'physical') start.push(layer('noise', 700, 4200, 0.17, 0.3, wait - 0.2));
+    if (kind === 'physical' && !lands) return start;
+    const strong = big && !chained ? [layer('sine', 80, 32, 0.8, 0.7, contact / 1000)] : [];
+    return [...start, ...later(ELEMENTS[cue.element] ?? ELEMENTS.normal, wait, kind === 'status' ? 0.5 : 1), ...strong];
   }
   if (kind === 'hit') {
     const size = Math.min(1.5, cue.strength);
     const thump = [layer('noise', 1100, 180, 0.12 + size * 0.09, 0.6 * size), layer('square', 170, 45, 0.1 + size * 0.08, 0.32 * size)];
     if (cue.effectiveness < 1) return [layer('noise', 600, 200, 0.12, 0.4), layer('square', 130, 70, 0.1, 0.2)];
+    // The low end of a heavy blow, and the air after the one that ends it.
+    if (cue.strength >= 1.4 || cue.ko) thump.push(layer('sine', 92, 30, 0.35 + size * 0.2, 0.75));
+    if (cue.ko) thump.push(layer('noise', 5200, 240, cue.last ? 1.3 : 0.8, 0.4, 0.05), layer('sine', 58, 24, cue.last ? 1.4 : 0.8, 0.8, 0.05));
     if (cue.effectiveness >= 2 || cue.critical) thump.push(layer('noise', 3800, 700, 0.35, 0.5, 0.04), layer('sawtooth', 700, 90, 0.3, 0.26, 0.03));
     return thump;
   }
   if (kind === 'hurt') return [layer('square', 200, 110, 0.14, 0.22), layer('noise', 700, 300, 0.12, 0.25)];
   if (kind === 'banner') return cue.tone === 'critical' ? chime([1568, 2349], 'square', 0.06, 0.18, 0.13) : chime([988, 1480], 'square', 0.07, 0.2, 0.13);
-  if (kind === 'faint') return [layer('square', 620, 70, 0.75, 0.26), layer('noise', 900, 120, 0.7, 0.35, 0.1), layer('sine', 90, 30, 0.6, 0.6, 0.45)];
+  if (kind === 'dodge') return [layer('noise', 900, 4600, 0.16, 0.3), layer('noise', 4600, 1200, 0.2, 0.22, 0.14)];
+  if (kind === 'nothing') return [layer('triangle', 260, 180, 0.2, 0.25), layer('noise', 500, 300, 0.12, 0.2)];
+  if (kind === 'switch' && cue.beast) {
+    // Steps from below, and then its roar.
+    return [...[0, 0.23, 0.46, 0.69].map((at, i) => layer('sine', 74, 30, 0.34, 0.55 + i * 0.12, at)), layer('noise', 120, 620, 0.95, 0.4),
+      layer('sawtooth', 150, 62, 0.75, 0.3, 0.95), layer('sawtooth', 157, 58, 0.75, 0.3, 0.95), layer('noise', 1500, 260, 0.8, 0.6, 0.95), layer('sine', 70, 26, 0.9, 0.9, 0.95)];
+  }
+  if (kind === 'faint') return [...(cue.last ? [layer('noise', 700, 6400, 0.45, 0.3), ...[262, 392, 523].map((pitch) => layer('sawtooth', pitch, pitch, 0.9, 0.12, 0.5)), layer('sine', 82, 30, 0.9, 0.9, 0.5)] : []), layer('square', 620, 70, 0.75, 0.26), layer('noise', 900, 120, 0.7, 0.35, 0.1), layer('sine', 90, 30, 0.6, 0.6, 0.45)];
   if (kind === 'mega') {
     return [layer('sawtooth', 130, 520, 0.9, 0.18), layer('sine', 260, 1560, 0.9, 0.22), layer('noise', 900, 6000, 0.9, 0.2),
       ...[392, 494, 587, 784, 988].map((pitch) => layer('sawtooth', pitch, pitch, 0.8, 0.12, 0.9)), layer('sine', 85, 32, 0.8, 0.8, 0.9), layer('noise', 5200, 1200, 0.6, 0.4, 0.9)];

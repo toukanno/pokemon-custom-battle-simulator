@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { itemSpriteUrls, spriteUrls } from '../utils/champions';
-import { emptyBelow } from '../utils/pictures';
+import { emptyBelow, knownEmptyBelow } from '../utils/pictures';
 
 // Images are loaded from PokeAPI and never copied into this repository.
 function Sprite({ urls, size, className, standing = false }) {
   const [failed, setFailed] = useState([]);
-  const [sink, setSink] = useState(0);
   const url = urls.find((entry) => !failed.includes(entry));
+  // Known from the last time, or else a new picture would jump once it is there.
+  const [sink, setSink] = useState(() => (standing ? knownEmptyBelow(url) : 0));
   if (!url) return null;
   return (
     <img
