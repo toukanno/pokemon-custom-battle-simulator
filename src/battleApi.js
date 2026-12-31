@@ -1,6 +1,7 @@
-const { startMatch, playTurn, reviewMatch, MatchError } = require('./champions/match');
+const { startMatch, playTurn, reviewMatch, checkMonsters, MatchError } = require('./champions/match');
 const { advise } = require('./champions/advise');
 const { startDaily } = require('./champions/daily');
+const { createMonsterTeam } = require('./champions/monsters');
 const { startShared, playShared } = require('./champions/shared');
 const { playTrials } = require('./champions/trial');
 const { DEFAULT_POOL, areKinds, isPool } = require('./champions/catalog');
@@ -8,11 +9,12 @@ const { DEFAULT_STYLE, createRandomTeam, isStyle } = require('./champions/team')
 
 const ROUTES = {
   'GET /api/health': () => ({ ok: true }),
-  'POST /api/champions/random-team': ({ pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = [] }) => {
+  'POST /api/champions/random-team': ({ pool = DEFAULT_POOL, style = DEFAULT_STYLE, without = [], monsters = false }) => {
     if (!isPool(pool)) throw new MatchError(400, '使えるポケモンの選び方が正しくありません。');
     if (!isStyle(style)) throw new MatchError(400, '対戦の形式が正しくありません。');
     if (!areKinds(without)) throw new MatchError(400, '使わないポケモンの分類が正しくありません。');
-    return { team: createRandomTeam(Math.random, 1, pool, style, without) };
+    checkMonsters(monsters, pool, without);
+    return { team: monsters ? createMonsterTeam(Math.random, 1, style, without) : createRandomTeam(Math.random, 1, pool, style, without) };
   },
   'POST /api/champions/start': (body) => startMatch(body),
   'POST /api/champions/daily': (body) => startDaily(body),

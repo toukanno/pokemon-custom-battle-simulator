@@ -15,6 +15,9 @@ export const knownKinds = (value) => (Array.isArray(value) ? KINDS.map(({ id }) 
 export const kindJa = (kind) => KINDS.find(({ id }) => id === kind)?.label;
 export const kindsJa = (kinds) => knownKinds(kinds).map(kindJa).join('・');
 
+/** Whether a match without these kinds still has originals, which バケモノ解禁戦 needs. */
+export const hasOriginals = (without) => !['original', 'originallegend'].every((kind) => without.includes(kind));
+
 /** The members that can't take part in a match without these kinds. */
 export const barredFrom = (data, team, without) => team.filter(({ species }) => without.includes(data.species[species].kind));
 

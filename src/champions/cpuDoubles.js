@@ -319,7 +319,8 @@ function chooseTeam(table, sideId, careless, random) {
   const { picks } = STYLES.doubles;
   const indexes = pokemon.map((_, index) => index);
   const write = (order) => `team ${order.map((index) => index + 1).join('')}`;
-  if (careless) return write(shuffle(indexes, random).slice(0, picks));
+  const always = table.mustBring(sideId);
+  if (careless) return write(shuffle([...always, ...shuffle(indexes.filter((index) => !always.includes(index)), random).slice(0, picks - always.length)], random));
   const { state } = table.logs[sideId];
   const enemies = state.opponent.team.map((entry, index) => ({ ...foe({ ...entry, boosts: {}, effects: [], moves: [] }), key: `f${index}` }));
   const units = pokemon.map((entry, index) => ({ ...own(entry, null, true), key: `m${index}` }));
@@ -339,6 +340,7 @@ function chooseTeam(table, sideId, careless, random) {
       for (let next = from; next < indexes.length; next += 1) visit([...group, next], next + 1);
       return;
     }
+    if (!always.every((index) => group.includes(index))) return;
     const covered = average(enemies.map((_, enemy) => Math.max(...group.map((index) => worth[index][enemy]))));
     const megas = group.filter((index) => data.items[pokemon[index].item]?.mega).length;
     const support = Math.min(0.5, group.reduce((sum, index) => sum + opener(index), 0));

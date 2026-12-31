@@ -53,7 +53,7 @@
   .arena-hud-title strong { font-size: max(12px, 1em); }
   .arena-hud-title .tera-badge, .arena-turn { font-size: 11px; }
   .arena-hud-foot, .arena-hp { margin-top: .2em; }
-  .choice-row label, .kind-switches button, .stats-button, .picker-found button:not(.stats-button), .hint-switch { min-height: 44px; }
+  .choice-row label, .kind-switches button, .stats-button, .picker-found button:not(.stats-button), .hint-switch, .monster-switch label { min-height: 44px; }
   .point-row { grid-template-columns: 3.2em 2.1em 44px minmax(40px, 1fr) 44px auto 1.6em; }
   .point-row.base-row { grid-template-columns: 3.2em 2.1em 44px minmax(40px, 1fr) 44px; }
   .point-row button, .point-row input { min-height: 44px; }

@@ -23,6 +23,15 @@
 .choice-row input, .stage-picker input { position: absolute; opacity: 0; }
 .choice-note { margin-top: 6px; color: var(--text-2); font-size: var(--size-xs); }
 
+.monster-switch { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--field); }
+.monster-switch.is-on { border-color: var(--accent-line); background: var(--accent-soft); }
+.monster-switch label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; font-size: var(--size-s); font-weight: 700; cursor: pointer; flex-direction: row-reverse; }
+.monster-switch input { flex: none; position: relative; width: 44px; height: 26px; appearance: none; border-radius: 13px; background: var(--surface-4); cursor: pointer; transition: background .15s; }
+.monster-switch input::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 20px; border-radius: 50%; background: var(--text); transition: translate .15s; }
+.monster-switch input:checked { background: var(--accent); }
+.monster-switch input:checked::before { translate: 18px 0; }
+.monster-switch input:disabled { opacity: .5; cursor: default; }
+.monster-switch p { margin-top: 4px; color: var(--text-2); font-size: var(--size-xs); }
 .cpu-team { display: grid; gap: 8px; margin: 0; }
 .cpu-team select { width: 100%; min-width: 0; font-weight: 400; }
 

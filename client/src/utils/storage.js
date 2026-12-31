@@ -109,9 +109,13 @@ const LENGTH = 'champions-length';
 export const readLength = () => (read(LENGTH) === 'series' ? 'series' : 'single');
 export const storeLength = (length) => write(LENGTH, length);
 
+const MONSTERS = 'champions-monsters';
+export const readMonsters = () => read(MONSTERS) === true;
+export const storeMonsters = (wanted) => write(MONSTERS, wanted);
+
 const SERIES = 'champions-series';
 
-/** A series between two of its games: { team, difficulty, pool, style, without, series }. */
+/** A series between two of its games: { team, difficulty, pool, style, without, monsters, series }. */
 export function readSeries() {
   const saved = read(SERIES);
   const { wins, known, team } = saved?.series ?? {};

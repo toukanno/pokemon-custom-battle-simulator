@@ -36,9 +36,10 @@ export async function loadData(pool = DEFAULT_POOL, style = DEFAULT_STYLE) {
   return loaded[`${pool}-${style}`] ??= withDoubles(loaded[pool], (await import('../../../src/champions/data-doubles.json')).default);
 }
 
-export const fetchRandomTeam = async (pool, style, without) => (await post('/api/champions/random-team', { pool, style, without })).team;
+/** With `monsters`, two of its Pokémon are as strong as those of バケモノ解禁戦. */
+export const fetchRandomTeam = async (pool, style, without, monsters = false) => (await post('/api/champions/random-team', { pool, style, without, monsters })).team;
 /** Without `opponentTeam` the CPU gets a team of its own. */
-export const startMatch = (team, { difficulty, pool, style, without, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, without, opponentTeam });
+export const startMatch = (team, { difficulty, pool, style, without, monsters = false, opponentTeam }) => post('/api/champions/start', { team, difficulty, pool, style, without, monsters, opponentTeam });
 /** The match of the day, the same for everybody: { date, team, match }. */
 export const startDaily = () => post('/api/champions/daily', {});
 /** A match after its first `step` decisions, and what the last of them led to. */

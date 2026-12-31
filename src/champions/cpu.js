@@ -424,7 +424,11 @@ function switchValue(next, me, enemy, context) {
 function chooseTeam(table, sideId, careless, random) {
   const { pokemon } = table.side(sideId);
   const indexes = pokemon.map((_, index) => index);
-  if (careless) return `team ${shuffle(indexes, random).slice(0, PICK_SIZE).map((index) => index + 1).join('')}`;
+  const always = table.mustBring(sideId);
+  if (careless) {
+    const others = shuffle(indexes.filter((index) => !always.includes(index)), random).slice(0, PICK_SIZE - always.length);
+    return `team ${shuffle([...always, ...others], random).map((index) => index + 1).join('')}`;
+  }
   const { state } = table.logs[sideId];
   const enemies = state.opponent.team.map((entry) => foe({ ...entry, boosts: {}, effects: [], moves: [] }));
   const values = pokemon.map((entry) => {
@@ -437,6 +441,7 @@ function chooseTeam(table, sideId, careless, random) {
   for (const a of indexes) for (const b of indexes) for (const c of indexes) {
     if (!(a < b && b < c)) continue;
     const trio = [a, b, c];
+    if (!always.every((index) => trio.includes(index))) continue;
     const covered = average(enemies.map((_, enemy) => Math.max(...trio.map((index) => values[index][enemy]))));
     const megas = trio.filter((index) => data.items[pokemon[index].item]?.mega).length;
     const score = covered + average(trio.map((index) => average(values[index]))) + (megas === 1 ? 0.15 : megas > 1 ? -0.1 : 0) + random() * 0.15;
