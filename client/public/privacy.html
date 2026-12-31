@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/battle-mark.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0e10" />
+    <meta name="description" content="ポケモン カスタム対戦シミュレーターのプライバシーポリシー。ブラウザに保存するもの、対戦のときに送るもの、アクセス解析、広告について。" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>プライバシーポリシー | ポケモン カスタム対戦シミュレーター</title>
+    <link rel="canonical" href="https://battle.toukanno.com/privacy" />
+    <style>
+      /* 色は client/src/styles/base.css と同じ。ゲーム本体のファイルを読まずに開けるよう、ここに書く。 */
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { color-scheme: dark; background: #0d0e10; -webkit-text-size-adjust: 100%; }
+      body { color: #bcc2cb; font: .95rem/1.85 system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif; overflow-wrap: anywhere; }
+      main { max-width: 760px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
+      h1, h2 { color: #f4f5f7; line-height: 1.4; }
+      h1 { margin-top: 12px; font-size: clamp(1.4rem, 3.4vw, 1.9rem); }
+      h2 { margin-top: 36px; padding-bottom: 8px; border-bottom: 1px solid #2b2f35; font-size: 1.15rem; }
+      p, ul { margin-top: 12px; }
+      ul { padding-left: 1.4em; }
+      li { margin-top: 4px; }
+      a { color: #8ab4ff; text-underline-offset: 4px; }
+      :focus-visible { outline: 3px solid #5b93ff; outline-offset: 2px; }
+      .date { margin-top: 4px; color: #979eaa; font-size: .84rem; }
+      .back { display: inline-block; padding: 8px 0; font-size: .84rem; font-weight: 600; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <!-- サイトの動きを変えたら、ここも直して更新日を変える。tests/privacy.test.js が、外部の読み込み先と広告の書きもれを見つける。 -->
+    <main>
+      <p><a class="back" href="/">← 対戦シミュレーターに戻る</a></p>
+      <h1>プライバシーポリシー</h1>
+      <p class="date">最終更新日：<time datetime="2026-12-31">2026年12月31日</time></p>
+      <p>「ポケモン カスタム対戦シミュレーター」（battle.toukanno.com、以下「このサイト」）は、toukanno STUDIOが運営する、個人制作の非公式サイトです。このサイトで扱う情報について説明します。</p>
+
+      <h2>個人情報について</h2>
+      <p>会員登録はなく、氏名、住所、メールアドレスなどの入力をお願いすることはありません。</p>
+      <p>オリジナルのポケモンの名前と、挑戦状リンクの「ひとこと」には、自由に文字を入れられます。本名や連絡先などの個人情報は書かないでください。</p>
+
+      <h2>ブラウザに保存するもの</h2>
+      <p>続きから遊べるように、次の内容をお使いのブラウザの中（localStorage）に保存します。</p>
+      <ul>
+        <li>編成したチームと、付けた名前</li>
+        <li>途中の対戦と、終わった対戦の記録</li>
+        <li>今日の一戦、勝ち抜きチャレンジ、捕食モード、問題の成績と進み具合</li>
+        <li>対戦の形式、音量、演出の速さなどの設定</li>
+      </ul>
+      <p>ブラウザの設定からこのサイトのデータを消すと、すべて削除できます。削除したものは元に戻せません。Cookieは使っていません。</p>
+
+      <h2>対戦のときに送るもの</h2>
+      <p>対戦の計算は、このサイトのサーバーで行います。対戦、チームの確認、おまかせの編成、テスト対戦、見返しなどをするときに、チームの内容（オリジナルに付けた名前を含みます）、選んだ行動、対戦の設定と経過をサーバーに送ります。</p>
+      <p>送られた内容は、その場の計算と返答だけに使い、サーバーには保存しません。</p>
+      <p>このサイトはVercelのサーバーで動いています。ページを開くときや対戦するときに、IPアドレスなど通信に必要な情報がVercelに伝わります。</p>
+
+      <h2>挑戦状リンクについて</h2>
+      <p>挑戦状リンクには、チームの内容と「ひとこと」がそのまま入ります。リンクを受け取った人は、その内容を見ることができます。</p>
+
+      <h2>アクセス解析について</h2>
+      <p>どのページがどれだけ見られているかを知るために、Vercel Web Analyticsを使っています。見たページ、参照元のサイト、おおよその地域、端末とブラウザの種類を送信し、個人を特定しない形で集計します。</p>
+      <p>Cookieは使いません。挑戦状の中身が入る、アドレスの「#」から後ろは送信しません。</p>
+
+      <h2>画像の読み込みについて</h2>
+      <p>ポケモンと持ち物の画像は、jsDelivr（cdn.jsdelivr.net）から読み込みます。読み込めないときは、GitHub（raw.githubusercontent.com）から読み込みます。このとき、IPアドレスなど通信に必要な情報と、どの画像を読み込んだかが、それぞれのサービスに伝わります。</p>
+
+      <h2 id="affiliate">アフィリエイト広告について</h2>
+      <p>開始画面に、楽天市場の商品を紹介する広告リンクがあります。このリンクから商品を購入すると、運営者が楽天アフィリエイトの紹介料を受け取ることがあります。</p>
+      <p>広告が表示されただけでは、楽天への通信は発生しません。リンクを開くと、リンク先でIPアドレスやCookieなどが取得されることがあります。詳しくは<a href="https://privacy.rakuten.co.jp/" target="_blank" rel="noopener noreferrer">楽天グループの個人情報保護方針<span class="visually-hidden">（新しいタブで開く）</span></a>をご覧ください。</p>
+
+      <h2>お問い合わせ</h2>
+      <p>このポリシーやサイトについてのお問い合わせは、X（旧Twitter）の<a href="https://x.com/memo_color" target="_blank" rel="noopener noreferrer">@memo_color<span class="visually-hidden">（新しいタブで開く）</span></a>までお願いします。投稿や返信はほかの人にも見えるので、個人情報は書かないでください。</p>
+
+      <h2>このポリシーの変更</h2>
+      <p>サイトの機能や使うサービスが変わったときは、このページの内容と最終更新日を書き換えます。</p>
+
+      <p><a class="back" href="/">← 対戦シミュレーターに戻る</a></p>
+    </main>
+  </body>
+</html>

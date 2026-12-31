@@ -571,6 +571,8 @@ export default function App() {
               {rival === 'cpu' && <MonsterSwitch on={monsters} barred={!hasOriginals(without)} onChange={changeMonsters} disabled={busy} />}
               {!monsters && <CpuTeamPicker label={rival === 'cpu' ? 'CPUのチーム' : '2人目のチーム'} teams={teams} min={min} isBarred={isBarred} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />}
               <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
+              {/* The page goes on for all the Pokémon, so the link at its end alone would hardly be found. */}
+              <a className="policy-link" href="/privacy">プライバシーポリシー</a>
             </section>
             <div className="setup-team">
               <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
@@ -624,6 +626,11 @@ export default function App() {
 
       {screen === 'result' && !setting.challenge && (
         <ResultScreen match={match} shared={Boolean(setting.shared)} daily={setting.daily} days={days} series={setting.series} invite={setting.invite} busy={busy} onWatch={() => watch(past[0])} onNextGame={nextGame} onRematch={() => (setting.daily ? playDaily() : rematch({ going: setting.series ? newSeries() : null }))} onReturnToSetup={() => show('setup')} />
+      )}
+
+      {/* Not during a match, where every line of a phone's screen counts. */}
+      {['setup', 'failed', 'result'].includes(screen) && (
+        <footer className="app-footer"><a className="policy-link" href="/privacy">プライバシーポリシー</a></footer>
       )}
     </div>
   );

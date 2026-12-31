@@ -4,6 +4,8 @@ const path = require('node:path');
 const { routeApi } = require('./src/battleApi');
 
 const DIST_DIR = path.join(__dirname, 'client', 'dist');
+// The same addresses as in vercel.json.
+const PAGES = { '/': '/index.html', '/privacy': '/privacy.html' };
 const MAX_BODY_LENGTH = 1_000_000;
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -45,7 +47,7 @@ function sendJson(res, statusCode, payload) {
 async function serveStaticFile(res, pathname, hasBuild, headOnly) {
   const isIllustration = pathname.startsWith('/illustrations/');
   const root = hasBuild && !isIllustration ? DIST_DIR : __dirname;
-  const filePath = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+  const filePath = path.resolve(root, '.' + (PAGES[pathname] ?? pathname));
   if (!filePath.startsWith(root + path.sep)) {
     sendJson(res, 403, { error: 'Forbidden' });
     return;
