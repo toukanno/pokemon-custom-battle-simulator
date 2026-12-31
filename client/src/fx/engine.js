@@ -83,8 +83,9 @@ export default class Engine {
   }
 
   tick(now) {
-    const gap = now - this.previous;
-    this.previous = now;
+    // A busy browser may stamp the first frame with a time from before the start.
+    const gap = Math.max(0, now - this.previous);
+    this.previous = Math.max(now, this.previous);
     // The tab was hidden: whatever was going on is long over.
     if (gap > 1000) {
       this.clear();

@@ -300,10 +300,16 @@ test('every effect can be drawn, never flashes twice in a row, and leaves the st
       if (frames.length || camera.style.transform || fx.particles.length || 'cinema' in camera.parentElement.dataset) unfinished.push(cue.kind + (cue.element ?? ''));
       frames.length = 0;
     }
-    return { cues: cues.length, unfinished, unknown: cues.filter(({ kind }) => typeof fx[kind] !== 'function').length, close: flashes.filter((at, i) => i && at - flashes[i - 1] < 500).length, flashes: flashes.length };`,
+    // A busy browser stamps the first frame with a time from before the effect was started.
+    fx.play({ kind: 'switch', side: 'player', name: 'x', time: 1700 });
+    frames.splice(0).forEach((task) => task(now - 400));
+    const thrown = { zoom: fx.lens.zoom, x: Math.abs(fx.lens.x) };
+    return { thrown, cues: cues.length, unfinished, unknown: cues.filter(({ kind }) => typeof fx[kind] !== 'function').length, close: flashes.filter((at, i) => i && at - flashes[i - 1] < 500).length, flashes: flashes.length };`,
   [...new Set(Object.values(data.moves).map(({ type }) => type)), 'stellar'], 'battleFx.js');
   expect(report).toMatchObject({ unfinished: [], unknown: 0, close: 0 });
   expect(report.flashes).toBeGreaterThan(10);
+  expect(report.thrown.zoom).toBeCloseTo(1);
+  expect(report.thrown.x).toBeCloseTo(0);
 });
 
 test('every cue that is drawn has a sound', () => {
