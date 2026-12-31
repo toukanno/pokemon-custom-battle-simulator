@@ -44,7 +44,7 @@
 - 対戦場所は6つ。選んでおくか、おまかせで毎回変える
 - [ポケモンダメージ計算](https://damage.toukanno.com/)と[メインサイト](https://toukanno.com/)へのリンク（新しいタブで開く）
 - 開始画面の設定の上に、楽天市場の広告を1件。公開中の battle.toukanno.com だけに出し、対戦中の画面には出さない。`client/src/utils/shopAd.js` の `SHOP_AD_ENABLED` を `false` にすると消える
-- 開始画面の「ほかの遊び方」の下に、作者の Ko-fi を開く「作者を応援する」。`client/src/utils/supportLink.js` の `SUPPORT_LINK_ENABLED` を `false` にすると消える
+- 開始画面の「ほかの遊び方」の下と、結果画面の一番下に、作者の Ko-fi を開く「作者を応援する」。`client/src/utils/supportLink.js` の `SUPPORT_LINK_ENABLED` を `false` にすると消える
 - [プライバシーポリシー](https://battle.toukanno.com/privacy)。元は `client/public/privacy.html`。保存する内容、送る内容、読み込む外部サービスを変えたら、ここも直す。開始画面の設定の下と、対戦中を除く画面の一番下から開ける
 - 二本先取。同じ相手と先に2勝した方の勝ち。前の試合で見えた技や持ち物は、次の試合でも確かめられる
 - 今日の一戦。毎日0時に変わる対戦を、みんなが同じチームで遊べる

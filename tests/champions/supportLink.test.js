@@ -11,10 +11,11 @@ test('the support link opens the Ko-fi page in a new tab and says whose page it 
   assert.match(link, /同じ作者のRainbowMDのKo-fiページ/);
 });
 
-test('the support link stands once, on the setup screen, away from the ad, and one switch takes it away', () => {
+test('the support link stands on the setup and result screens only, away from the ad, and one switch takes it away', () => {
   const app = read('App.jsx');
-  assert.equal(app.match(/<SupportLink \/>/g).length, 1);
+  assert.equal(app.match(/<SupportLink \/>/g).length, 2);
   const at = app.indexOf('{SUPPORT_LINK_ENABLED && <SupportLink />}');
   assert.ok(app.indexOf('className="setup-extras"') < at && at < app.indexOf("{screen === 'selection' && ("));
+  assert.ok(app.includes("{SUPPORT_LINK_ENABLED && screen === 'result' && <SupportLink />}"));
   assert.ok(app.indexOf('<ShopAd />') < app.indexOf('className="setup-columns"'));
 });

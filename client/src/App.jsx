@@ -633,7 +633,11 @@ export default function App() {
 
       {/* Not during a match, where every line of a phone's screen counts. */}
       {['setup', 'failed', 'result'].includes(screen) && (
-        <footer className="app-footer"><a className="policy-link" href="/privacy">プライバシーポリシー</a></footer>
+        <footer className="app-footer">
+          {/* On a phone, the one on the setup screen comes after all the Pokémon. */}
+          {SUPPORT_LINK_ENABLED && screen === 'result' && <SupportLink />}
+          <a className="policy-link" href="/privacy">プライバシーポリシー</a>
+        </footer>
       )}
     </div>
   );

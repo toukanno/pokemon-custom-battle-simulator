@@ -1,6 +1,6 @@
 import { SUPPORT_URL } from '../utils/supportLink';
 
-/** 開始画面の「ほかの遊び方」の下に置く応援リンク。出すかどうかは utils/supportLink.js で決める。 */
+/** 開始画面の「ほかの遊び方」の下と、対戦が終わった後の結果画面の一番下に置く応援リンク。出すかどうかは utils/supportLink.js で決める。 */
 export default function SupportLink() {
   return (
     <p className="support-link">
