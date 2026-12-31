@@ -159,6 +159,27 @@ export function readChallenge() {
 }
 export const storeChallenge = (challenge) => write(CHALLENGE, challenge);
 
+const HUNT = 'champions-hunt';
+const HUNTERS_KEPT = 12;
+const isMember = (value) => typeof value?.species === 'string' && Array.isArray(value.baseStats) && Array.isArray(value.types) && Array.isArray(value.moves);
+
+/**
+ * 捕食モード: the run that is going on, if any, with what was beaten last as long
+ * as nothing was taken from it; the most wins so far; and those that were raised.
+ */
+export function readHunt() {
+  const { run, best, kept } = read(HUNT) ?? {};
+  const usable = run && Number.isInteger(run.wins) && run.wins >= 0 && Array.isArray(run.team) && run.team.length === 3 && isMember(run.team[0]);
+  return {
+    run: usable ? { wins: run.wins, team: run.team, prey: Array.isArray(run.prey) ? run.prey : null } : null,
+    best: Number.isInteger(best) ? best : 0,
+    kept: Array.isArray(kept) ? kept.filter((entry) => isMember(entry?.member) && Number.isInteger(entry.wins) && Number.isFinite(entry.at)) : [],
+  };
+}
+export const storeHunt = ({ run, best, kept }) => write(HUNT, { run, best, kept });
+/** With one more that was raised, the newest first. */
+export const keepHunter = (kept, wins, member) => [{ at: Date.now(), wins, member }, ...kept].slice(0, HUNTERS_KEPT);
+
 /**
  * The unfinished match, so that a reload or a phone closing the tab doesn't
  * lose it. The last response holds everything needed to go on; what was

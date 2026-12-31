@@ -231,6 +231,30 @@
 .recruit-sides section { display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: var(--radius-l); background: var(--surface); }
 .recruit-sides h3 { font-size: var(--size-m); }
 .result-screen .recruit { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-align: left; }
+.hunter-status { display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; }
+.hunter-status small { display: block; color: var(--text-2); font-size: var(--size-xs); }
+.hunt-card .hunter-status { flex: 1 1 260px; }
+.hunt-hunter { padding: 16px 20px; border-radius: var(--radius-l); background: var(--surface); }
+.look-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.look-picker button { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-s); background: var(--surface-2); }
+.look-picker button[aria-pressed='true'], .prey-tabs button[aria-pressed='true'], .spoils button[aria-pressed='true'], .spoil-drop button[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }
+.kept-hunters { flex: 1 1 100%; }
+.kept-hunters summary { min-height: 44px; align-content: center; font-size: var(--size-s); font-weight: 700; cursor: pointer; }
+.kept-hunters li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.kept-hunters li .hunter-status { flex: 1 1 260px; }
+.kept-buttons { display: flex; align-items: center; gap: 8px; }
+.kept-buttons small { color: var(--accent-ink); font-size: var(--size-xs); font-weight: 700; white-space: nowrap; }
+.prey-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.result-screen .prey-tabs button, .result-screen .spoils button, .result-screen .spoil-drop button { width: 100%; border-radius: var(--radius-s); background: var(--surface-2); color: var(--text); font-size: var(--size-s); }
+.result-screen .prey-tabs button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px; font-size: var(--size-xs); }
+.result-screen .spoils { display: grid; gap: 6px; list-style: none; }
+.result-screen .spoils button { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 0 8px; min-height: 48px; padding: 8px 12px; text-align: left; }
+.spoils small { grid-row: 1 / span 2; align-self: center; color: var(--accent-ink); font-size: var(--size-xs); font-weight: 700; }
+.spoils button span { color: var(--text-2); font-size: var(--size-xs); }
+.spoil-drop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.spoil-drop p { grid-column: 1 / -1; margin: 6px 0 0; font-size: var(--size-s); font-weight: 700; }
+.result-screen .spoil-drop button { min-height: 44px; padding: 6px 10px; }
+.result-screen .prey-tabs button[aria-pressed='true'], .result-screen .spoils button[aria-pressed='true'], .result-screen .spoil-drop button[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }
 @media (hover: hover) { .recruit:hover:not(:disabled) { background: var(--surface-3); } }
 .recruit:disabled { opacity: .5; }
 .recruit[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-line); }

@@ -1,6 +1,7 @@
 const { startMatch, playTurn, reviewMatch, checkMonsters, MatchError } = require('./champions/match');
 const { advise } = require('./champions/advise');
 const { startDaily } = require('./champions/daily');
+const { startHunt, meetPrey } = require('./champions/hunt');
 const { createMonsterTeam } = require('./champions/monsters');
 const { startShared, playShared } = require('./champions/shared');
 const { playTrials } = require('./champions/trial');
@@ -18,6 +19,8 @@ const ROUTES = {
   },
   'POST /api/champions/start': (body) => startMatch(body),
   'POST /api/champions/daily': (body) => startDaily(body),
+  'POST /api/champions/hunt/start': (body) => startHunt(body),
+  'POST /api/champions/hunt/next': (body) => meetPrey(body),
   'POST /api/champions/turn': playTurn,
   'POST /api/champions/review': reviewMatch,
   'POST /api/champions/trial': playTrials,
