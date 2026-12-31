@@ -6,7 +6,8 @@ import { TEAM_SIZE, createMember } from '../utils/champions';
 import { barredFrom, kindsJa } from '../utils/kinds';
 import { infoOf, isOriginal } from '../utils/originals';
 
-export default function TeamEditor({ data, min, team, without, onChange, onStart, onRandom, busy }) {
+/** `saving` is what the button beside the start says and does: { label, done, onPress }. */
+export default function TeamEditor({ data, min, team, without, saving, onChange, onStart, onRandom, busy }) {
   // The index of the member being edited, or null while choosing a new one.
   const [chosen, setChosen] = useState(null);
   // The team before it was replaced as a whole, so that can be undone.
@@ -106,7 +107,9 @@ export default function TeamEditor({ data, min, team, without, onChange, onStart
         ) : <SpeciesPicker data={data} team={team} without={without} onPick={add} />}
       </div>
 
+      {/* It stays in view, so a team can be saved from wherever it was changed. */}
       <div className="start-bar">
+        {team.length > 0 && <button type="button" className="start-save" disabled={busy || saving.done} onClick={saving.onPress}>{saving.label}</button>}
         <button type="button" className="start-match" disabled={busy || missing > 0 || barred.length > 0} onClick={onStart}>
           {busy ? '準備中…' : missing > 0 ? `あと${missing}匹で対戦できます` : barred.length > 0 ? '使えないポケモンがいます' : `この${team.length}匹で対戦する`}
         </button>

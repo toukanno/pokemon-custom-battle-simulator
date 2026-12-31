@@ -117,9 +117,11 @@
 .team-strip .slot.empty small { font-size: .72rem; }
 
 .start-match { width: 100%; }
-.start-bar { position: sticky; z-index: 5; bottom: 0; padding: 12px 0 calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, var(--bg) 40%); }
+.start-bar { display: flex; gap: 8px; position: sticky; z-index: 5; bottom: 0; padding: 12px 0 calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, var(--bg) 40%); }
 .start-bar .start-match { min-height: 54px; font-size: 1.05rem; box-shadow: var(--shadow); }
 .start-bar .start-match:disabled { background: var(--surface-3); color: var(--text-2); opacity: 1; }
+.start-bar .start-save { flex: none; min-width: 84px; min-height: 54px; padding: .5em 1em; border-radius: var(--radius); background: var(--surface-4); color: var(--text); font-size: var(--size-m); font-weight: 700; box-shadow: var(--shadow); }
+.start-bar .start-save:disabled { background: var(--surface-3); color: var(--text-2); opacity: 1; }
 .editor-panel { min-width: 0; scroll-margin-top: 12px; }
 
 /* ---- Choosing a Pokémon ---- */

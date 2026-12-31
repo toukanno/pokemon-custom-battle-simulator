@@ -84,6 +84,7 @@ export default function App() {
   // Counts the parties that were opened, so that the editor starts anew with each.
   const [opened, setOpened] = useState(0);
   const belongings = useMemo(() => teams.map((entry, index) => (data ? partyOf(data, pool, parties, entry, links[index]) : { party: null, kept: false })), [data, pool, parties, teams, links]);
+  const [partyDialog, setPartyDialog] = useState(null);
   const unsaved = teams.flatMap((entry, index) => (entry.length > 0 && !belongings[index].party ? [index] : []));
   const [difficulty, setDifficulty] = useState(INITIAL_DIFFICULTY);
   const [match, setMatch] = useState(null);
@@ -248,6 +249,8 @@ export default function App() {
     if (id) linkSlots([{ slot, link: id }]);
     return Boolean(id);
   }
+  const { party: belonging, kept } = belongings[slot];
+  const saving = kept ? { label: '保存ずみ', done: true } : belonging ? { label: '上書き保存', onPress: () => overwriteParty(belonging) } : { label: '保存', onPress: () => setPartyDialog('save') };
   /** Saves every team that isn't in the list yet, each under the name of its first Pokémon. */
   function saveAllParties() {
     const named = unsaved.reduce((list, index) => [...list, { name: suggestName(data, teams[index], [...parties, ...list]), content: contentOf(data, pool, teams[index]) }], []);
@@ -665,9 +668,9 @@ export default function App() {
             </section>
             <div className="setup-team">
               <TeamTabs teams={teams} selected={slot} onSelect={openSlot} disabled={busy} />
-              <PartyBar data={data} team={team} slot={slot} current={belongings[slot]} parties={parties} notice={notice} unsaved={unsaved.length} busy={busy}
+              <PartyBar data={data} team={team} slot={slot} current={belongings[slot]} parties={parties} notice={notice} unsaved={unsaved.length} shown={partyDialog} onShow={setPartyDialog} busy={busy}
                 onSave={saveParty} onOverwrite={overwriteParty} onSaveAll={saveAllParties} onOpen={openParty} onCopy={library.copy} onRename={library.rename} onRemove={library.remove} />
-              <TeamEditor key={`${pool}-${slot}-${opened}`} data={data} min={min} team={team} without={without} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
+              <TeamEditor key={`${pool}-${slot}-${opened}`} data={data} min={min} team={team} without={without} saving={saving} onChange={changeTeam} onRandom={randomize} onStart={() => begin(team)} busy={busy} />
               <TeamDiagnosis data={data} team={team} />
               <TeamTrial key={`${pool}-${style}-${without}-${slot}-${JSON.stringify(team)}`} data={data} team={team} pool={pool} style={style} without={without} min={min} onWatch={watch} busy={busy} />
               <PastMatches matches={past} onOpen={watch} busy={busy} />
