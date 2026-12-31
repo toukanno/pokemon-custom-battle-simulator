@@ -66,7 +66,8 @@ export default function SelectionScreen({ data, stage, match, label = null, seri
       <header className="selection-heading">
         <div>
           <h2>{label && `${label}の`}選出{series && <small className="series-count">二本先取 {countOf(series)}</small>}</h2>
-          <p>出す順に{picks}匹選んでください。{places > 1 ? '最初の2匹が先に並びます。' : '1匹目が最初に出ます。'}{data.tera && <span className="pool-mark">全ポケモン</span>}</p>
+          <p>出す順に{picks}匹選んでください。{places > 1 ? '最初の2匹が先に並びます。' : '1匹目が最初に出ます。'}{data.tera && <span className="pool-mark">全ポケモン</span>}{match.monsters && <span className="pool-mark">バケモノ解禁戦</span>}</p>
+          {match.monsters && <p className="monster-warning">相手はオリジナル2体を必ず出してくる。特性は、当たるまで分からない。</p>}
         </div>
         {/* Shown here, the picture is ready when the battle opens. */}
         <span className="selection-stage" style={{ backgroundImage: `url('${stageImage(stage)}')` }}><span>{stageOf(stage).ja}</span></span>

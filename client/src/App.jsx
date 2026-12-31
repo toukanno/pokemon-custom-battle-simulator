@@ -7,6 +7,7 @@ import ChoiceRow from './components/ChoiceRow';
 import CpuTeamPicker from './components/CpuTeamPicker';
 import DailyCard from './components/DailyCard';
 import KindSwitches from './components/KindSwitches';
+import MonsterSwitch from './components/MonsterSwitch';
 import PastMatches from './components/PastMatches';
 import QuizCard from './components/QuizCard';
 import QuizScreen from './components/QuizScreen';
@@ -25,10 +26,10 @@ import { fetchRandomTeam, fetchReview, stepsOf, loadData, loadScenes, playTurn, 
 import { beatenIn, levelAfter } from './utils/challenge';
 import { cleanTeam } from './utils/champions';
 import { DIFFICULTIES, INITIAL_DIFFICULTY } from './utils/difficulty';
-import { barredFrom, kindsJa, knownKinds } from './utils/kinds';
-import { DEFAULT_POOL, POOLS } from './utils/pools';
+import { barredFrom, hasOriginals, kindsJa, knownKinds } from './utils/kinds';
+import { BIG_POOL, DEFAULT_POOL, POOLS } from './utils/pools';
 import { LENGTHS, afterGame, countOf, newSeries, seriesWinner, watchGame } from './utils/series';
-import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeLength, storeMatch, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
+import { TEAM_SLOTS, forgetMatch, readChallenge, readDaily, readLength, readMatch, readMonsters, readPast, readPool, readQuiz, readRival, readSeries, readStage, readStyle, readTeams, readWithout, storeChallenge, storeDaily, storeLength, storeMatch, storeMonsters, storePast, storePool, storeQuiz, storeRival, storeSelected, storeSeries, storeStage, storeStyle, storeTeam, storeTeams, storeWithout, watchTeams } from './utils/storage';
 import { drawStage, stageOfDay } from './utils/stages';
 import { DEFAULT_STYLE, STYLES, styleOf } from './utils/styles';
 
@@ -53,6 +54,9 @@ export default function App() {
   const without = pool === DEFAULT_POOL ? NO_KINDS : withoutKinds;
   // Against the CPU, or against someone who shares the device.
   const [rival, setRival] = useState(readRival);
+  // バケモノ解禁戦: the CPU's team holds two monsters. Only among every Pokémon, and only if there are originals.
+  const [monstersWanted, setMonstersWanted] = useState(readMonsters);
+  const monsters = monstersWanted && pool === BIG_POOL && rival === 'cpu' && hasOriginals(without);
   // One game, or a series that goes on until someone has two wins.
   const [length, setLength] = useState(readLength);
   // A series that waits for its next game.
@@ -137,6 +141,15 @@ export default function App() {
     setSlot(stored.selected);
     setCpuSlot(null);
   }
+
+  function letMonstersLoose(wanted) {
+    setMonstersWanted(wanted);
+    storeMonsters(wanted);
+  }
+  // There are none in the regulation, so the pool changes with the switch.
+  const changeMonsters = async (wanted) => {
+    if (!wanted || pool === BIG_POOL || await changePool(BIG_POOL)) letMonstersLoose(wanted);
+  };
 
   const changePool = (next) => run(async () => {
     const loaded = await loadData(next, style).catch(() => { throw new Error('ポケモンのデータを読み込めませんでした。もう一度お試しください。'); });
@@ -228,8 +241,8 @@ export default function App() {
     const left = saved ?? { match: { ...match, ...setting }, team: matchTeam };
     // Nothing was played of this game yet, so its series can still go on.
     if ((saved ? left.match.options?.type === 'select' : screen === 'selection') && left.match.series?.team) {
-      const { difficulty: level, pool: from = DEFAULT_POOL, style: as = DEFAULT_STYLE, without: less = NO_KINDS, series: going } = left.match;
-      keepSeries({ team: left.team, difficulty: level, pool: from, style: as, without: less, series: going });
+      const { difficulty: level, pool: from = DEFAULT_POOL, style: as = DEFAULT_STYLE, without: less = NO_KINDS, monsters: beasts, series: going } = left.match;
+      keepSeries({ team: left.team, difficulty: level, pool: from, style: as, without: less, ...(beasts && { monsters: true }), series: going });
     }
     forgetMatch(saved ? saved.id : matchId.current);
     setSaved(null);
@@ -239,7 +252,7 @@ export default function App() {
   function finish(finished) {
     if (!setting.shared) forgetMatch(matchId.current);
     setMatch(finished);
-    const { battleId, pool: from, style: as, without: less, difficulty: level, result, view } = finished;
+    const { battleId, pool: from, style: as, without: less, difficulty: level, monsters: beasts, result, view } = finished;
     setPast(storePast({
       at: Date.now(), battleId, pool: from, style: as, difficulty: level, result, turn: view.turn, team: matchTeam, ...setting,
       players: view.player.team.map(({ sprite }) => sprite), opponents: view.opponent.team.filter(({ seen }) => seen).map(({ sprite }) => sprite),
@@ -252,7 +265,7 @@ export default function App() {
     if (setting.series) {
       const next = { ...afterGame(setting.series, finished), cpuTeam: setting.cpuTeam };
       setSetting({ ...setting, series: next });
-      keepSeries(seriesWinner(next) ? null : { team: matchTeam, difficulty: level, pool: from, style: as, without: less, series: next });
+      keepSeries(seriesWinner(next) ? null : { team: matchTeam, difficulty: level, pool: from, style: as, without: less, ...(beasts && { monsters: true }), series: next });
     }
     show('result');
   }
@@ -268,7 +281,7 @@ export default function App() {
     setSeries(next);
     storeSeries(next);
   }
-  const nextGame = () => begin(series.team, { level: series.difficulty, from: series.pool, as: series.style, less: series.without, against: series.series.team, who: 'cpu', going: series.series });
+  const nextGame = () => begin(series.team, { level: series.difficulty, from: series.pool, as: series.style, less: series.without, beasts: Boolean(series.monsters), against: series.series.team, who: 'cpu', going: series.series });
 
   function updateChallenge(next) {
     setChallenge(next);
@@ -327,7 +340,9 @@ export default function App() {
     throw new Error('途中の対戦があります。もう一度押すと、それをやめて新しく始めます。');
   }
 
-  async function open(chosen, { level = difficulty, from = pool, as = style, less = without, against = teams[cpuSlot]?.length >= min && !isBarred(teams[cpuSlot]) ? teams[cpuSlot] : null, inChallenge = false, who = inChallenge ? 'cpu' : rival, going = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
+  async function open(chosen, { level = difficulty, from = pool, as = style, less = without, inChallenge = false, who = inChallenge ? 'cpu' : rival, beasts = monsters && !inChallenge && who === 'cpu',
+    against = !beasts && teams[cpuSlot]?.length >= min && !isBarred(teams[cpuSlot]) ? teams[cpuSlot] : null,
+    going = !inChallenge && who === 'cpu' && length === 'series' ? newSeries() : null } = {}) {
     if (who === 'cpu') warnOnce();
     if (who === 'person') {
       const second = against ?? await fetchRandomTeam(from, as, less);
@@ -339,7 +354,7 @@ export default function App() {
       show('shared');
       return;
     }
-    const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, without: less, opponentTeam: against ?? undefined });
+    const response = await startMatch(chosen, { difficulty: level, pool: from, style: as, without: less, monsters: beasts, opponentTeam: against ?? undefined });
     await enter(response, chosen, { stage: drawStage(stageChoice, setting.stage), cpuTeam: going?.team ? going.cpuTeam : against, ...(inChallenge && { challenge: true }), ...(going && { series: going }) });
     // From here the match itself carries the series. A new one takes the place of one that waited.
     if (going) keepSeries(null);
@@ -361,11 +376,11 @@ export default function App() {
     await enter(response, borrowed, { stage: stageOfDay(date), cpuTeam: null, daily: date });
   });
   const begin = (chosen, options) => run(() => open(chosen, options));
-  const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, less: match.without, against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', ...options });
-  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style, without)));
+  const rematch = (options) => begin(matchTeam, { level: match.difficulty, from: match.pool, as: match.style, less: match.without, beasts: Boolean(match.monsters), against: setting.cpuTeam, who: setting.shared ? 'person' : 'cpu', ...options });
+  const randomize = () => run(async () => changeTeam(await fetchRandomTeam(pool, style, without, monsters)));
   // Leaves an edited team alone, but fills an empty one, so the team can be changed afterwards.
   const quickMatch = () => run(async () => {
-    const chosen = rival === 'cpu' && saved && !warned ? null : await fetchRandomTeam(pool, style, without);
+    const chosen = rival === 'cpu' && saved && !warned ? null : await fetchRandomTeam(pool, style, without, monsters);
     await open(chosen);
     if (team.length === 0) changeTeam(chosen);
   });
@@ -437,7 +452,8 @@ export default function App() {
               <ChoiceRow legend="対戦相手" name="rival" choices={RIVALS} value={rival} onChange={(next) => { setRival(next); storeRival(next); }} disabled={busy} />
               {rival === 'cpu' && <ChoiceRow legend="CPUの強さ" name="difficulty" choices={DIFFICULTIES} value={difficulty} onChange={setDifficulty} disabled={busy} />}
               {rival === 'cpu' && <ChoiceRow legend="試合数" name="length" choices={LENGTHS} value={length} onChange={(next) => { setLength(next); storeLength(next); }} disabled={busy} />}
-              <CpuTeamPicker label={rival === 'cpu' ? 'CPUのチーム' : '2人目のチーム'} teams={teams} min={min} isBarred={isBarred} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />
+              {rival === 'cpu' && <MonsterSwitch on={monsters} barred={!hasOriginals(without)} onChange={changeMonsters} disabled={busy} />}
+              {!monsters && <CpuTeamPicker label={rival === 'cpu' ? 'CPUのチーム' : '2人目のチーム'} teams={teams} min={min} isBarred={isBarred} value={cpuSlot} onChange={setCpuSlot} disabled={busy} />}
               <StagePicker value={stageChoice} onChange={(next) => { setStageChoice(next); storeStage(next); }} disabled={busy} />
             </section>
             <div className="setup-team">

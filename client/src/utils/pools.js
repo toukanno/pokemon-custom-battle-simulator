@@ -4,6 +4,7 @@ export const POOLS = [
   { id: 'all', label: '全ポケモン', description: 'ポリゴン2やオリジナルも。テラスタルあり' },
 ];
 export const DEFAULT_POOL = 'champions';
+export const BIG_POOL = 'all';
 
 /**
  * The regulation's data with what the other pool adds, as src/champions/merge.js
