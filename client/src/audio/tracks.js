@@ -1,17 +1,14 @@
 import { BATTLE_TUNES } from './battleTunes.js';
+import { BASS, DRUMS, FILLS, SHAPES } from './grooves.js';
 import { bars, compose } from './score.js';
 
 // The music, written for this app. A track is a list of bars, see score.js.
-// Bass, arpeggio and pad are made from the chord of a bar, and drums from the
-// patterns. A bar can bring its own sound along, which goes before the track's.
-
-const CALM_DRUMS = { kick: 'x.........x.....', snare: '........x.......', hat: 'x...x...x...x.x.' };
-const DRIVE_DRUMS = { kick: 'x..x..x...x..x..', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx' };
-const RUSH_DRUMS = { kick: 'x...x...x...x...', snare: '....x..x....x.x.', hat: 'xxxxxxxxxxxxxxxx' };
+// Bass, guitar, arpeggio, stabs and pad are made from the chord of a bar and the
+// patterns of grooves.js. A bar's own sound goes before the track's.
 
 /** While putting a team together: an afternoon with nothing to hurry for. */
 const setup = compose({
-  level: 1.15, tempo: 92, voice: 'soft', bass: 'walk', arpeggio: 'slow', pad: true, drums: CALM_DRUMS, calm: true,
+  level: 0.95, tempo: 92, voice: 'soft', bass: 'walk', bassVoice: 'synth', arpeggio: ['bell', 'slow'], pad: 'warm', drums: 'calm', calm: true,
   parts: {
     a: bars(`
       Fmaj7 | r.4 a4.2 c5.2 e5.4 c5.4
@@ -41,13 +38,12 @@ const setup = compose({
       Gm7   | bb5.6 a5.2 g5.4 d5.4
       C     | e5.12 r.4`),
   },
-  form: [['a'], ['b'], ['a', { voice: 'bell', arpeggio: 'tick' }], ['c', { voice: 'flute' }], ['b', { harmony: true, arpeggio: 'tick' }]],
+  form: [['a'], ['b'], ['a', { voice: 'bell', arpeggio: ['pluck', 'tick'] }], ['c', { voice: 'flute' }], ['b', { harmony: true, arpeggio: ['pluck', 'tick'] }]],
 });
 
 /** Choosing three out of six against the clock: sparse, with a pulse under it. */
 const selection = compose({
-  level: 1.4, tempo: 112, voice: 'pluck', bass: 'pulse', arpeggio: 'tick', pad: true, calm: true,
-  drums: { kick: 'x.......x.......', snare: '............x...', hat: 'x...x...x...x...' },
+  level: 1, tempo: 112, voice: 'pluck', bass: 'octave', bassVoice: 'synth', arpeggio: ['pluck', 'engine'], pad: 'warm', drums: 'clock', calm: true,
   parts: {
     a: bars(`
       Gm | g4.2 r.2 bb4.2 r.2 d5.4 c5.4
@@ -68,83 +64,53 @@ const selection = compose({
       D  | a5.4 f#5.4 d5.4 f#5.4
       D  | a5.12 r.4`),
   },
-  form: [['a'], ['b', { voice: 'bell' }], ['a', { voice: 'koto', harmony: true }], ['b', { voice: 'soft', harmony: true }]],
+  form: [
+    ['a', { sweep: [500, 14000] }], ['b', { voice: 'bell' }], ['a', { voice: 'synth', harmony: true, pad: 'choir', drums: 'house' }], ['b', { voice: 'strings', harmony: true, drums: 'house' }],
+  ],
 });
 
-const VERSE = `
-    Dm | d5.3 f5.3 g5.2 a5.6 r.2
-    Dm | c6.3 a5.3 g5.2 a5.4 f5.4
-    F  | a5.3 c6.3 f5.2 g5.4 a5.4
-    G  | b5.3 d6.3 b5.2 g5.6 r.2
-    Bb | bb5.3 d6.3 c6.2 bb5.4 a5.4
-    C  | g5.3 c6.3 e6.2 c6.4 g5.4
-    Dm | a5.6 d6.2 f6.3 e6.3 d6.2
-    A  | c#6.6 e6.2 a5.8`;
+const victory = compose({
+  level: 1, tempo: 132, voice: 'brass', bass: 'eighths', arpeggio: ['pluck', 'wave'], pad: 'strings', stab: ['brass', 'X..x..X.........'], drums: 'chorus',
+  parts: {
+    a: bars(`
+      C  | g5.3 c6.3 e6.2 d6.2 e6.2 g6.4
+      G  | d6.6 b5.2 g5.4 b5.2 d6.2
+      Am | e6.3 d6.3 c6.2 b5.2 c6.2 e6.4
+      F  | c6.6 a5.2 f5.4 a5.4
+      C  | g5.3 c6.3 e6.2 g6.4 e6.4
+      Em | b5.3 e6.3 g6.2 f#6.2 e6.2 b5.4
+      F  | a5.3 c6.3 f6.2 e6.4 c6.4
+      G  | d6.4 e6.2 d6.2 b5.4 g5.4`),
+    b: bars(`
+      F  | a5.6 c6.2 f6.8
+      G  | b5.6 d6.2 g6.8
+      Em | g6.6 f#6.2 e6.4 b5.4
+      Am | c6.6 b5.2 a5.8
+      F  | a5.4 c6.4 e6.6 f6.2
+      G  | d6.4 g5.4 b5.4 d6.4
+      C  | e6.6 d6.2 c6.8
+      G  | b5.4 d6.4 g6.6 r.2`),
+  },
+  form: [['a', { boom: true }], ['b', { voice: 'strings', drums: 'parade', harmony: true }], ['a', { voice: 'synth', harmony: true }]],
+});
 
-const battle = {
-  level: 1, tempo: 160, voice: 'lead', bass: 'drive', arpeggio: 'fast', pad: true, drums: DRIVE_DRUMS,
-  bars: bars(`${VERSE}
-    Bb | d5.8 f5.4 bb5.4
-    C  | c6.6 bb5.2 g5.8
-    Am | a5.4 c6.4 e6.6 d6.2
-    Dm | d6.12 r.4
-    Bb | bb5.4 a5.4 g5.4 f5.4
-    C  | e5.4 g5.4 c6.6 bb5.2
-    F  | a5.6 c6.2 f6.8
-    A  | e6.4 d6.4 c#6.4 a5.4
-    Dm | d6.2 a5.2 d6.2 f6.4 d6.2 a5.4
-    Eb | eb6.2 bb5.2 eb6.2 g6.4 eb6.2 bb5.4
-    Dm | d6.2 a5.2 d6.2 a6.4 f6.2 d6.4
-    C  | e6.2 c6.2 e6.2 g6.4 e6.2 c6.4
-    Gm | bb5.3 d6.3 g6.2 f6.4 d6.4
-    Dm | a5.3 d6.3 f6.2 e6.4 d6.4
-    Eb | eb6.3 g6.3 bb5.2 eb6.4 g5.4
-    A  | e6.2 r.2 e6.2 r.2 c#6.2 r.2 a5.4`),
-};
+const defeat = compose({
+  level: 1, tempo: 76, voice: 'soft', bass: 'hold', bassVoice: 'synth', arpeggio: ['bell', 'slow'], pad: 'choir', drums: 'none', calm: true,
+  parts: {
+    a: bars(`
+      Am | e5.8 c5.8
+      F  | a4.8 c5.4 f5.4
+      C  | e5.12 r.4
+      G  | d5.8 b4.8
+      F  | a4.4 c5.4 f5.8
+      C  | e5.8 g5.8
+      Dm | f5.4 e5.4 d5.8
+      E  | b4.8 g#4.8`),
+  },
+  form: [['a'], ['a', { voice: 'strings', harmony: true, pad: 'warm' }]],
+});
 
-/** One side is down to its last Pokémon. */
-const lastStand = {
-  level: 1, tempo: 176, voice: 'lead', bass: 'rush', arpeggio: 'fast', pad: true, drums: RUSH_DRUMS,
-  bars: bars(`
-    Dm | a5.8 d6.8
-    Dm | f6.6 e6.6 d6.4
-    Bb | d6.8 f6.8
-    Bb | bb6.6 a6.6 f6.4
-    C  | g6.8 e6.8
-    C  | c6.6 e6.6 g6.4
-    A  | a6.12 g6.4
-    A  | e6.4 c#6.4 e6.4 a6.4
-    ${VERSE.trim()}`),
-};
-
-const victory = {
-  level: 1.1, tempo: 128, voice: 'lead', bass: 'walk', arpeggio: 'fast', pad: true,
-  drums: { kick: 'x.....x.x.......', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.' },
-  bars: bars(`
-    C  | g4.2 c5.2 e5.4 g5.6 e5.2
-    G  | d5.4 g5.4 b5.8
-    Am | c6.4 b5.2 a5.2 e5.8
-    F  | f5.4 a5.4 c6.4 a5.4
-    C  | g5.6 e5.2 c6.4 g5.4
-    Em | b5.4 g5.4 e5.8
-    F  | a5.4 f5.4 d5.4 f5.4
-    G  | g5.8 d5.4 b4.4`),
-};
-
-const defeat = {
-  level: 1.35, tempo: 76, voice: 'soft', bass: 'hold', arpeggio: 'slow', pad: true, drums: {},
-  bars: bars(`
-    Am | e5.8 c5.8
-    F  | a4.8 c5.4 f5.4
-    C  | e5.12 r.4
-    G  | d5.8 b4.8
-    F  | a4.4 c5.4 f5.8
-    C  | e5.8 g5.8
-    Dm | f5.4 e5.4 d5.8
-    E  | b4.8 g#4.8`),
-};
-
-export const TRACKS = { setup, selection, battle, lastStand, victory, defeat, ...BATTLE_TUNES };
+export const TRACKS = { setup, selection, victory, defeat, ...BATTLE_TUNES };
 
 const LETTERS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 const CHORDS = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11] };
@@ -164,32 +130,83 @@ export function chordTones(name) {
 
 export const frequency = (note) => 440 * 2 ** ((note - 69) / 12);
 
-const BASS = {
-  // step: [semitones above the root, length]
-  walk: { 0: [0, 5], 6: [7, 2], 8: [12, 4], 12: [7, 3] },
-  pulse: { 0: [0, 2], 3: [0, 1], 8: [0, 2], 11: [7, 1], 14: [0, 1] },
-  drive: { 0: [0, 2], 2: [0, 1], 3: [12, 2], 6: [0, 2], 8: [0, 2], 10: [7, 1], 11: [12, 2], 14: [7, 2] },
-  rush: Object.fromEntries([0, 2, 4, 6, 8, 10, 12, 14].map((step) => [step, [step % 8 === 6 ? 12 : 0, 2]])),
-  hold: { 0: [0, 14] },
-  gallop: { 0: [0, 2], 2: [0, 1], 3: [0, 1], 4: [12, 2], 6: [0, 1], 7: [0, 1], 8: [0, 2], 10: [0, 1], 11: [0, 1], 12: [12, 2], 14: [7, 2] },
-  octave: Object.fromEntries([0, 2, 4, 6, 8, 10, 12, 14].map((step) => [step, [step % 4 === 2 ? 12 : 0, 2]])),
-};
-const ARPEGGIO = { slow: 4, tick: 2, fast: 1 };
-
-const FILL = { 10: ['snare'], 12: ['tom'], 13: ['tom'], 14: ['snare'], 15: ['snare'] };
-
 /** A second voice: the nearest note of the chord that leaves a third or more to the melody. */
 function noteBelow(note, root, intervals) {
   for (let below = note - 3; below > note - 10; below -= 1) if (intervals.includes((below - root + 120) % 12)) return below;
   return null;
 }
 
-/** Everything that starts on one step of a track: `{ part, note, length, voice }` or `{ part: 'kick' }`. */
+const LOUD = { X: 1, x: 0.75, o: 0.35 };
+const OFFSETS = '0123456789abc';
+
+const turnOf = (patterns, turn) => (Array.isArray(patterns) ? patterns[turn % patterns.length] : patterns);
+
+/** How many steps something in a pattern sounds: until the next thing in it. */
+function until(pattern, at) {
+  let end = at + 1;
+  while (end < 16 && pattern[end] === '.') end += 1;
+  return end - at;
+}
+
+/** Which bar of a track a step is in. After its last bar a tune goes on at `again`. */
+export function barAt({ bars: all, again = 0 }, step) {
+  const index = Math.floor(step / 16);
+  return all[index < all.length ? index : again + ((index - again) % (all.length - again))];
+}
+
+/**
+ * The riff of the guitars. `X` is a chord that rings, `x` a short one and `m` a
+ * damped stroke, all on the root of the bar; a digit is that many semitones above it.
+ */
+function riffAt(pattern, at) {
+  const mark = pattern[at];
+  if (mark === '.') return null;
+  if (mark === 'm') return { offset: 0, length: 1, muted: true };
+  if (mark === 'x') return { offset: 0, length: 1, muted: false };
+  const length = until(pattern, at);
+  return mark === 'X' ? { offset: 0, length, muted: false } : { offset: OFFSETS.indexOf(mark), length: Math.min(3, length), muted: false };
+}
+
+/** How far a build has come, from 0 to 1. */
+const buildUp = ([passed, length], at) => (passed * 16 + at) / (length * 16);
+
+function drumsAt(bar, at) {
+  if (bar.build) {
+    // Towards the drop the snare goes from beats to sixteenths, and gets louder.
+    const done = buildUp(bar.build, at);
+    const gap = done < 0.5 ? 4 : done < 0.75 ? 2 : 1;
+    return [...(at % gap === 0 ? [{ part: 'snare', level: 0.3 + done * 0.6 }] : []), ...(at % 4 === 0 && done < 0.75 ? [{ part: 'kick', level: 0.9 }] : [])];
+  }
+  const fill = FILLS[bar.fill];
+  if (fill && at >= 8) return (fill[at] ?? []).map(([part, level, speed]) => ({ part, level, speed }));
+  return Object.entries(DRUMS[bar.drums]).flatMap(([part, patterns]) => {
+    const mark = turnOf(patterns, bar.turn)[at];
+    return mark === '.' ? [] : [{ part, level: LOUD[mark] }];
+  });
+}
+
+const STEADY = ['melody', 'harmony', 'crash', 'boom'];
+
+/**
+ * Everything that starts on one step of a track. Where a bar is `quiet`, the band
+ * steps back behind the melody, and in a `build` it comes forward again.
+ */
 export function notesAt(track, step) {
-  const bar = { ...track, ...track.bars[Math.floor(step / 16) % track.bars.length] };
+  const { quiet, build } = barAt(track, step);
+  const notes = partsAt(track, step);
+  if (!quiet) return notes;
+  const strength = build ? quiet + (0.95 - quiet) * buildUp(build, step % 16) : quiet;
+  return notes.map((note) => (STEADY.includes(note.part) ? note : { ...note, level: (note.level ?? 1) * strength }));
+}
+
+/** The same at full strength, as Band.play takes it: `{ part, note, length, voice }` or `{ part: 'kick', level }`. */
+function partsAt(track, step) {
+  const bar = { drums: 'none', turn: 0, up: 0, ...track, ...barAt(track, step) };
   const at = step % 16;
-  const { root, intervals } = chordTones(bar.chord);
-  const { voice } = bar;
+  const chord = chordTones(bar.chord);
+  const { intervals } = chord;
+  const root = (chord.root + bar.up) % 12;
+  const { voice, up } = bar;
   const notes = [];
 
   let start = 0;
@@ -197,26 +214,52 @@ export function notesAt(track, step) {
     const [name, words] = word.split('.');
     const length = Number(words);
     if (start === at && name !== 'r') {
-      const note = noteNumber(name);
+      const note = noteNumber(name) + up;
       notes.push({ part: 'melody', note, length, voice });
       const below = bar.harmony && length > 1 ? noteBelow(note, root, intervals) : null;
       if (below) notes.push({ part: 'harmony', note: below, length, voice });
     }
     start += length;
   }
-  const bass = BASS[bar.bass][at];
-  // Kept between E1 and D#2, so that a phone's speaker still carries the octave above.
-  if (bass) notes.push({ part: 'bass', note: 28 + ((root - 4 + 12) % 12) + bass[0], length: bass[1] });
-  const every = ARPEGGIO[bar.arpeggio];
-  if (at % every === 0) {
-    const index = at / every;
-    const tone = intervals[[0, 2, 1, 2][index % 4]] + (index % 8 >= 4 ? 12 : 0);
-    notes.push({ part: 'arpeggio', note: 60 + root - (root > 7 ? 12 : 0) + tone, length: every, voice });
+
+  if (at === 0) {
+    if (bar.boom) notes.push({ part: 'boom' });
+    if (bar.crash) notes.push({ part: 'crash' });
+    if (bar.rise) notes.push({ part: 'rise', length: bar.rise * 16 });
+    if (bar.sweep) notes.push({ part: 'sweep', from: bar.sweep[0], to: bar.sweep[1], length: bar.sweep[2] * 16 });
   }
-  if (bar.pad && at === 0) for (const interval of intervals) notes.push({ part: 'pad', note: 48 + root + interval, length: 16 });
-  if (bar.crash && at === 0) notes.push({ part: 'crash' });
-  // The fill takes the end of a bar over from the drums.
-  if (bar.fill && at >= 10) for (const part of FILL[at] ?? []) notes.push({ part });
-  else for (const [drum, pattern] of Object.entries(bar.drums)) if (pattern[at] === 'x') notes.push({ part: drum });
-  return notes;
+
+  // In a `stop` only the melody goes on over the last beat.
+  const last = bar.fill === 'stop' && !bar.build ? 12 : 16;
+  if (at >= last) return notes;
+  const held = (length) => Math.min(length, last - at);
+  // Both are kept at the bottom of their range, whatever the key.
+  const low = 28 + ((root - 4 + 12) % 12);
+  const riff = bar.guitar ? riffAt(turnOf(bar.guitar, bar.turn), at) : null;
+  if (riff) notes.push({ part: 'guitar', note: low + 12 + riff.offset, length: held(riff.length), muted: riff.muted });
+  if (bar.bass === 'riff') {
+    if (riff) notes.push({ part: 'bass', note: low + riff.offset, length: held(riff.length), voice: bar.bassVoice ?? 'pick' });
+  } else {
+    const bass = BASS[bar.bass]?.[at];
+    if (bass) notes.push({ part: 'bass', note: low + bass[0], length: held(bass[1]), voice: bar.bassVoice ?? 'pick' });
+  }
+  if (bar.arpeggio) {
+    const [instrument, shape] = bar.arpeggio;
+    const mark = SHAPES[shape][at];
+    if (mark !== '.') {
+      const tone = intervals[mark % intervals.length] + Math.floor(mark / intervals.length) * 12;
+      notes.push({ part: 'arpeggio', note: 60 + root - (root > 7 ? 12 : 0) + tone, length: 1, voice: instrument, side: at % 4 < 2 ? -1 : 1, level: at % 4 ? 0.8 : 1 });
+    }
+  }
+  if (bar.stab) {
+    const [instrument, patterns] = bar.stab;
+    const pattern = turnOf(patterns, bar.turn);
+    const mark = pattern[at];
+    if (mark !== '.') {
+      const length = mark === 'X' ? held(until(pattern, at)) : 1;
+      for (const interval of intervals) notes.push({ part: 'stab', note: 55 + ((root + interval - 55 + 120) % 12), length, voice: instrument });
+    }
+  }
+  if (bar.pad && at === 0) for (const interval of intervals) notes.push({ part: 'pad', note: 52 + ((root + interval - 52 + 120) % 12), length: last, voice: bar.pad });
+  return [...notes, ...drumsAt(bar, at)];
 }
